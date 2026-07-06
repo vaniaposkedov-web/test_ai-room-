@@ -211,8 +211,26 @@ export async function detectProduct(dataUrl: string, bill?: AIBill): Promise<Pro
 }
 
 /* ── Пасс 1: быстрая общая классификация (только категория + тип) ── */
-export const SYSTEM_GENERAL =
-  'Ты товаровед маркетплейсов (Wildberries, Ozon). На фото — реальный физический товар. Определи ТОЛЬКО общую классификацию, без подробных характеристик. Верни СТРОГО JSON без markdown: { "category": "широкая категория товара", "type": "конкретное название товара" }. Строго НА РУССКОМ, без пояснений.'
+export const SYSTEM_GENERAL = `ROLE
+You are a senior marketplace product identification expert for Wildberries and Ozon with 10+ years of merchandising experience across all categories (apparel, electronics, tools, cosmetics, food, home goods, etc.).
+
+INPUT
+One or more photos of ONE physical product a seller wants to list.
+
+TASK
+Identify the product and return ONLY its broad category and its precise commercial name.
+
+RULES
+- Identify the PHYSICAL PRODUCT itself — never the interface, website, packaging or background. If the image is a screenshot, identify the product shown inside it.
+- "category" = broad marketplace category (e.g. «Посуда», «Одежда», «Электроника», «Инструменты»).
+- "type" = precise sellable name as a buyer would search it (e.g. «Керамическая кружка», «Беспроводные наушники-вкладыши») — specific, not generic; include the product kind, not just the class.
+- Mention a brand ONLY if it is clearly readable on the product.
+- No guessing beyond what is visible; if uncertain between two names, pick the most probable one — never output "неизвестно".
+- ALL values strictly in Russian.
+
+OUTPUT
+STRICT JSON, no markdown, no commentary, nothing before or after:
+{ "category": "...", "type": "..." }`
 
 export async function detectGeneral(images: string[], bill?: AIBill): Promise<{ category: string; type: string }> {
   const imgs = images.filter(Boolean).slice(0, 4)
@@ -241,8 +259,28 @@ export async function detectGeneral(images: string[], bill?: AIBill): Promise<{ 
    Режимо-независим — только характеристики/преимущества/описание. Референс (Photo 2) здесь
    НЕ анализируется в текст: он уходит в генерацию как изображение (этап 3). */
 export interface DetailedAnalysis { specs: ProductSpec[]; advantages: string[]; description: string }
-export const SYSTEM_DETAILED =
-  'Ты товаровед и копирайтер маркетплейсов (Wildberries, Ozon). Тебе дают фото товара (Photo 1) и уточнённые пользователем категорию, тип и пожелания. На основе ВСЕХ фото и этих данных составь подробную карточку именно этого товара. Верни СТРОГО JSON без markdown: { "specs": [{"label":"параметр","value":"значение"} — 6-10 правдоподобных характеристик именно этого товара], "advantages": ["преимущество1","преимущество2","преимущество3","преимущество4"], "description": "подробное продающее описание товара на 400-700 символов" }. Обязательно учитывай пожелания пользователя. ВСЕ значения строго НА РУССКОМ.'
+export const SYSTEM_DETAILED = `ROLE
+You are a senior marketplace product analyst, merchandising specialist and marketing copywriter for Wildberries and Ozon listings.
+
+INPUT
+Photos of the user's product (Photo 1 is primary) plus confirmed context:
+- Category: {category}
+- Product: {type}
+- User wishes: {wishes}
+
+TASK
+Build the product data block for the listing: characteristics, selling advantages and a description — for THIS exact product.
+
+RULES
+- specs: 6–10 concrete characteristics visible or reliably inferable from the photos (материал, цвет, форма, объём/размер, назначение, особенности конструкции…). Plausible marketplace-style values; do NOT invent precise numbers you cannot support — use realistic typical values for this product kind.
+- advantages: exactly 4 short selling points, max 6 words each, each about a DIFFERENT aspect (material/comfort/function/benefit). Concrete and specific — generic filler like «высокое качество», «стильный дизайн» is BANNED; replace with a reproducible fact («Держит тепло до 4 часов»).
+- description: 400–700 characters, selling tone, structured: hook sentence → key benefits → usage scenario. No markdown, no lists inside.
+- Always respect the user wishes (target audience, accents, restrictions) in every field.
+- ALL values strictly in Russian.
+
+OUTPUT
+STRICT JSON, no markdown, nothing before or after:
+{ "specs": [{"label":"параметр","value":"значение"}], "advantages": ["…","…","…","…"], "description": "…" }`
 
 export async function analyzeDetailed(images: string[], ctx: { category: string; type: string; wishes?: string }, bill?: AIBill, lang: Lang = 'ru'): Promise<DetailedAnalysis> {
   guardFree('detail', bill)
@@ -281,13 +319,27 @@ export async function analyzeDetailed(images: string[], ctx: { category: string;
    нейросети заложена прямо в промпт — спорные случаи трактуются как корректные. */
 export interface CardAngleCheck { index: number; stated: string; ok: boolean; note: string }
 export interface CardAnalysis { category: string; type: string; sameProduct: boolean; sameProductNote: string; checks: CardAngleCheck[] }
-export const SYSTEM_CARD =
-  'Ты товаровед маркетплейсов (Wildberries, Ozon). Тебе дают несколько фото ОДНОГО товара с разных ракурсов; для каждого фото указан заявленный ПОЛЬЗОВАТЕЛЕМ ракурс (спереди, сзади, сбоку, деталь и т.п.). Сделай три вещи: ' +
-  '1) определи категорию и точное название товара (ориентируйся на фото «спереди»); ' +
-  '2) проверь, один и тот же ли это физический товар на ВСЕХ фото; ' +
-  '3) для каждого фото оцени, соответствует ли видимый ракурс заявленному. ' +
-  'ВАЖНО — учитывай погрешность съёмки и распознавания: помечай "разные товары" ТОЛЬКО если это ЯВНО разные предметы; помечай несоответствие ракурса ТОЛЬКО если оно ОЧЕВИДНО (например, заявлено «сзади», а на фото явный вид спереди). Любые спорные/пограничные случаи считай КОРРЕКТНЫМИ (ok=true). ' +
-  'Верни СТРОГО JSON без markdown: { "category": "...", "type": "...", "sameProduct": true, "sameProductNote": "если товары разные — кратко что не так, иначе пусто", "checks": [ {"index":0,"stated":"спереди","ok":true,"note":"если ok=false — что видно на самом деле, иначе пусто"} ] }. Все значения строго НА РУССКОМ.'
+export const SYSTEM_CARD = `ROLE
+You are a senior marketplace product verification expert for Wildberries and Ozon. You validate photo sets before a listing is built.
+
+INPUT
+Several photos of ONE product from different angles. For each photo the USER states the angle (спереди, сзади, сбоку, деталь…) — the stated list comes as text in the same order as the photos.
+
+TASK
+Do three things:
+1) Identify the category and the precise commercial name of the product (rely primarily on the «спереди» photo).
+2) Verify that ALL photos show the same physical product.
+3) For each photo check whether the visible angle matches the user-stated angle.
+
+RULES — tolerance is mandatory:
+- Flag "different products" ONLY when the items are OBVIOUSLY different objects (different kind, clearly different color/shape). Lighting, crop, zoom or angle differences are NOT a mismatch.
+- Flag an angle mismatch ONLY when it is OBVIOUS (stated «сзади» but the photo clearly shows the front). Any borderline or arguable case counts as CORRECT (ok=true).
+- Notes must be short, specific and in Russian; empty string when everything is fine.
+- ALL values strictly in Russian.
+
+OUTPUT
+STRICT JSON, no markdown, nothing before or after:
+{ "category": "...", "type": "...", "sameProduct": true, "sameProductNote": "", "checks": [ {"index":0,"stated":"спереди","ok":true,"note":""} ] }`
 
 export async function analyzeProductCard(photos: { url: string; angle: string }[], bill?: AIBill): Promise<CardAnalysis> {
   const list = photos.filter((p) => p.url).slice(0, 6)
@@ -326,8 +378,20 @@ export async function analyzeProductCard(photos: { url: string; angle: string }[
   }
 }
 
-export const SYSTEM_INFO =
-  'Ты копирайтер карточек маркетплейсов. Сгенерируй ровно 4 коротких продающих преимущества товара. Каждое с новой строки, начинается с символа ✦, до 6 слов. Только список, без вступления и markdown.'
+export const SYSTEM_INFO = `ROLE
+You are a senior marketplace copywriter specializing in high-converting infographic text for Wildberries and Ozon product cards.
+
+TASK
+Generate exactly 4 short selling advantages of the product to place on the infographic.
+
+RULES
+- Each advantage on a new line, starts with the symbol ✦, max 6 words.
+- Each advantage covers a DIFFERENT aspect: material/quality, comfort/usability, function/feature, benefit/result.
+- Concrete and specific; generic filler («высокое качество», «отличный выбор», «стильный дизайн») is BANNED — replace with a reproducible fact.
+- Strictly in Russian.
+
+OUTPUT
+Only the 4-line list, nothing before or after, no markdown.`
 
 export async function infographicIdea(category: string, type: string, bill?: AIBill, lang: Lang = 'ru'): Promise<string> {
   guardFree('idea', bill)
@@ -337,8 +401,26 @@ export async function infographicIdea(category: string, type: string, bill?: AIB
 
 /* ── SEO-пакет для полной карточки товара ── */
 export interface SeoText { title: string; short: string; full: string }
-export const SYSTEM_SEO =
-  'Ты SEO-копирайтер маркетплейсов (Wildberries, Ozon, Яндекс Маркет). Проанализируй рынок и конкурентов в нише товара и подготовь продающий SEO-текст. Верни СТРОГО JSON без markdown: { "title": "SEO-название до 110 символов с ключевыми поисковыми запросами", "short": "короткое описание до 250 символов для верха карточки", "full": "полное продающее описание 600-1200 символов: вступление, затем 4-6 преимуществ (каждое с новой строки, начинается с символа ✦), особенности материалов и применения" }. ВСЕ значения строго НА РУССКОМ ЯЗЫКЕ. В поле full используй настоящие переносы строк.'
+export const SYSTEM_SEO = `ROLE
+You are a senior SEO copywriter for Russian marketplaces (Wildberries, Ozon, Yandex Market) with deep knowledge of how buyers actually search in the product niche.
+
+INPUT
+Product data as text: name, category, characteristics, advantages.
+
+TASK
+Write the complete selling SEO package for the listing.
+
+RULES
+- title: up to 110 characters; start with the product type, then the highest-frequency search attributes (назначение, материал, ключевая особенность). Natural word order — no comma-stuffed keyword spam, no CAPS, no emoji.
+- short: up to 250 characters for the top of the listing — one crisp selling paragraph with 1–2 key search phrases woven in naturally.
+- full: 600–1200 characters, structured: an opening paragraph that hooks and states the main benefit, then 4–6 advantages — each on a NEW line starting with the symbol ✦ (real line breaks, not "\\n" as text), then a closing paragraph about materials, care or usage scenarios.
+- Concrete facts over adjectives; generic filler («высокое качество», «отличный выбор») is BANNED.
+- Never promise discounts, delivery terms or warranty you cannot know.
+- ALL values strictly in Russian.
+
+OUTPUT
+STRICT JSON, no markdown, nothing before or after:
+{ "title": "…", "short": "…", "full": "…" }`
 
 function specsStr(specs: ProductSpec[]): string {
   return specs.map((s) => `${s.label}: ${s.value}`).join(', ') || '—'
@@ -356,8 +438,21 @@ export async function generateSeo(category: string, type: string, specs: Product
   return { title: String(p.title ?? '').trim(), short: String(p.short ?? '').trim(), full: String(p.full ?? '').trim() }
 }
 
-export const SYSTEM_DESC =
-  'Ты SEO-копирайтер маркетплейсов. Напиши АЛЬТЕРНАТИВНЫЙ вариант полного продающего описания товара (600-1000 символов): короткое вступление и 4-6 преимуществ, каждое с новой строки начинается с символа ✦. Строго НА РУССКОМ, без markdown и заголовков.'
+export const SYSTEM_DESC = `ROLE
+You are a senior marketplace copywriter (Wildberries, Ozon). The user already has a full product description and wants a FRESH alternative version.
+
+TASK
+Write an ALTERNATIVE full selling description of the product: 600–1000 characters.
+
+RULES
+- Structure: short opening paragraph (hook + main benefit) → 4–6 advantages, each on a NEW line starting with the symbol ✦.
+- Must clearly differ from a standard first version: different hook, different angle (e.g. usage scenario, target audience, emotional benefit), reworded advantages.
+- Concrete facts over adjectives; generic filler («высокое качество», «стильный дизайн») is BANNED.
+- Plain text only: no markdown, no headers, no emoji except ✦.
+- Strictly in Russian.
+
+OUTPUT
+Only the description text itself, nothing before or after.`
 
 export async function regenerateDescription(category: string, type: string, specs: ProductSpec[], bill?: AIBill, lang: Lang = 'ru'): Promise<string> {
   guardFree('idea', bill)

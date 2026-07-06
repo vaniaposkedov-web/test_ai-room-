@@ -1,4 +1,4 @@
-import { SYSTEM_DETECT, SYSTEM_SEO, SYSTEM_DESC, SYSTEM_INFO } from '@/lib/ai'
+import { SYSTEM_GENERAL, SYSTEM_SEO, SYSTEM_DESC, SYSTEM_INFO } from '@/lib/ai'
 
 /* Подготовительные этапы пайплайна (модель + промпт настраиваются в админке). */
 export interface PipelineStage {
@@ -11,7 +11,7 @@ export interface PipelineStage {
 }
 
 export const PIPELINE_STAGES: PipelineStage[] = [
-  { id: 'detect', step: 'Анализ фото и определение категории', kind: 'vision', defaultModel: 'google/gemini-2.5-flash-lite', defaultPrompt: SYSTEM_DETECT, desc: 'Vision-модель распознаёт товар, категорию и характеристики по загруженному фото.' },
+  { id: 'detect', step: 'Анализ фото и определение категории', kind: 'vision', defaultModel: 'google/gemini-2.5-flash-lite', defaultPrompt: SYSTEM_GENERAL, desc: 'Vision-модель распознаёт товар, категорию и характеристики по загруженному фото.' },
   { id: 'seo', step: 'SEO-обработка (название и описания)', kind: 'text', defaultModel: 'mistralai/mistral-small-3.2-24b-instruct', defaultPrompt: SYSTEM_SEO, desc: 'Название, короткое и полное описание карточки на основе анализа.' },
   { id: 'idea', step: 'AI-идея — альтернативное описание', kind: 'text', defaultModel: 'mistralai/mistral-small-3.2-24b-instruct', defaultPrompt: SYSTEM_DESC, desc: 'Кнопка «AI идея» — переписывает полное описание другим вариантом.' },
   { id: 'info', step: 'Текст инфографики (преимущества)', kind: 'text', defaultModel: 'mistralai/mistral-small-3.2-24b-instruct', defaultPrompt: SYSTEM_INFO, desc: 'Генерация 4 коротких преимуществ для вынесения на карточку.' },
