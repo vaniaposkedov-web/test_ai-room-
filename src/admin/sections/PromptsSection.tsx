@@ -183,7 +183,6 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
               const renderStage = (sid: string) => {
                 if (sid === 'card') return (
                   <StageBlock key="card" n={++n} title="Анализ: товар + сверка фото"
-                    desc="Vision-модель определяет товар (по фото «спереди»), проверяет, один ли это товар на ВСЕХ кадрах, и сверяет указанные пользователем ракурсы. Снисходительность к погрешности заложена в промт."
                     badge={<><Pill tone="yellow"><Eye size={10} /> vision</Pill><Pill tone="neutral">сверка</Pill></>}>
                     <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['card']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('card', { model: v })} /></Field>
                     <Field label="Промт «Товар + сверка ракурсов»"><textarea value={settings.stages['card']?.prompt || SYSTEM_CARD} onChange={(e) => setStage('card', { prompt: e.target.value })} rows={6} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
@@ -200,7 +199,6 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                   const isInfo = t.id === 'tool-1' // у Инфографики этап объединяет характеристики и текст карточки
                   return (
                     <StageBlock key="detail" n={++n} title={isInfo ? 'Характеристики + О чём рассказать' : 'Анализ: характеристики'}
-                      desc={isInfo ? undefined : 'Повторный разбор товара (Photo 1) → характеристики, преимущества, описание.'}
                       badge={<Pill tone="yellow"><Eye size={10} /> vision</Pill>}>
                       <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['detail']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('detail', { model: v })} /></Field>
                       <Field label={isInfo ? 'Промт «Характеристики + текст карточки»' : 'Промт «Характеристики»'}><textarea value={settings.stages['detail']?.prompt || SYSTEM_DETAILED} onChange={(e) => setStage('detail', { prompt: e.target.value })} rows={5} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
@@ -211,7 +209,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                 const st = stageById(sid); if (!st) return null
                 const cfg = settings.stages[sid] ?? { model: '', prompt: '', cost: 0 }
                 return (
-                  <StageBlock key={sid} n={++n} title={st.step} desc={st.desc}
+                  <StageBlock key={sid} n={++n} title={st.step}
                     badge={<><Pill tone={st.kind === 'vision' ? 'yellow' : 'neutral'}>{st.kind === 'vision' ? <><Eye size={10} /> vision</> : <><FileText size={10} /> текст</>}</Pill><Pill tone="neutral">общий этап</Pill></>}>
                     <Field label="Модель нейросети этапа"><ModelSelect kind={st.kind} value={cfg.model} fallback={st.defaultModel} onChange={(v) => setStage(sid, { model: v })} /></Field>
                     <Field label="Промпт этапа"><textarea value={cfg.prompt || st.defaultPrompt} onChange={(e) => setStage(sid, { prompt: e.target.value })} rows={4} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>

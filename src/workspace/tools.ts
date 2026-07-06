@@ -258,7 +258,7 @@ FINAL OUTPUT RULES
 
 export const refAnalysisPrompt = (toolId: string): string =>
   serverConfig().promptOverrides?.[`${toolId}:refanalysis`] || loadSettings().promptOverrides[`${toolId}:refanalysis`]
-    || (toolId === 'tool-1' ? INFOGRAPHIC_ANALYSIS_PROMPT : DEFAULT_REF_ANALYSIS)
+    || (toolId === 'tool-1' || toolId === 'tool-2' ? INFOGRAPHIC_ANALYSIS_PROMPT : DEFAULT_REF_ANALYSIS)
 
 /* ── Подстановка данных пользователя в итоговый промт генерации (tool-1) ──
    Ответ анализа может содержать плейсхолдеры {type}/{category}/{categories}/{specs}/{advantages}/

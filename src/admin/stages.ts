@@ -38,7 +38,7 @@ export interface PromptSurface {
      Кнопка «AI-идея» переген описания работает на дефолтном промте, отдельным полем НЕ выносится. */
 export const TOOL_SURFACE: Record<string, PromptSurface> = {
   'tool-1': { stages: ['detect', 'detail'], gen: 'image', refAnalysis: true, promptFromAnalysis: true }, // 3 этапа: анализ → характеристики+текст → генерация (промт из анализа)
-  'tool-2': { stages: ['card', 'detail', 'seo', 'idea'], gen: 'image', refAnalysis: true },
+  'tool-2': { stages: ['card', 'detail', 'seo', 'idea'], gen: 'image', refAnalysis: true, promptFromAnalysis: true }, // обложка: промт из анализа (2 запроса)
   'tool-3': { stages: ['detect', 'detail'], gen: 'image', refAnalysis: true },
   'tool-4': { stages: ['detect', 'seo'], gen: 'none' },   // 2 этапа: данные + описание
   'tool-5': { stages: [], gen: 'video' },                 // 1 этап: генерация видео

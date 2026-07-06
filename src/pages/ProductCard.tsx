@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
-import { getTool, toolStages } from '@/workspace/tools'
+import { getTool, toolStages, fillGenPrompt, formatPhrase } from '@/workspace/tools'
 import { FormatPicker, QualityPicker, CountPicker, LangPicker, ResetButton, etaProgress } from '@/workspace/wizardKit'
 import {
   analyzeProductCard, analyzeDetailed, generateSeo, regenerateDescription, generateImage, analyzeReference, hasAIKey,
@@ -321,14 +321,13 @@ export default function ProductCard() {
     const t0 = performance.now(); const pi = window.setInterval(() => setProgress(etaProgress((performance.now() - t0) / 1000, 36)), 150)
     let mi2 = 0; const mi = window.setInterval(() => { mi2 = Math.min(mi2 + 1, LOADER_MSGS.length - 1); setLoaderMsg(LOADER_MSGS[mi2]) }, 1100)
 
-    // Референс НЕ уходит фото: запрос №1 — «Анализ» (vision описывает стиль текстом),
-    // затем генерация идёт только с фото товара, стиль — текстом в промте.
-    let refClause = ''
-    if (refImage) {
-      try {
-        const brief = await analyzeReference(refImage, 'tool-2')
-        if (brief) refClause = `Оформи строго в стиле по этому описанию референса: ${brief} `
-      } catch { /* анализ не удался — генерируем в своём стиле */ }
+    // Обложка — два запроса, как у Инфографики: №1 — промт «Анализ» + Photo 1 (референс,
+    // если загружен) → готовый промт генерации; №2 — этот промт (с подставленными данными)
+    // + Photo 1 (фото товара). Студийные фото ракурсов идут своим промтом без референса.
+    let basePrompt = ''
+    if (coverCount > 0) {
+      try { basePrompt = await analyzeReference(refImage || null, 'tool-2', undefined, { guard: false }) }
+      catch { /* анализ не удался — обложка соберётся по резервному промту */ }
     }
     const fbClause = fb && (fb.aspects.length || fb.comment)
       ? ` ВАЖНО, исправь по замечаниям пользователя: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.`
@@ -345,8 +344,24 @@ export default function ProductCard() {
       return { angle: next, invent: true }
     }
     const photoPrompt = (angle: string, invent: boolean) =>
-      `Первое изображение — фото товара пользователя (${subj}). ${refClause}Создай профессиональное студийное фото этого товара для маркетплейса. Ракурс кадра: ${angle}.${invent ? ' Этого ракурса нет среди исходных фото — достоверно реконструируй внешний вид товара с этого ракурса, сохранив форму, цвет, материал и детали.' : ' Сохрани реальный вид товара с этого ракурса.'} Товар крупным планом по центру, чистый студийный фон, мягкий рассеянный свет, фотореализм, без текста и артефактов. Соотношение сторон ${photoFormat}. Высокое качество.${wishClause}${fbClause}`
-    const coverPrompt = `Первое изображение — фото товара (${subj}). ${refClause}Собери продающую обложку карточки Wildberries/Ozon: товар крупно по центру, сверху заголовок на ${langLabel(lang)} языке «${(seo.title || subj).slice(0, 42)}», аккуратно вынеси 3–4 преимущества текстом: ${advantages.slice(0, 4).join('; ') || 'ключевые преимущества'}. ВЕСЬ ТЕКСТ на обложке — строго на ${langLabel(lang)} языке. Премиальный фон, читаемая современная типографика, акцентный жёлтый цвет. Соотношение сторон ${coverFormat}.${wishClause}${fbClause}`
+      `Первое изображение — фото товара пользователя (${subj}). Создай профессиональное студийное фото этого товара для маркетплейса. Ракурс кадра: ${angle}.${invent ? ' Этого ракурса нет среди исходных фото — достоверно реконструируй внешний вид товара с этого ракурса, сохранив форму, цвет, материал и детали.' : ' Сохрани реальный вид товара с этого ракурса.'} Товар крупным планом по центру, чистый студийный фон, мягкий рассеянный свет, фотореализм, без текста и артефактов. Соотношение сторон ${photoFormat}. Высокое качество.${wishClause}${fbClause}`
+    // резервный промт обложки — если анализ не вернул готовый промт
+    const coverFallback = `Первое изображение — фото товара (${subj}). Собери продающую обложку карточки Wildberries/Ozon: товар крупно по центру, сверху заголовок на ${langLabel(lang)} языке «${(seo.title || subj).slice(0, 42)}», аккуратно вынеси 3–4 преимущества текстом: ${advantages.slice(0, 4).join('; ') || 'ключевые преимущества'}. ВЕСЬ ТЕКСТ на обложке — строго на ${langLabel(lang)} языке. Премиальный фон, читаемая современная типографика, акцентный жёлтый цвет. Соотношение сторон ${coverFormat}.${wishClause}${fbClause}`
+    const LANG_EN: Record<string, string> = { ru: 'Russian (русский)', en: 'English', zh: 'Chinese (中文)', fr: 'French (français)' }
+    const colorSpec = params.find((x) => /цвет|color/i.test(x.label) && x.value)
+    const coverPrompt = basePrompt
+      ? fillGenPrompt(basePrompt, {
+          type: (seo.title || subj).slice(0, 60),
+          category,
+          specs: params.filter((x) => x.label && x.value).map((x) => `${x.label}: ${x.value}`).join(', '),
+          advantages: advantages.slice(0, 4).join('; '),
+          wishes: wishes.trim(),
+          format: `${coverFormat} (${formatPhrase(coverFormat)})`,
+          resolution: coverQuality.toUpperCase(),
+          lang: LANG_EN[lang] || LANG_EN.ru,
+          color: colorSpec?.value || '',
+        }) + `\n\nLanguage of ALL visible text on the image: strictly ${LANG_EN[lang] || LANG_EN.ru}.` + fbClause
+      : coverFallback
 
     const baseFor = (i: number) => list[Math.min(i, list.length - 1)]?.url
     let outPhotos: { url: string; angle: string }[] = []
