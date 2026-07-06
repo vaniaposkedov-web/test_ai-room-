@@ -1,11 +1,10 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { RotateCcw, Wand2, Eye, FileText, Star, Image as ImageIcon, CloudUpload, CloudDownload, Loader2, Plug, Check, ChevronLeft, ChevronRight, ChevronDown, Braces, ArrowRight, Coins, Gauge } from 'lucide-react'
+import { RotateCcw, Wand2, Eye, FileText, Star, Image as ImageIcon, CloudUpload, CloudDownload, Loader2, Plug, Check, ChevronLeft, ChevronRight, ChevronDown, Braces, ArrowRight, Coins, Gauge, BookOpen } from 'lucide-react'
 import { SectionTitle, Field, input, Pill, Card } from '../ui'
 import { TOOLS, type ToolDef, defaultCost as defCost, TOOL_STAGES, DEFAULT_REF_ANALYSIS } from '@/workspace/tools'
 import { modelsForKind, ZVENO_MODELS } from '../models'
 import { TOOL_SURFACE, stageById, type PromptSurface } from '../stages'
 import { adminZveno, type ZvenoSummary } from '../api'
-import PromptGuide from '../PromptGuide'
 import { fetchAdminConfig, saveAdminConfig } from '@/lib/config'
 import { SYSTEM_DETAILED, SYSTEM_CARD } from '@/lib/ai'
 import { type AISettings, configPayload } from '@/workspace/settings'
@@ -73,6 +72,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
   const [busy, setBusy] = useState<'push' | 'pull' | null>(null)
   const [syncMsg, setSyncMsg] = useState('')
   const [devOpen, setDevOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
 
   /* себестоимость нейросети: живой баланс провайдера + расход по моделям + прайс (₽/1k) */
   const [zveno, setZveno] = useState<ZvenoSummary | null>(null)
@@ -290,10 +290,10 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
             <button onClick={() => set({ promptOverrides: { ...settings.promptOverrides, [t.id]: '', [`${t.id}:refanalysis`]: '' }, systemOverrides: { ...settings.systemOverrides, [t.id]: '' }, toolModels: { ...settings.toolModels, [t.id]: '' }, toolCost: { ...settings.toolCost, [t.id]: defCost(t.id, t.kind) }, stageCost: Object.fromEntries(Object.entries(settings.stageCost).filter(([k]) => !k.startsWith(`${t.id}:`))) })}
               className="mt-4 flex items-center gap-1.5 text-[12px] text-white/45 hover:text-white"><RotateCcw size={13} /> Сбросить инструмент к значениям по умолчанию</button>
 
-            {/* Перечень для разработчика — по этому инструменту (плейсхолдеры берутся из его шаблона) */}
+            {/* Плейсхолдеры и данные — раскрывающийся блок по активному инструменту */}
             <div className="mt-5 border-t border-white/[0.06] pt-4">
               <button type="button" onClick={() => setDevOpen((v) => !v)} className="w-full flex items-center justify-between gap-3 text-left">
-                <span className="flex items-center gap-2"><Braces size={14} className="text-[#F5C800]" /><span className="text-[13px] font-semibold">Перечень для разработчика — {t.name}</span></span>
+                <span className="flex items-center gap-2"><Braces size={14} className="text-[#F5C800]" /><span className="text-[13px] font-semibold">Плейсхолдеры и данные — {t.name}</span></span>
                 <ChevronDown size={15} className={`text-white/50 transition-transform ${devOpen ? 'rotate-180' : ''}`} />
               </button>
               {devOpen && (() => {
@@ -301,52 +301,116 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                 const phs = usedPlaceholders(tpl)
                 const refAsImage = !!surface.directRefs   // референс уходит прямым изображением (Photo 2…N)
                 const refAsText = !!surface.refAnalysis    // референс описывается текстом (в генерацию фото НЕ уходит)
+                // данные, которые система сама добавляет в итоговый промт tool-1 (плейсхолдеры не нужны)
+                const AUTO_DATA: [string, string][] = [
+                  ['Категория и тип', 'из этапа «Анализ» (с правками пользователя)'],
+                  ['Характеристики', 'из этапа 2 (с правками пользователя)'],
+                  ['О чём рассказать', 'текст инфографики — преимущества'],
+                  ['Дополнить или уточнить', 'пожелания пользователя'],
+                  ['Формат кадра', 'соотношение сторон словами'],
+                  ['Разрешение', '1K / 2K / 4K'],
+                  ['Язык текста', 'язык надписей на карточке'],
+                ]
                 return (
                   <div className="mt-3 space-y-4 text-[12.5px]">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Pill tone={t.kind === 'image' ? 'yellow' : 'neutral'}>{t.kind === 'image' ? 'результат: изображение' : 'результат: текст'}</Pill>
-                      {t.kind === 'image' && <span className="text-white/40 text-[11.5px]">формат — текстом в промпт; 4К → Pro-модель + апскейл файла</span>}
-                    </div>
-
-                    {t.kind === 'image' && (
-                      <div>
-                        <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Входные изображения</div>
-                        <div className="grid sm:grid-cols-2 gap-2">
-                          <div className="rounded-lg border border-white/10 bg-[#2e2e2e] px-3 py-2"><span className="font-mono text-[#F5C800]">Photo 1</span> <span className="text-white/65">— фото пользователя (1-е)</span></div>
-                          {refAsImage && <div className="rounded-lg border border-white/10 bg-[#2e2e2e] px-3 py-2"><span className="font-mono text-[#F5C800]">Photo 2…N</span> <span className="text-white/65">— референсы, уходят прямыми изображениями</span></div>}
+                    {surface.promptFromAnalysis ? (
+                      <>
+                        <div>
+                          <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Как ходят данные</div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Pill tone="neutral">Запрос №1: промт «Анализ» + фото референса</Pill><ArrowRight size={12} className="text-white/30" />
+                            <Pill tone="neutral">ответ = промт генерации</Pill><ArrowRight size={12} className="text-white/30" />
+                            <Pill tone="yellow">Запрос №2: промт + фото товара + данные</Pill>
+                          </div>
+                          <p className="text-[11.5px] text-white/40 mt-2">Фото референса в генерацию не уходит. Если референс не загружен — запрос №1 выполняется без него (промт «Анализ» должен предусмотреть этот случай).</p>
                         </div>
-                        {refAsText && <p className="text-[11px] text-white/40 mt-2">Референс в генерацию фото НЕ уходит — только его текстовое описание из промта «Анализ».</p>}
-                      </div>
-                    )}
-
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Все плейсхолдеры этой категории</div>
-                      <div className="rounded-lg border border-white/10 overflow-hidden">
-                        {Object.keys(PH_DESC).map((k) => {
-                          const inTpl = phs.includes(k)
-                          return (
-                            <div key={k} className="grid grid-cols-[92px_1fr] sm:grid-cols-[112px_1.2fr_1.1fr] gap-2 px-3 py-2 border-b border-white/[0.06] last:border-0 items-baseline">
-                              <span className="flex items-center gap-1.5"><span className="font-mono text-[#F5C800]">{'{' + k + '}'}</span>{inTpl && <span className="text-[9px] px-1 py-px rounded bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30">в шаблоне</span>}</span>
-                              <span className="text-white/75">{PH_DESC[k][0]}</span>
-                              <span className="text-white/40 text-[11px] col-span-2 sm:col-span-1 -mt-1 sm:mt-0">{PH_DESC[k][1]}</span>
+                        <div>
+                          <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Данные, которые система сама добавит к промту генерации</div>
+                          <div className="rounded-lg border border-white/10 overflow-hidden">
+                            {AUTO_DATA.map(([k, v]) => (
+                              <div key={k} className="grid grid-cols-[150px_1fr] gap-2 px-3 py-1.5 border-b border-white/[0.06] last:border-0">
+                                <span className="text-[#F5C800]">{k}</span><span className="text-white/65">{v}</span>
+                              </div>
+                            ))}
+                          </div>
+                          <p className="text-[11px] text-white/40 mt-2">Плейсхолдеры в промте «Анализ» не нужны — все данные добавляются автоматически после него.</p>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {t.kind === 'image' && (
+                          <div>
+                            <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Входные изображения</div>
+                            <div className="grid sm:grid-cols-2 gap-2">
+                              <div className="rounded-lg border border-white/10 bg-[#2e2e2e] px-3 py-2"><span className="font-mono text-[#F5C800]">Photo 1</span> <span className="text-white/65">— фото пользователя (1-е)</span></div>
+                              {refAsImage && <div className="rounded-lg border border-white/10 bg-[#2e2e2e] px-3 py-2"><span className="font-mono text-[#F5C800]">Photo 2…N</span> <span className="text-white/65">— референсы, уходят прямыми изображениями</span></div>}
                             </div>
-                          )
-                        })}
-                      </div>
-                      <p className="text-[11px] text-white/40 mt-2">Зелёная метка — плейсхолдер уже есть в текущем шаблоне. Остальные можно добавить, вставив <span className="font-mono">{'{токен}'}</span> в промт генерации.</p>
-                    </div>
-
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Этапы — как ходят данные</div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {surface.stages.map((sid) => { const st = stageById(sid); return st ? <span key={sid} className="inline-flex items-center gap-1.5"><Pill tone="neutral">{st.step}</Pill><ArrowRight size={12} className="text-white/30" /></span> : null })}
-                        {surface.gen !== 'none' && <Pill tone="yellow">{surface.gen === 'video' ? 'генерация видео' : surface.gen === 'text' ? 'генерация текста' : 'генерация изображения'}</Pill>}
-                      </div>
-                      <p className="text-[11.5px] text-white/40 mt-2 leading-relaxed">{surface.stages.length ? 'Анализ (vision) заполняет поля → пользователь правит → ' : ''}промпт собирается из плейсхолдеров + «Пожелания» → генерация (Photo 1{refAsImage ? ' [+ Photo 2…N]' : ''}){refAsText ? ' + текстовое описание референса' : ''}. Модель выбирает сервер. Списание ★ — при успехе этапа.</p>
-                    </div>
+                            {refAsText && <p className="text-[11px] text-white/40 mt-2">Референс в генерацию фото НЕ уходит — только его текстовое описание из промта «Анализ».</p>}
+                          </div>
+                        )}
+                        <div>
+                          <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Плейсхолдеры шаблона генерации</div>
+                          <div className="rounded-lg border border-white/10 overflow-hidden">
+                            {Object.keys(PH_DESC).map((k) => {
+                              const inTpl = phs.includes(k)
+                              return (
+                                <div key={k} className="grid grid-cols-[92px_1fr] sm:grid-cols-[112px_1.2fr_1.1fr] gap-2 px-3 py-2 border-b border-white/[0.06] last:border-0 items-baseline">
+                                  <span className="flex items-center gap-1.5"><span className="font-mono text-[#F5C800]">{'{' + k + '}'}</span>{inTpl && <span className="text-[9px] px-1 py-px rounded bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30">в шаблоне</span>}</span>
+                                  <span className="text-white/75">{PH_DESC[k][0]}</span>
+                                  <span className="text-white/40 text-[11px] col-span-2 sm:col-span-1 -mt-1 sm:mt-0">{PH_DESC[k][1]}</span>
+                                </div>
+                              )
+                            })}
+                          </div>
+                          <p className="text-[11px] text-white/40 mt-2">Зелёная метка — плейсхолдер уже есть в текущем шаблоне. Работают только слова из списка: своё (например <span className="font-mono">{'{цвет}'}</span>) не подставится.</p>
+                        </div>
+                      </>
+                    )}
                   </div>
                 )
               })()}
+            </div>
+
+            {/* Инструкция по созданию промтов — раскрывающийся блок */}
+            <div className="mt-4 border-t border-white/[0.06] pt-4">
+              <button type="button" onClick={() => setGuideOpen((v) => !v)} className="w-full flex items-center justify-between gap-3 text-left">
+                <span className="flex items-center gap-2"><BookOpen size={14} className="text-[#F5C800]" /><span className="text-[13px] font-semibold">Инструкция по созданию промтов</span></span>
+                <ChevronDown size={15} className={`text-white/50 transition-transform ${guideOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {guideOpen && (
+                <div className="mt-3 space-y-4 text-[12.5px] text-white/70 leading-relaxed">
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Два вида промтов</div>
+                    <p><span className="text-white/90 font-semibold">Анализ</span> — нейросеть смотрит на фото и возвращает данные в строгом виде (JSON). Меняйте формулировки (тон, критерии, количество пунктов), но не трогайте структуру ответа — иначе поля пользователя останутся пустыми.</p>
+                    <p className="mt-1.5"><span className="text-white/90 font-semibold">Генерация</span> — свободное текстовое задание: что нарисовать (или написать), в каком стиле, что запрещено.</p>
+                  </div>
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Правила</div>
+                    <ul className="list-disc pl-4 space-y-1">
+                      <li>Пишите простым русским и конкретно: «крупный товар по центру, чистый светлый фон», а не «сделай красиво».</li>
+                      <li>Не просите выдумывать факты, которых нет на фото (цены, размеры, состав).</li>
+                      <li>Соотношение сторон не прописывайте цифрами — оно подставляется системой (селектор «Формат»).</li>
+                      <li>Запреты формулируйте явно: «без людей», «без водяных знаков», «не менять форму товара».</li>
+                      <li>Если стиль должен браться с референса — не задавайте жёстко свои цвета и фон: они перебьют референс.</li>
+                    </ul>
+                  </div>
+                  {surface.promptFromAnalysis && (
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Промт «Анализ» этой категории</div>
+                      <ul className="list-disc pl-4 space-y-1">
+                        <li>Задача промта — заставить нейросеть вернуть ГОТОВЫЙ промт генерации одним текстом, без пояснений и списков «вот варианты».</li>
+                        <li>Опишите, что взять с референса: палитру, композицию, типографику, плашки, свет.</li>
+                        <li>Предусмотрите случай «референс не загружен»: например, «если референса нет — предложи современный чистый стиль сам».</li>
+                        <li>Данные о товаре (категория, характеристики, текст карточки, формат, язык) система добавит к ответу автоматически — не дублируйте их.</li>
+                      </ul>
+                    </div>
+                  )}
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Применение</div>
+                    <p>Правки действуют только в этом браузере, пока не нажата кнопка «Опубликовать» наверху — после неё промты работают для всех пользователей. «Загрузить» — забрать текущие серверные настройки.</p>
+                  </div>
+                </div>
+              )}
             </div>
         </div>
       </div>
@@ -356,9 +420,6 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
   return (
     <div>
       <SectionTitle title="Промты и пайплайн" desc="Выберите категорию вкладкой сверху — настройки откроются только для неё. Для каждого этапа (анализ → обработка → генерация) — своя нейросеть, промпт и цена в звёздах." />
-
-      {/* понятная инструкция по написанию промтов */}
-      <PromptGuide />
 
       {/* синхронизация с сервером */}
       <Card className="mb-5">
