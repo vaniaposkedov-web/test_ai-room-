@@ -14,11 +14,6 @@ import { type AISettings, configPayload } from '@/workspace/settings'
 type PriceInfo = { in: number | null; out: number | null; ctx: number | null }
 const modelLabel = (id: string) => ZVENO_MODELS.find((m) => m.id === id)?.label || id
 
-const costHint = (id: string) =>
-  id === 'tool-2' ? 'за каждое изображение (фото или обложка)'
-    : id === 'tool-7' || id === 'tool-10' ? 'за каждый вариант'
-      : 'за одну генерацию'
-
 /* Справочник для разработчика: описание плейсхолдеров (ключ — токен без фигурных скобок) */
 const PH_DESC: Record<string, [string, string]> = {
   type: ['Тип / название товара', 'vision-анализ → поле «Тип товара»'],
@@ -33,21 +28,15 @@ const PH_DESC: Record<string, [string, string]> = {
 const usedPlaceholders = (tpl: string): string[] =>
   [...new Set((tpl.match(/\{(\w+)\}/g) || []).map((m) => m.slice(1, -1)))].filter((k) => PH_DESC[k])
 
-function ModelSelect({ kind, value, fallback, onChange, priceMap }: { kind: 'vision' | 'text' | 'image' | 'video'; value: string; fallback: string; onChange: (v: string) => void; priceMap?: Map<string, PriceInfo> }) {
+function ModelSelect({ kind, value, fallback, onChange }: { kind: 'vision' | 'text' | 'image' | 'video'; value: string; fallback: string; onChange: (v: string) => void }) {
   const opts = modelsForKind(kind)
   const known = opts.some((o) => o.id === value)
-  const price = priceMap?.get(value || fallback)
   return (
-    <div>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={input}>
-        <option value="">По умолчанию — {fallback}</option>
-        {opts.map((o) => <option key={o.id} value={o.id}>{o.label} · {o.id}</option>)}
-        {value && !known && <option value={value}>{value} (своя)</option>}
-      </select>
-      {price && (price.in != null || price.out != null) && (
-        <p className="text-[11px] text-white/35 mt-1">₽/1k токенов: {price.in ?? '—'} вход · {price.out ?? '—'} выход{price.ctx ? ` · контекст ${Math.round(price.ctx / 1000)}k` : ''}</p>
-      )}
-    </div>
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={input}>
+      <option value="">По умолчанию — {fallback}</option>
+      {opts.map((o) => <option key={o.id} value={o.id}>{o.label} · {o.id}</option>)}
+      {value && !known && <option value={value}>{value} (своя)</option>}
+    </select>
   )
 }
 
@@ -196,15 +185,14 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                   <StageBlock key="card" n={++n} title="Анализ: товар + сверка фото"
                     desc="Vision-модель определяет товар (по фото «спереди»), проверяет, один ли это товар на ВСЕХ кадрах, и сверяет указанные пользователем ракурсы. Снисходительность к погрешности заложена в промт."
                     badge={<><Pill tone="yellow"><Eye size={10} /> vision</Pill><Pill tone="neutral">сверка</Pill></>}>
-                    <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['card']?.model || ''} fallback="google/gemini-2.5-flash-lite" priceMap={priceMap} onChange={(v) => setStage('card', { model: v })} /></Field>
+                    <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['card']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('card', { model: v })} /></Field>
                     <Field label="Промт «Товар + сверка ракурсов»"><textarea value={settings.stages['card']?.prompt || SYSTEM_CARD} onChange={(e) => setStage('card', { prompt: e.target.value })} rows={6} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
                   </StageBlock>
                 )
                 if (sid === 'detect') return (
                   <StageBlock key="detect" n={++n} title="Анализ"
-                    desc="Определяет тип и категорию товара по фото."
                     badge={<Pill tone="yellow"><Eye size={10} /> vision</Pill>}>
-                    <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['detect']?.model || ''} fallback="google/gemini-2.5-flash-lite" priceMap={priceMap} onChange={(v) => setStage('detect', { model: v })} /></Field>
+                    <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['detect']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('detect', { model: v })} /></Field>
                     <Field label="Промт «Анализ»"><textarea value={settings.stages['detect']?.prompt || (stageById('detect')?.defaultPrompt ?? '')} onChange={(e) => setStage('detect', { prompt: e.target.value })} rows={4} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
                   </StageBlock>
                 )
@@ -212,11 +200,9 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                   const isInfo = t.id === 'tool-1' // у Инфографики этап объединяет характеристики и текст карточки
                   return (
                     <StageBlock key="detail" n={++n} title={isInfo ? 'Характеристики + О чём рассказать' : 'Анализ: характеристики'}
-                      desc={isInfo
-                        ? 'Один запрос: по фото товара нейросеть составляет характеристики и текст инфографики (преимущества). Ответ строго парсится — сырой JSON в поля пользователя не попадает.'
-                        : 'Повторный разбор товара (Photo 1) → характеристики, преимущества, описание.'}
+                      desc={isInfo ? undefined : 'Повторный разбор товара (Photo 1) → характеристики, преимущества, описание.'}
                       badge={<Pill tone="yellow"><Eye size={10} /> vision</Pill>}>
-                      <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['detail']?.model || ''} fallback="google/gemini-2.5-flash-lite" priceMap={priceMap} onChange={(v) => setStage('detail', { model: v })} /></Field>
+                      <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['detail']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('detail', { model: v })} /></Field>
                       <Field label={isInfo ? 'Промт «Характеристики + текст карточки»' : 'Промт «Характеристики»'}><textarea value={settings.stages['detail']?.prompt || SYSTEM_DETAILED} onChange={(e) => setStage('detail', { prompt: e.target.value })} rows={5} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
                     </StageBlock>
                   )
@@ -227,14 +213,14 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                 return (
                   <StageBlock key={sid} n={++n} title={st.step} desc={st.desc}
                     badge={<><Pill tone={st.kind === 'vision' ? 'yellow' : 'neutral'}>{st.kind === 'vision' ? <><Eye size={10} /> vision</> : <><FileText size={10} /> текст</>}</Pill><Pill tone="neutral">общий этап</Pill></>}>
-                    <Field label="Модель нейросети этапа"><ModelSelect kind={st.kind} value={cfg.model} fallback={st.defaultModel} priceMap={priceMap} onChange={(v) => setStage(sid, { model: v })} /></Field>
+                    <Field label="Модель нейросети этапа"><ModelSelect kind={st.kind} value={cfg.model} fallback={st.defaultModel} onChange={(v) => setStage(sid, { model: v })} /></Field>
                     <Field label="Промпт этапа"><textarea value={cfg.prompt || st.defaultPrompt} onChange={(e) => setStage(sid, { prompt: e.target.value })} rows={4} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
                   </StageBlock>
                 )
               }
 
               const genDesc = surface.promptFromAnalysis
-                ? 'Два запроса. №1: промт «Анализ» + фото референса (если загружен) — ответ нейросети становится готовым промтом генерации. №2: этот промт + фото товара + данные этапов (категория и тип, характеристики, «О чём рассказать», «Дополнить или уточнить», формат, разрешение, язык) → изображение.'
+                ? undefined
                 : surface.gen === 'video'
                   ? 'Отправляет собранный промпт и фото в видеомодель (Zveno /v1/videos). Модель выбирает сервер.'
                   : surface.gen === 'text'
@@ -255,13 +241,13 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                       badge={<Pill tone="yellow">{surface.gen === 'text' ? <><FileText size={10} /> текст</> : <><ImageIcon size={10} /> {surface.gen === 'video' ? 'video' : 'image'}</>}</Pill>}>
                       {surface.promptFromAnalysis ? (
                         <>
-                          <Field label="Модель анализа (запрос №1)"><ModelSelect kind="vision" value={settings.stages['refanalysis']?.model || ''} fallback="google/gemini-2.5-flash-lite" priceMap={priceMap} onChange={(v) => setStage('refanalysis', { model: v })} /></Field>
+                          <Field label="Модель анализа (запрос №1)"><ModelSelect kind="vision" value={settings.stages['refanalysis']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('refanalysis', { model: v })} /></Field>
                           <Field label="Промт «Анализ»"><textarea value={settings.promptOverrides[`${t.id}:refanalysis`] ?? DEFAULT_REF_ANALYSIS} onChange={(e) => set({ promptOverrides: { ...settings.promptOverrides, [`${t.id}:refanalysis`]: e.target.value } })} rows={7} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
-                          <Field label="Модель генерации (запрос №2)"><ModelSelect kind={genKind} value={settings.toolModels[t.id] || ''} fallback={fallbackModel} priceMap={priceMap} onChange={(v) => set({ toolModels: { ...settings.toolModels, [t.id]: v } })} /></Field>
+                          <Field label="Модель генерации (запрос №2)"><ModelSelect kind={genKind} value={settings.toolModels[t.id] || ''} fallback={fallbackModel} onChange={(v) => set({ toolModels: { ...settings.toolModels, [t.id]: v } })} /></Field>
                         </>
                       ) : (
                         <>
-                          <Field label="Модель нейросети генерации"><ModelSelect kind={genKind} value={settings.toolModels[t.id] || ''} fallback={fallbackModel} priceMap={priceMap} onChange={(v) => set({ toolModels: { ...settings.toolModels, [t.id]: v } })} /></Field>
+                          <Field label="Модель нейросети генерации"><ModelSelect kind={genKind} value={settings.toolModels[t.id] || ''} fallback={fallbackModel} onChange={(v) => set({ toolModels: { ...settings.toolModels, [t.id]: v } })} /></Field>
                           {surface.gen === 'text' && (
                             <Field label="System — роль модели"><textarea value={settings.systemOverrides[t.id] ?? t.defaultSystem ?? ''} onChange={(e) => set({ systemOverrides: { ...settings.systemOverrides, [t.id]: e.target.value } })} rows={2} className={`${input} resize-none text-[13px]`} /></Field>
                           )}
@@ -281,8 +267,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
 
             {/* списание звёзд по этапам */}
             <div className="mt-1 rounded-xl border border-[#F5C800]/20 bg-[#F5C800]/[0.04] p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold mb-1"><Star size={15} className="text-[#F5C800]" /> Списание звёзд по этапам</div>
-              <p className="text-[12px] text-white/45 mb-3">Поставьте цену каждого этапа. Анализ обычно бесплатный (0). Сумма {costHint(t.id) === 'за одну генерацию' ? '' : `(${costHint(t.id)}) `}списывается по ходу работы и показывается на кнопках мастера.</p>
+              <div className="flex items-center gap-2 text-sm font-semibold mb-3"><Star size={15} className="text-[#F5C800]" /> Списание звёзд по этапам</div>
               <div className="space-y-2">
                 {billStages(t).map((st) => {
                   const key = `${t.id}:${st.id}`
