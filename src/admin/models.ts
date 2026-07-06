@@ -11,6 +11,8 @@ export const ZVENO_MODELS: ZvenoModel[] = [
   { id: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite · быстрая', kind: 'vision' },
   { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash', kind: 'vision' },
   { id: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro · точная', kind: 'vision' },
+  { id: 'google/gemini-3-flash-preview', label: 'Gemini 3 Flash', kind: 'vision' },
+  { id: 'google/gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro · умная', kind: 'vision' },
   { id: 'google/gemini-3.5-flash', label: 'Gemini 3.5 Flash · новая', kind: 'vision' },
   { id: 'openai/gpt-4o-mini', label: 'GPT-4o mini', kind: 'vision' },
   { id: 'openai/gpt-4o', label: 'GPT-4o', kind: 'vision' },

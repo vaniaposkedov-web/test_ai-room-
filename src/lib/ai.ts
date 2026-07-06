@@ -494,13 +494,24 @@ export async function analyzeModelSpecs(images: string[], ctx: { category: strin
   }
 }
 
-/* Подбор вариантов значений для характеристики, добавленной пользователем вручную. */
-export const SYSTEM_OPTIONS =
-  'Ты товаровед одежды. Дай короткие варианты значений для указанной характеристики одежды/товара. Верни СТРОГО JSON-массив строк (4-6 штук) НА РУССКОМ, без markdown. Пример для «Тип рукавов»: ["Короткий","Длинный","3/4","Без рукавов"].'
-export async function suggestVariantOptions(label: string, ctx: { type?: string }, bill?: AIBill): Promise<string[]> {
-  guardFree('options', bill)
-  const raw = await generateText(stagePrompt('options', SYSTEM_OPTIONS), `Характеристика: «${label}». Товар: ${ctx.type || 'одежда'}. Дай варианты значений.`, { maxTokens: 400, temperature: 0.5, stageId: 'options', bill })
-  try { const arr = JSON.parse((raw.match(/\[[\s\S]*\]/) || ['[]'])[0]); return Array.isArray(arr) ? arr.slice(0, 8).map(String).filter(Boolean) : [] } catch { return [] }
+/* Подбор вариантов значений для характеристики (клик по полю / добавлена вручную). */
+export const SYSTEM_OPTIONS = `ROLE
+You are a senior marketplace merchandising expert (Wildberries, Ozon) who knows typical characteristic values for ANY product category — apparel, electronics, tools, cosmetics, home goods, etc.
+
+TASK
+For the given characteristic of the given product suggest short realistic values a seller could pick.
+
+RULES
+- 4–6 values, each max 4 words, concrete and mutually different.
+- Values must be realistic for THIS product kind (for «Тип рукавов» of a shirt: ["Короткий","Длинный","3/4","Без рукавов"]).
+- Strictly in Russian.
+
+OUTPUT
+STRICT JSON array of strings, no markdown, nothing before or after: ["…","…","…","…"]`
+export async function suggestVariantOptions(label: string, ctx: { type?: string }, bill?: AIBill, opts: { guard?: boolean } = {}): Promise<string[]> {
+  if (opts.guard !== false) guardFree('options', bill)
+  const raw = await generateText(stagePrompt('options', SYSTEM_OPTIONS), `Характеристика: «${label}». Товар: ${ctx.type || 'товар'}. Дай варианты значений.`, { maxTokens: 400, temperature: 0.5, stageId: 'options', bill })
+  try { const arr = JSON.parse((raw.match(/\[[\s\S]*\]/) || ['[]'])[0]); return Array.isArray(arr) ? arr.slice(0, 8).map(plainField).filter(Boolean) : [] } catch { return [] }
 }
 
 /* ── «Свой вариант фона» (tool-9), этап 2: параметры размещения товара на фоне ──

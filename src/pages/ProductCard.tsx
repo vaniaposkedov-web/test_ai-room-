@@ -12,7 +12,7 @@ import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, toolStages, fillGenPrompt, formatPhrase } from '@/workspace/tools'
 import { FormatPicker, QualityPicker, CountPicker, LangPicker, ResetButton, etaProgress } from '@/workspace/wizardKit'
 import {
-  analyzeProductCard, analyzeDetailed, generateSeo, regenerateDescription, generateImage, analyzeReference, hasAIKey,
+  analyzeProductCard, analyzeDetailed, generateSeo, regenerateDescription, generateImage, analyzeReference, suggestVariantOptions, hasAIKey,
   maxVariantsForTool, langLabel, type ProductSpec, type SeoText, type CardAngleCheck, type Lang,
 } from '@/lib/ai'
 import GenLoader from '@/workspace/GenLoader'
@@ -162,6 +162,22 @@ export default function ProductCard() {
   // параметры и SEO
   const [params, setParams] = useState<ProductSpec[]>([])
   const [paramsLoading, setParamsLoading] = useState(false)
+  /* AI-варианты значения характеристики: клик по полю «Значение» → 2 предложения от нейросети
+     (можно и вписать своё). Кэш по названию характеристики — повторный клик не дёргает AI. */
+  const [suggestIdx, setSuggestIdx] = useState<number | null>(null)
+  const [suggestCache, setSuggestCache] = useState<Record<string, string[]>>({})
+  const [suggestLoading, setSuggestLoading] = useState(false)
+  const openSuggest = async (i: number) => {
+    setSuggestIdx(i)
+    const label = params[i]?.label.trim()
+    if (!label || suggestCache[label] || !hasAIKey()) return
+    setSuggestLoading(true)
+    try {
+      const opts = await suggestVariantOptions(label, { type: type || category }, undefined, { guard: false })
+      setSuggestCache((p) => ({ ...p, [label]: opts.slice(0, 2) }))
+    } catch { /* сбой/лимит — кэш не пишем, следующий клик попробует снова */ }
+    finally { setSuggestLoading(false) }
+  }
   const [seo, setSeo] = useState<SeoText>({ title: '', short: '', full: '' })
   const [seoLoading, setSeoLoading] = useState(false)
   const [ideaLoading, setIdeaLoading] = useState(false)
@@ -618,7 +634,27 @@ export default function ProductCard() {
                       <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} className="group relative rounded-xl border border-white/[0.08] bg-[#242424] p-3 pr-9">
                         <button onClick={() => setParams((prev) => prev.filter((_, idx) => idx !== i))} title="Удалить характеристику" className="absolute top-2.5 right-2.5 w-6 h-6 rounded-md flex items-center justify-center text-white/30 hover:text-[#EF4444] hover:bg-white/[0.06] transition-colors"><X size={14} /></button>
                         <input value={sp.label} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder="Название характеристики" className="w-full bg-transparent text-[11px] text-white/55 mb-1.5 outline-none placeholder:text-white/25 focus:text-white/80" />
-                        <input value={sp.value} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: e.target.value } : x))} placeholder="Значение" className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#F5C800]/50 placeholder:text-white/25" />
+                        <input value={sp.value} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: e.target.value } : x))}
+                          onFocus={() => openSuggest(i)} onBlur={() => setTimeout(() => setSuggestIdx((cur) => cur === i ? null : cur), 180)}
+                          placeholder="Значение — впишите или выберите вариант AI" className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#F5C800]/50 placeholder:text-white/25" />
+                        {suggestIdx === i && (
+                          <div className="mt-2 min-h-[26px]">
+                            {suggestLoading && !suggestCache[sp.label.trim()] ? (
+                              <span className="flex items-center gap-1.5 text-[11px] text-white/40"><Loader2 size={11} className="animate-spin text-[#F5C800]" /> AI подбирает варианты…</span>
+                            ) : (suggestCache[sp.label.trim()] || []).length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Sparkles size={11} className="text-[#F5C800] shrink-0" />
+                                {(suggestCache[sp.label.trim()] || []).map((v) => (
+                                  <button key={v} type="button"
+                                    onMouseDown={(e) => { e.preventDefault(); setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: v } : x)); setSuggestIdx(null) }}
+                                    className="px-2.5 py-1 rounded-full border border-[#F5C800]/35 bg-[#F5C800]/[0.08] text-[11.5px] text-[#F5C800] hover:bg-[#F5C800]/[0.18] transition-colors">
+                                    {v}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </motion.div>
                     ))}
                 </div>
