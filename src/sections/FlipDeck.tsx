@@ -15,7 +15,7 @@ import type { LucideIcon } from 'lucide-react'
 /* ─────────────────────────────────
    Data
 ───────────────────────────────── */
-type PresetId = 'clothes' | 'beauty' | 'electronics' | 'home'
+type PresetId = 'clothes' | 'beauty' | 'electronics'
 
 interface FlipCardData {
   icon: LucideIcon
@@ -32,7 +32,6 @@ const PRESETS: { id: PresetId; label: string; hint: string }[] = [
   { id: 'clothes',     label: 'Одежда',      hint: 'Одежда, обувь и аксессуары' },
   { id: 'beauty',      label: 'Косметика',   hint: 'Косметика, уход и парфюм'   },
   { id: 'electronics', label: 'Электроника', hint: 'Гаджеты и техника'          },
-  { id: 'home',        label: 'Для дома',    hint: 'Товары для дома и интерьер' },
 ]
 
 const SUITS = {
@@ -60,12 +59,6 @@ const DECKS: Record<PresetId, FlipCardData[]> = {
     { icon: Layers,       suit: SUITS.heart.icon,   suitColor: SUITS.heart.color,   rank: 'K', title: 'Фон и тени',      metric: '−80%', metricLabel: 'на студию',   back: 'Студийный фон и мягкие тени за секунды.' },
     { icon: Sparkles,     suit: SUITS.diamond.icon, suitColor: SUITS.diamond.color, rank: 'Q', title: 'Характеристики',  metric: '+30%', metricLabel: 'к CTR',       back: 'Главные характеристики выносим на обложку карточки.' },
     { icon: MessageCircle,suit: SUITS.club.icon,    suitColor: SUITS.club.color,    rank: 'J', title: 'AI-описание',     metric: '×9',   metricLabel: 'к выдаче',    back: 'Описание с моделью, портами и параметрами товара.' },
-  ],
-  home: [
-    { icon: ImageIcon,    suit: SUITS.spade.icon,   suitColor: SUITS.spade.color,   rank: 'A', title: 'Lifestyle-сцена', metric: '×18',  metricLabel: 'к скорости',  back: 'Товар в интерьере без выездной съёмки.' },
-    { icon: Layers,       suit: SUITS.heart.icon,   suitColor: SUITS.heart.color,   rank: 'K', title: 'Замена фона',     metric: '−88%', metricLabel: 'на ретушь',   back: 'Под каталог или под уютную домашнюю сцену.' },
-    { icon: Sparkles,     suit: SUITS.diamond.icon, suitColor: SUITS.diamond.color, rank: 'Q', title: 'Инфографика',     metric: '+33%', metricLabel: 'к CTR',       back: 'Размеры, материал и уход — прямо на фото.' },
-    { icon: MessageCircle,suit: SUITS.club.icon,    suitColor: SUITS.club.color,    rank: 'J', title: 'AI-описание',     metric: '×8',   metricLabel: 'к выдаче',    back: 'Тексты под поисковые запросы маркетплейса.' },
   ],
 }
 
@@ -235,7 +228,7 @@ export default function FlipDeck() {
   const deck = DECKS[presetId]
 
   return (
-    <section id="flip-deck" ref={sectionRef} className="relative py-24 px-6 overflow-hidden">
+    <section id="flip-deck" ref={sectionRef} className="relative pt-24 pb-8 px-6 overflow-hidden">
       {/* CSS grid background */}
       <div
         className="absolute inset-0 pointer-events-none opacity-90"

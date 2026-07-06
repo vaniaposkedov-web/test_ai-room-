@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, useInView } from 'framer-motion'
+import { motion, useInView, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, ChevronLeft, ChevronRight, LayoutGrid } from 'lucide-react'
 
 /* ─────────────────────────────────
@@ -8,54 +8,16 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, LayoutGrid } from 'lucide-reac
 interface Category {
   id: string
   label: string
-  bgText: string
   hint: string
   img: string
 }
 
 const CATEGORIES: Category[] = [
-  {
-    id: 'clothing',
-    label: 'Одежда',
-    bgText: 'WARDROBE',
-    hint: '12 концепций · студия / интерьер / lookbook',
-    img: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=720&q=80',
-  },
-  {
-    id: 'jewelry',
-    label: 'Ювелирные украшения',
-    bgText: 'JEWELRY',
-    hint: 'Макро · мрамор · бархатные подложки',
-    img: 'https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?auto=format&fit=crop&w=720&q=80',
-  },
-  {
-    id: 'shoes',
-    label: 'Обувь',
-    bgText: 'SNEAKERS',
-    hint: '360° вращение · 4 ракурса в одном клике',
-    img: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=720&q=80',
-  },
-  {
-    id: 'drinks',
-    label: 'Напитки',
-    bgText: 'TEA · COFFEE',
-    hint: 'Парящие капли · дымка · подача в кадре',
-    img: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=720&q=80',
-  },
-  {
-    id: 'pets',
-    label: 'Зоотовары',
-    bgText: 'PET CARE',
-    hint: 'Лайфстайл-сцены с животными — без съёмки',
-    img: 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=720&q=80',
-  },
-  {
-    id: 'electronics',
-    label: 'Электроника',
-    bgText: 'GADGETS',
-    hint: 'Тёмный фон · подсветка экрана · детализация',
-    img: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=720&q=80',
-  },
+  { id: 'clothing', label: 'Одежда', hint: '12 концепций · студия / интерьер / lookbook', img: '/landing/categories/clothing.jpg' },
+  { id: 'jewelry', label: 'Ювелирные украшения', hint: 'Макро · мрамор · бархатные подложки', img: '/landing/categories/jewelry.jpg' },
+  { id: 'drinks', label: 'Напитки', hint: 'Парящие капли · дымка · подача в кадре', img: '/landing/categories/drinks.jpg' },
+  { id: 'pets', label: 'Зоотовары', hint: 'Лайфстайл-сцены с животными — без съёмки', img: '/landing/categories/pets.jpg' },
+  { id: 'electronics', label: 'Электроника', hint: 'Тёмный фон · подсветка экрана · детализация', img: '/landing/categories/electronics.jpg' },
 ]
 
 /* ─────────────────────────────────
@@ -63,6 +25,7 @@ const CATEGORIES: Category[] = [
 ───────────────────────────────── */
 function CategoryCard({ category, index }: { category: Category; index: number }) {
   const [hover, setHover] = useState(false)
+  const num = (index % CATEGORIES.length) + 1
 
   return (
     <div
@@ -70,95 +33,72 @@ function CategoryCard({ category, index }: { category: Category; index: number }
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      {/* Radial glow halo behind card */}
       <motion.div
-        aria-hidden
         initial={false}
-        animate={{ opacity: hover ? 1 : 0, scale: hover ? 1.1 : 0.85 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className="absolute inset-0 -z-10 pointer-events-none"
-      >
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[110%] h-[60%] bg-[#FFE135]/30 rounded-full blur-3xl" />
-      </motion.div>
-
-      <motion.div
-        whileHover={{ scale: 1.03 }}
-        transition={{ type: 'spring', stiffness: 280, damping: 22 }}
-        className="block relative aspect-[3/4] rounded-3xl overflow-hidden bg-[#141414] border border-white/[0.06] group"
+        animate={{ y: hover ? -8 : 0 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 26 }}
+        className="relative aspect-[3/4] rounded-3xl overflow-hidden bg-[#141414]"
+        style={{
+          border: hover ? '1px solid rgba(255,225,53,0.45)' : '1px solid rgba(255,255,255,0.08)',
+          boxShadow: hover
+            ? '0 24px 50px rgba(0,0,0,0.55), 0 0 40px rgba(255,225,53,0.10)'
+            : '0 12px 32px rgba(0,0,0,0.35)',
+          transition: 'border-color 0.35s, box-shadow 0.45s',
+        }}
       >
         {/* Image */}
         <motion.img
           src={category.img}
           alt={category.label}
-          loading="lazy"
           initial={false}
-          animate={{ scale: hover ? 1.06 : 1 }}
+          animate={{ scale: hover ? 1.07 : 1 }}
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
           className="absolute inset-0 w-full h-full object-cover"
         />
 
-        {/* Dark gradient veil */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a]/95 via-[#0a0a0a]/35 to-[#0a0a0a]/55" />
+        {/* Gradient veil: чистая читаемость текста внизу, лёгкое затемнение сверху */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a]/95 via-[#0a0a0a]/15 to-[#0a0a0a]/40" />
 
-        {/* Large semi-transparent background label */}
-        <div className="absolute inset-0 flex items-center justify-center overflow-hidden pointer-events-none">
+        {/* Top row: номер + стрелка */}
+        <div className="absolute top-4 inset-x-4 flex items-center justify-between">
+          <span className="flex items-center gap-1.5 bg-black/50 backdrop-blur-md border border-white/10 px-2.5 py-1 rounded-full">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#FFE135]" />
+            <span className="text-[10px] tracking-widest font-mono text-white/75">{String(num).padStart(2, '0')} / {String(CATEGORIES.length).padStart(2, '0')}</span>
+          </span>
           <motion.span
             initial={false}
             animate={{
-              opacity: hover ? 0.18 : 0.08,
-              letterSpacing: hover ? '0.02em' : '-0.01em',
+              backgroundColor: hover ? '#FFE135' : 'rgba(20,20,20,0.6)',
+              color: hover ? '#262626' : 'rgba(255,255,255,0.6)',
+              rotate: hover ? 0 : -45,
+              scale: hover ? 1.08 : 1,
             }}
-            transition={{ duration: 0.5 }}
-            className="font-display font-black text-white whitespace-nowrap select-none"
-            style={{ fontSize: 'clamp(56px, 14vw, 140px)', lineHeight: 1 }}
+            transition={{ duration: 0.35 }}
+            className="w-9 h-9 rounded-full backdrop-blur-md border border-white/10 flex items-center justify-center"
           >
-            {category.bgText}
+            <ArrowUpRight size={15} strokeWidth={2.5} />
           </motion.span>
         </div>
 
-        {/* Top badge */}
-        <div className="absolute top-4 left-4 flex items-center gap-1.5 bg-black/55 backdrop-blur-md border border-white/10 px-2.5 py-1 rounded-full">
-          <div className="w-1.5 h-1.5 rounded-full bg-[#FFE135]" />
-          <span className="text-[9px] uppercase tracking-widest font-mono text-white/70">
-            #{String(index + 1).padStart(2, '0')}
-          </span>
-        </div>
-
-        {/* Arrow indicator */}
-        <motion.div
-          initial={false}
-          animate={{
-            backgroundColor: hover ? '#FFE135' : 'rgba(26,26,26,0.7)',
-            color: hover ? '#262626' : '#FFE135',
-            rotate: hover ? 0 : -45,
-          }}
-          transition={{ duration: 0.35 }}
-          className="absolute top-4 right-4 w-9 h-9 rounded-full backdrop-blur-md border border-white/10 flex items-center justify-center"
-        >
-          <ArrowUpRight size={15} strokeWidth={2.5} />
-        </motion.div>
-
         {/* Bottom info */}
-        <div className="absolute bottom-0 left-0 right-0 p-5">
-          <div className="font-display font-black text-white text-xl leading-tight tracking-tight">
+        <div className="absolute bottom-0 inset-x-0 p-5">
+          <motion.div
+            initial={false}
+            animate={{ scaleX: hover ? 1 : 0 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="h-[2px] w-10 mb-3 rounded-full bg-[#FFE135] origin-left"
+            style={{ boxShadow: '0 0 12px rgba(255,225,53,0.6)' }}
+          />
+          <div className="font-display font-black text-white text-[21px] leading-tight tracking-tight">
             {category.label}
           </div>
           <motion.div
             initial={false}
-            animate={{ opacity: hover ? 1 : 0.55, y: hover ? 0 : 2 }}
-            className="text-[11px] text-white/55 mt-1.5 leading-snug"
+            animate={{ opacity: hover ? 0.9 : 0.55 }}
+            className="text-[11.5px] text-white/60 mt-1.5 leading-snug"
           >
             {category.hint}
           </motion.div>
-
-          {/* Active glow underline */}
-          <motion.div
-            initial={false}
-            animate={{ scaleX: hover ? 1 : 0.18, opacity: hover ? 1 : 0.45 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="h-px mt-4 bg-[#FFE135] origin-left"
-            style={{ boxShadow: '0 0 12px rgba(255,225,53,0.6)' }}
-          />
         </div>
       </motion.div>
     </div>
@@ -174,33 +114,45 @@ export default function CategoriesGrid() {
   const pausedRef = useRef(false)
   const headerRef = useRef(null)
   const headerInView = useInView(headerRef, { once: true, margin: '-80px' })
+  const reduce = useReducedMotion() // не крутить ленту, если пользователь просит меньше движения
 
-  // Smooth GPU transform-based marquee (right → left). scrollLeft is janky,
-  // translate3d is buttery.
+  // предзагрузка всех картинок категорий — бесшовная карусель без подгрузки
+  useEffect(() => { CATEGORIES.forEach((c) => { const i = new Image(); i.src = c.img }) }, [])
+
+  // Плавная GPU-лента (translate3d). Период цикла меряем ТОЧНО — как расстояние между
+  // первой карточкой и её дублем (offsetLeft): scrollWidth/2 не учитывает gap и паддинги,
+  // из-за чего на каждом «перематывании» появлялись пустые места и рывки.
   useEffect(() => {
     const track = trackRef.current
     if (!track) return
     let raf = 0
     let last = performance.now()
-    const SPEED = 55 // px / sec
+    let period = 0
+    const SPEED = reduce ? 0 : 55 // px / sec
+
+    const measure = () => {
+      const kids = track.children
+      period = kids.length > CATEGORIES.length
+        ? (kids[CATEGORIES.length] as HTMLElement).offsetLeft - (kids[0] as HTMLElement).offsetLeft
+        : track.scrollWidth / 2
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(track)
 
     const tick = (t: number) => {
       const dt = Math.min((t - last) / 1000, 0.05)
       last = t
       if (!pausedRef.current) offset.current += SPEED * dt
-      const half = track.scrollWidth / 2
-      if (half > 0) {
-        if (offset.current >= half) offset.current -= half
-        else if (offset.current < 0) offset.current += half
-      }
+      if (period > 0) offset.current = ((offset.current % period) + period) % period
       track.style.transform = `translate3d(${-offset.current}px,0,0)`
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [])
+    return () => { cancelAnimationFrame(raf); ro.disconnect() }
+  }, [reduce])
 
-  // Arrow nudge — smooth eased tween, then resume auto-scroll
+  // Стрелки: плавный сдвиг ровно на одну карточку (ширина + gap), затем авто-скролл
   const tweenBy = (dx: number) => {
     pausedRef.current = true
     const start = offset.current
@@ -217,11 +169,11 @@ export default function CategoriesGrid() {
     requestAnimationFrame(step)
   }
 
-  // Duplicate the set so the loop is seamless
+  // Дубль набора — бесшовный цикл
   const loop = [...CATEGORIES, ...CATEGORIES]
 
   return (
-    <section id="categories" className="relative py-24 overflow-hidden">
+    <section id="categories" className="relative pt-6 pb-24 overflow-hidden">
       {/* CSS grid background */}
       <div
         className="absolute inset-0 pointer-events-none opacity-90"
@@ -234,7 +186,7 @@ export default function CategoriesGrid() {
       <div className="absolute top-10 right-10 w-[420px] h-[420px] rounded-full bg-[#FFE135]/[0.035] blur-3xl pointer-events-none" />
 
       {/* Header */}
-      <div ref={headerRef} className="max-w-6xl mx-auto px-6 mb-12 relative z-10">
+      <div ref={headerRef} className="max-w-6xl mx-auto px-6 mb-10 relative z-10">
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6">
           <div>
             <motion.div
@@ -262,14 +214,14 @@ export default function CategoriesGrid() {
             className="flex items-center gap-2"
           >
             <button
-              onClick={() => tweenBy(-340)}
+              onClick={() => tweenBy(-320)}
               aria-label="Назад"
               className="w-11 h-11 rounded-full bg-[#1A1A1A] border border-white/10 flex items-center justify-center hover:border-[#FFE135]/40 hover:text-[#FFE135] text-white/55 transition-colors"
             >
               <ChevronLeft size={18} />
             </button>
             <button
-              onClick={() => tweenBy(340)}
+              onClick={() => tweenBy(320)}
               aria-label="Вперёд"
               className="w-11 h-11 rounded-full bg-[#FFE135] text-[#262626] flex items-center justify-center hover:scale-105 transition-transform shadow-[0_0_24px_rgba(255,225,53,0.35)]"
             >
@@ -285,7 +237,7 @@ export default function CategoriesGrid() {
         onMouseEnter={() => (pausedRef.current = true)}
         onMouseLeave={() => (pausedRef.current = false)}
       >
-        {/* py даёт место для увеличения карточек, чтобы они не обрезались */}
+        {/* py даёт место для подъёма карточек при ховере, чтобы тень не обрезалась */}
         <div
           ref={trackRef}
           className="flex gap-5 w-max px-6 py-10 will-change-transform"
@@ -295,9 +247,9 @@ export default function CategoriesGrid() {
           ))}
         </div>
 
-        {/* Edge fade — left/right */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-[#262626] to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-[#262626] to-transparent" />
+        {/* Edge fade — мягкое растворение по краям */}
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-20 sm:w-32 bg-gradient-to-r from-[#262626] via-[#262626]/70 to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-20 sm:w-32 bg-gradient-to-l from-[#262626] via-[#262626]/70 to-transparent" />
       </div>
     </section>
   )

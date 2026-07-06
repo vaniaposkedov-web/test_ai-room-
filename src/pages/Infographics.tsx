@@ -2,13 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Upload, Sliders, Image as ImageIcon, Check, UploadCloud, ImagePlus, Copy, Sparkles,
-  ArrowRight, ArrowLeft, Download, Share2, RefreshCw, ThumbsUp, ThumbsDown, HelpCircle, Loader2, X, FileText,
+  Images, SlidersHorizontal, Image as ImageIcon, Check, UploadCloud, ImagePlus, Copy, Sparkles,
+  ArrowRight, ArrowLeft, Download, Share2, Plus, ThumbsUp, ThumbsDown, HelpCircle, Loader2, FileText, Wand2, Lightbulb,
+  RotateCw, AlertTriangle, Maximize2, X,
 } from 'lucide-react'
-import WorkNav from '@/workspace/WorkNav'
+import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
-import { getTool, buildPrompt, buildSystem } from '@/workspace/tools'
-import { detectProduct, infographicIdea, generateImage, generateText, hasAIKey } from '@/lib/ai'
+import { getTool, buildPrompt, buildSystem, toolStages } from '@/workspace/tools'
+import { FormatPicker, QualityPicker, LangPicker, etaProgress } from '@/workspace/wizardKit'
+import { detectGeneral, analyzeDetailed, infographicIdea, generateImage, generateText, analyzeReference, hasAIKey, langClause, langLabel, type Lang } from '@/lib/ai'
+import GenLoader from '@/workspace/GenLoader'
+import StudioToast from '@/workspace/StudioToast'
+import ImageZoom from '@/workspace/ImageZoom'
+import FeedbackModal, { type Feedback } from '@/workspace/FeedbackModal'
+import { shouldAskFeedback } from '@/workspace/feedbackGate'
 
 const GRID_BG = {
   backgroundColor: '#1c1c1c',
@@ -17,10 +24,8 @@ const GRID_BG = {
   backgroundSize: '60px 60px',
 }
 const ACCENT = '#F5C800'
-const FORMATS: Format[] = ['9:16', '3:4', '1:1', '4:3', '4:5', '16:9']
-const RES: { id: '1k' | '2k' | '4k'; label: string }[] = [{ id: '1k', label: '1К' }, { id: '2k', label: '2К' }, { id: '4k', label: '4К' }]
 const RATIO: Record<Format, number> = { '9:16': 9 / 16, '3:4': 3 / 4, '1:1': 1, '4:3': 4 / 3, '4:5': 4 / 5, '16:9': 16 / 9 }
-const RESPX: Record<string, number> = { '1k': 1024, '2k': 1536, '4k': 2048 }
+const RESPX: Record<string, number> = { '1k': 1024, '2k': 2048, '4k': 3840 }
 const LOADER_MSGS = [
   'Анализируем композицию и параметры товара…',
   'Выравниваем студийный свет…',
@@ -28,10 +33,11 @@ const LOADER_MSGS = [
   'Нейросеть генерирует изображение…',
   'Финальное улучшение детализации…',
 ]
+const AI_IDEA_LIMIT = 5 // лимит прокрутки «AI идея» за сессию
 
 const STEP_DEF = [
-  { n: 1, label: 'Фото товара', icon: Upload },
-  { n: 2, label: 'Параметры', icon: Sliders },
+  { n: 1, label: 'Фото товара', icon: Images },
+  { n: 2, label: 'Параметры', icon: SlidersHorizontal },
   { n: 3, label: 'Результат', icon: ImageIcon },
 ]
 
@@ -79,43 +85,93 @@ function readFile(file: File, cb: (url: string) => void) {
   const r = new FileReader(); r.onload = () => cb(r.result as string); r.readAsDataURL(file)
 }
 
+/* Ужать большое фото перед отправкой в ИИ: огромный base64 раздувает запрос (и бил по лимиту тела),
+   а vision-модели всё равно работают на ~1024px. Маленькие фото не трогаем. */
+async function downscaleImage(dataUrl: string, maxLong = 1600): Promise<string> {
+  try {
+    const img = new Image()
+    await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error('img')); img.src = dataUrl })
+    const long = Math.max(img.width, img.height)
+    if (!long || long <= maxLong) return dataUrl
+    const k = maxLong / long
+    const W = Math.round(img.width * k), H = Math.round(img.height * k)
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H
+    const ctx = cv.getContext('2d')!; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(img, 0, 0, W, H)
+    return cv.toDataURL('image/jpeg', 0.9)
+  } catch { return dataUrl }
+}
+
+/* Апскейл итогового изображения до выбранного разрешения для скачивания
+   (нативно провайдер >~1.4K не отдаёт — увеличиваем качественным ресайзом до нужных пикселей). */
+async function upscaleTo(dataUrl: string, format: Format, res: string): Promise<string> {
+  const long = RESPX[res] ?? 2048; const ratio = RATIO[format] ?? 1
+  let W: number, H: number
+  if (ratio < 1) { H = long; W = Math.round(H * ratio) } else { W = long; H = Math.round(W / ratio) }
+  const img = new Image()
+  await new Promise<void>((resolve, reject) => { img.onload = () => resolve(); img.onerror = () => reject(new Error('img')); img.src = dataUrl })
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const ctx = cv.getContext('2d')!; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'
+  const r = Math.max(W / img.width, H / img.height); const dw = img.width * r, dh = img.height * r
+  ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh)
+  return cv.toDataURL('image/png')
+}
+
 export default function Infographics() {
   const navigate = useNavigate()
   const s = useStudio()
   const tool = getTool(s.tool)
+  const stages = toolStages(s.tool)
+  const prepareCost = stages.find((x) => x.id === 'prepare')?.cost ?? 0
+  const generateCost = stages.find((x) => x.id === 'generate')?.cost ?? 0
   const [step, setStep] = useState(1)
+  const [spent, setSpent] = useState(0)      // суммарно списано звёзд за сессию
+  const [analyzedKey, setAnalyzedKey] = useState('') // снимок данных, по которым собраны характеристики (пусто = ещё не собирали)
+  const [analyzed, setAnalyzed] = useState(false) // этап 1 (тип/категория) пройден → «Далее» доступна
   const [detecting, setDetecting] = useState(false)
+  const [analyzing, setAnalyzing] = useState(false) // 2-й проход: подробные параметры
   const [ideaLoading, setIdeaLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [progress, setProgress] = useState(0)
   const [loaderMsg, setLoaderMsg] = useState(LOADER_MSGS[0])
-  const [feedback, setFeedback] = useState<'like' | null>(null)
+  const [feedback, setFeedback] = useState<'like' | 'dislike' | null>(null)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [resultText, setResultText] = useState<string | null>(null)
   const [lastGenId, setLastGenId] = useState<string | null>(null)
+  const [zoom, setZoom] = useState<string | null>(null) // открытое на полный экран фото
+  const [ideaUses, setIdeaUses] = useState(0)            // лимит прокрутки «AI идея»
+  const [lang, setLang] = useState<Lang>('ru')           // язык контента инфографики
+
   const productInput = useRef<HTMLInputElement>(null)
   const refInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => { if (!s.tool) navigate('/app') }, []) // eslint-disable-line
   useEffect(() => { window.scrollTo({ top: 0 }) }, [step]) // шаг сменился — наверх
+  // этапы не кэшируем: при уходе со страницы сбрасываем редактор (студийный стор)
+  useEffect(() => () => { useStudio.getState().resetEditor() }, [])
 
+  // Этап 1: анализ ТОЛЬКО фото товара → категория и тип (запускается кнопкой «Начать анализ», не авто).
+  // Референс на этом этапе не анализируется — он сохраняется для генерации (этап 3).
   const detect = async (dataUrl: string) => {
     if (!hasAIKey()) { s.setToast({ text: 'AI-ключ не задан — заполните вручную', icon: 'cpu' }); return }
     setDetecting(true)
     try {
-      const d = await detectProduct(dataUrl)
-      s.setCategory(d.category); s.setType(d.type); s.setSpecs(d.specs)
-      if (!s.infographicText && d.advantages.length) s.setInfographicText(d.advantages.map((a) => `✦ ${a}`).join('\n'))
-      s.setToast({ text: 'AI распознал товар!', icon: 'sparkles' })
-    } catch { s.setToast({ text: 'Не удалось определить товар', icon: 'cpu' }) } finally { setDetecting(false) }
+      const d = await detectGeneral([dataUrl].filter(Boolean) as string[], { toolId: s.tool, stageId: 'detect', cost: 0, toolName: tool.name, kind: 'text' })
+      s.setCategory(d.category); s.setType(d.type)
+      s.setToast(d.category || d.type ? { text: 'AI определил товар!', icon: 'sparkles' } : { text: 'Не удалось определить — заполните вручную', icon: 'cpu' })
+    } catch { s.setToast({ text: 'Не удалось определить товар', icon: 'cpu' }) }
+    finally { setDetecting(false); setAnalyzed(true) }
   }
 
-  const onProduct = (f?: File | null) => f && readFile(f, (url) => { s.setProductImage(url); detect(url) })
-  const onRef = (f?: File | null) => f && readFile(f, (url) => s.setRefImage(url))
+  // Загрузка фото НЕ запускает анализ автоматически — только сохраняет (с ужатием).
+  const onProduct = (f?: File | null) => f && readFile(f, async (url) => { s.setProductImage(await downscaleImage(url)); setAnalyzed(false) })
+  const onRef = (f?: File | null) => f && readFile(f, async (url) => s.setRefImage(await downscaleImage(url)))
 
   const aiIdea = async () => {
     if (!hasAIKey()) { s.setToast({ text: 'AI-ключ не задан', icon: 'cpu' }); return }
+    if (ideaUses >= AI_IDEA_LIMIT) { s.setToast({ text: `Лимит AI-идей исчерпан (${AI_IDEA_LIMIT} на сессию)`, icon: 'cpu' }); return }
     setIdeaLoading(true)
-    try { const t = await infographicIdea(s.category, s.type); if (t) s.setInfographicText(t); s.setToast({ text: 'AI предложил текст', icon: 'sparkles' }) }
+    try { const t = await infographicIdea(s.category, s.type, undefined, lang); if (t) { s.setInfographicText(t); setIdeaUses((n) => n + 1) } s.setToast({ text: 'AI предложил текст', icon: 'sparkles' }) }
     catch { s.setToast({ text: 'Не удалось сгенерировать', icon: 'cpu' }) } finally { setIdeaLoading(false) }
   }
 
@@ -141,26 +197,70 @@ export default function Infographics() {
     return cv.toDataURL('image/png')
   }
 
-  const runGeneration = async () => {
-    const cost = tool.kind === 'image' ? (s.tool === 'tool-2' ? 6 : 4) : 1
-    if (s.balance < cost) { s.setToast({ text: 'Недостаточно звёзд', icon: 'cpu' }); return }
-    s.deductBalance(cost)
+  /* снимок входных данных пасса-2: если он изменился (категория/тип/пожелания),
+     характеристики надо пересобрать (перезалив) — иначе остаются прежними */
+  const detailKey = () => [s.category, s.type, s.wishes].map((x) => (x || '').trim()).join('|')
+  const needsReanalyze = analyzedKey !== detailKey()
+
+  // Этап 2: подробный разбор ТОВАРА (Photo 1) → характеристики/преимущества. Референс не анализируется.
+  const runDetailed = async () => {
+    if (!hasAIKey()) return
+    setAnalyzing(true)
+    try {
+      const d = await analyzeDetailed([s.productImage].filter(Boolean) as string[], { category: s.category, type: s.type, wishes: s.wishes }, { toolId: s.tool, stageId: 'detail', cost: prepareCost, toolName: tool.name, kind: 'text' }, lang)
+      if (prepareCost > 0) setSpent((v) => v + prepareCost) // сервер списал этап «подготовка» (за каждый прогон)
+      setAnalyzedKey(detailKey())                            // зафиксировали данные, по которым собраны характеристики
+      if (d.specs.length) s.setSpecs(d.specs)
+      const adv = d.advantages.length ? d.advantages.map((a) => `✦ ${a}`).join('\n') : ''
+      if (adv) s.setInfographicText(adv)
+      s.setToast({ text: 'AI подготовил подробные параметры', icon: 'sparkles' })
+    } catch { s.setToast({ text: 'Не удалось получить параметры — заполните вручную', icon: 'cpu' }) }
+    finally { setAnalyzing(false) }
+  }
+
+  // «Далее»: анализируем (с перезаливом), только если данные изменились с прошлого прохода
+  const goToParams = async () => {
+    if (needsReanalyze) {
+      if (prepareCost > 0 && s.balance + s.subLeft < prepareCost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
+      setStep(2)
+      await runDetailed()   // анализ + списание этапа «подготовка» — на сервере, только при успехе
+      return
+    }
+    setStep(2)
+  }
+
+  const runGeneration = async (fb?: Feedback) => {
+    if (generateCost > 0 && s.balance + s.subLeft < generateCost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
     setStep(2.5); setLoading(true); setProgress(0); setFeedback(null); setResultText(null)
-    let p = 0; const pi = window.setInterval(() => { p = Math.min(92, p + Math.random() * 7); setProgress(p) }, 450)
+    const t0 = performance.now(); const pi = window.setInterval(() => setProgress(etaProgress((performance.now() - t0) / 1000, 24)), 150)
     let mi2 = 0; setLoaderMsg(LOADER_MSGS[0]); const mi = window.setInterval(() => { mi2 = Math.min(mi2 + 1, LOADER_MSGS.length - 1); setLoaderMsg(LOADER_MSGS[mi2]) }, 1300)
-    const ctx = { type: s.type, category: s.category, specs: s.specs, text: s.infographicText, format: s.format, styleMode: s.styleMode, hasRef: !!s.refImage }
+    // Референс НЕ уходит в генерацию фото: сначала запрос №1 — анализ его стиля (текст),
+    // затем запрос №2 — генерация с фото товара + описание стиля текстом.
+    const hasRef = !!s.refImage
+    const ctx = { type: s.type, category: s.category, specs: s.specs, text: s.infographicText, format: s.format, styleMode: s.styleMode, hasRef }
+    let styleClause = ''
+    if (hasRef && s.refImage) {
+      try {
+        const brief = await analyzeReference(s.refImage, s.tool)
+        if (brief) styleClause = ` Оформи карточку строго в стиле по этому описанию референса: ${brief}`
+      } catch { /* анализ не удался — генерируем в своём стиле */ }
+    }
+    const wishClause = (s.wishes.trim() ? ` Учитывай пожелания пользователя: ${s.wishes.trim()}.` : '') + styleClause
+    const fbClause = fb && (fb.aspects.length || fb.comment) ? ` ВАЖНО, исправь по замечаниям пользователя: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     let outImage: string | null = null
     let outText: string | null = null
     try {
       if (!hasAIKey()) throw new Error('NO_KEY')
       if (tool.kind === 'image') {
-        const inputs = s.productImage ? [s.productImage, ...(s.refImage ? [s.refImage] : [])] : []
-        outImage = await generateImage(buildPrompt(s.tool, ctx), inputs)
+        const inputs = s.productImage ? [s.productImage] : [] // референс фото НЕ передаём — его стиль уже в промте текстом
+        const langImg = ` Весь текст на изображении — строго на ${langLabel(lang)} языке.`
+        outImage = await generateImage(buildPrompt(s.tool, ctx) + wishClause + fbClause + langImg, inputs, { toolId: s.tool, stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'image' }, { quality: s.resolution })
         s.setResultImage(outImage); setResultText(null)
       } else {
-        outText = await generateText(buildSystem(s.tool), buildPrompt(s.tool, ctx), { maxTokens: 600 })
+        outText = await generateText(buildSystem(s.tool) + langClause(lang), buildPrompt(s.tool, ctx) + wishClause + fbClause, { maxTokens: 600, bill: { toolId: s.tool, stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'text' } })
         setResultText(outText); s.setResultImage(null)
       }
+      if (generateCost > 0) setSpent((v) => v + generateCost)
     } catch {
       if (tool.kind === 'image') { outImage = await compose().catch(() => null); s.setResultImage(outImage); if (!outImage) s.setToast({ text: 'Не удалось сгенерировать', icon: 'cpu' }) }
       else { s.setToast({ text: 'Не удалось сгенерировать текст', icon: 'cpu' }) }
@@ -174,19 +274,24 @@ export default function Infographics() {
     }
   }
 
-  const startOver = () => { s.resetEditor(); setResultText(null); setStep(1); setFeedback(null); if (productInput.current) productInput.current.value = ''; if (refInput.current) refInput.current.value = '' }
-  const download = () => { if (!s.resultImage) return; const a = document.createElement('a'); a.href = s.resultImage; a.download = 'airoom-card.png'; a.click() }
+  const startOver = () => { s.resetEditor(); setResultText(null); setStep(1); setFeedback(null); setSpent(0); setAnalyzedKey(''); setAnalyzed(false); setIdeaUses(0); if (productInput.current) productInput.current.value = ''; if (refInput.current) refInput.current.value = '' }
+  const download = async () => {
+    if (!s.resultImage) return
+    let url = s.resultImage
+    try { url = await upscaleTo(s.resultImage, s.format, s.resolution) } catch { /* отдаём как есть */ }
+    const a = document.createElement('a'); a.href = url; a.download = `airoom-card-${s.resolution}.png`; a.click()
+  }
 
   const step1Ready = !!s.productImage
   const aspectCss = s.format.replace(':', '/')
 
   return (
     <div className="min-h-screen text-white font-['Onest'] relative overflow-hidden" style={GRID_BG}>
-      <WorkNav backTo="/app" />
       <motion.div animate={{ scale: [1, 1.15, 1], opacity: [0.5, 0.8, 0.5] }} transition={{ duration: 9, repeat: Infinity }} className="pointer-events-none absolute -top-24 left-[18%] w-[600px] h-[600px] rounded-full blur-[110px]" style={{ background: 'radial-gradient(circle, rgba(245,200,0,0.07), transparent 70%)' }} />
       <motion.div animate={{ scale: [1, 1.2, 1], opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 11, repeat: Infinity, delay: 1 }} className="pointer-events-none absolute bottom-0 right-[5%] w-[480px] h-[480px] rounded-full blur-[110px]" style={{ background: 'radial-gradient(circle, rgba(245,200,0,0.05), transparent 70%)' }} />
 
-      <div className="relative max-w-3xl mx-auto px-4 sm:px-6 pt-24 pb-16">
+      <div className="relative max-w-3xl mx-auto px-4 sm:px-6 pt-24 pb-28 md:pb-16">
+        <div className="mb-5"><PageBack /></div>
         <div className="text-center mb-6">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#F5C800]/25 bg-[#F5C800]/[0.06] px-3.5 py-1.5 text-[11px] tracking-wider text-[#F5C800]">
             <tool.icon size={13} /> {tool.name}
@@ -213,7 +318,7 @@ export default function Infographics() {
                       <img src={s.productImage} alt="товар" className="w-full h-full object-cover" />
                       <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#22C55E] flex items-center justify-center"><Check size={13} className="text-white" strokeWidth={3} /></div>
                     </div>
-                    <button onClick={() => { s.setProductImage(null); s.setRefImage(null) }} className="mt-2 w-full text-xs text-white/45 hover:text-white py-1.5 rounded-lg border border-white/10">Сбросить</button>
+                    <button onClick={() => { s.setProductImage(null); s.setRefImage(null); setAnalyzedKey(''); setAnalyzed(false) }} className="mt-2 w-full text-xs text-white/45 hover:text-white py-1.5 rounded-lg border border-white/10">Сбросить</button>
                   </div>
                   {!s.refImage ? (
                     <div onClick={() => refInput.current?.click()} className="relative rounded-2xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/50 transition-colors p-3 flex flex-col items-center justify-center cursor-pointer">
@@ -237,36 +342,57 @@ export default function Infographics() {
               <input ref={productInput} type="file" accept="image/*" className="hidden" onChange={(e) => { onProduct(e.target.files?.[0]); e.target.value = '' }} />
               <input ref={refInput} type="file" accept="image/*" className="hidden" onChange={(e) => { onRef(e.target.files?.[0]); e.target.value = '' }} />
 
+              {/* референс работает через «Анализ»: стиль будет описан нейросетью и применён к вашему товару */}
               {step1Ready && s.refImage && (
-                <div className="flex gap-3 mt-4">
-                  {([['copy', 'Копировать стиль', Copy], ['inspire', 'Вдохновиться', Sparkles]] as const).map(([id, label, Icon]) => (
-                    <button key={id} onClick={() => s.setStyleMode(id)} className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl border text-sm font-semibold transition-colors"
-                      style={{ borderColor: s.styleMode === id ? ACCENT : 'rgba(255,255,255,0.1)', color: s.styleMode === id ? ACCENT : 'rgba(255,255,255,0.7)', background: s.styleMode === id ? 'rgba(245,200,0,0.06)' : 'transparent' }}>
-                      <Icon size={15} /> {label}
-                    </button>
-                  ))}
-                </div>
+                <p className="text-[11.5px] text-white/40 mt-3 leading-relaxed flex items-start gap-1.5"><Sparkles size={13} className="text-[#F5C800] shrink-0 mt-0.5" /> Нейросеть проанализирует стиль референса (цвета, композицию, шрифты) и оформит карточку вашего товара в этом стиле.</p>
               )}
 
               {s.productImage && (
                 <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-4 rounded-2xl border border-white/[0.08] bg-[#242424] p-5">
-                  <div className="flex items-center gap-2 text-sm font-semibold mb-4">
-                    {detecting ? <Loader2 size={15} className="text-[#F5C800] animate-spin" /> : <span className="w-5 h-5 rounded-full bg-[#22C55E] flex items-center justify-center"><Check size={12} className="text-white" strokeWidth={3} /></span>}
-                    AI определил товар
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <div className="flex items-center gap-2 text-sm font-semibold">
+                      {detecting
+                        ? <Loader2 size={15} className="text-[#F5C800] animate-spin" />
+                        : !analyzed
+                          ? <span className="w-5 h-5 rounded-full bg-white/[0.06] border border-white/15 flex items-center justify-center"><Sparkles size={11} className="text-white/45" /></span>
+                          : (s.category || s.type)
+                            ? <span className="w-5 h-5 rounded-full bg-[#22C55E] flex items-center justify-center"><Check size={12} className="text-white" strokeWidth={3} /></span>
+                            : <span className="w-5 h-5 rounded-full bg-[#F5C800]/15 border border-[#F5C800]/40 flex items-center justify-center"><AlertTriangle size={11} className="text-[#F5C800]" /></span>}
+                      {detecting ? 'ИИ анализирует фото…' : !analyzed ? 'Запустите анализ кнопкой ниже' : (s.category || s.type) ? 'AI определил товар' : 'Не удалось определить — заполните вручную'}
+                    </div>
+                    {analyzed && !detecting && <button onClick={() => s.productImage && detect(s.productImage)} className="flex items-center gap-1 text-[12px] text-[#F5C800] hover:underline shrink-0"><RotateCw size={12} /> Определить заново</button>}
                   </div>
+                  <p className="text-[12px] text-white/40 mb-4">{!analyzed ? 'Анализ определит тип и категорию. Можно также заполнить поля вручную.' : (s.category || s.type) ? 'Проверьте и при необходимости поправьте — на следующем шаге нейросеть разберёт товар подробно.' : 'Не удалось определить — заполните поля вручную или нажмите «Определить заново».'}</p>
                   <div className="grid sm:grid-cols-2 gap-3">
                     <div><label className="block text-[11px] text-white/45 mb-1.5">Категория</label><input value={s.category} onChange={(e) => s.setCategory(e.target.value)} placeholder={detecting ? 'Определяем…' : 'Категория'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50" /></div>
                     <div><label className="block text-[11px] text-white/45 mb-1.5">Тип товара</label><input value={s.type} onChange={(e) => s.setType(e.target.value)} placeholder={detecting ? 'Определяем…' : 'Тип'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50" /></div>
                   </div>
+                  <div className="mt-3">
+                    <label className="block text-[11px] text-white/45 mb-1.5">Ваши пожелания <span className="text-white/30">(необязательно)</span></label>
+                    <textarea value={s.wishes} onChange={(e) => s.setWishes(e.target.value.slice(0, 500))} rows={2} maxLength={500} placeholder="Например: подчеркни премиальность, целевая аудитория — спортсмены, упор на состав…"
+                      className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50 resize-none placeholder:text-white/25" />
+                    <div className={`mt-1 text-right text-[11px] ${s.wishes.length >= 500 ? 'text-[#F5C800]' : 'text-white/30'}`}>{s.wishes.length} / 500</div>
+                  </div>
                 </motion.div>
               )}
 
-              <div className="flex justify-end mt-6">
-                <motion.button whileHover={{ scale: step1Ready ? 1.03 : 1 }} whileTap={{ scale: 0.97 }} disabled={!step1Ready} onClick={() => setStep(2)}
-                  className="flex items-center gap-2 bg-[#F5C800] text-[#111] font-['Unbounded'] font-bold text-sm px-6 py-3.5 rounded-xl disabled:opacity-30 disabled:cursor-not-allowed">
-                  Далее — Параметры <ArrowRight size={16} />
-                </motion.button>
-              </div>
+              {s.productImage && (
+                <div className="mt-6">
+                  <div className="flex gap-3">
+                    <motion.button whileTap={{ scale: 0.97 }} disabled={!step1Ready || detecting} onClick={() => s.productImage && detect(s.productImage)}
+                      className="flex-1 flex items-center justify-center gap-2 font-['Unbounded'] font-bold text-sm py-3.5 rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                      style={analyzed ? { border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.8)' } : { background: '#F5C800', color: '#111' }}>
+                      {detecting ? <><Loader2 size={16} className="animate-spin" /> ИИ анализирует…</> : analyzed ? <><RotateCw size={16} /> Анализировать заново</> : <><Sparkles size={16} /> Начать анализ</>}
+                    </motion.button>
+                    <motion.button whileTap={{ scale: 0.97 }} disabled={!analyzed || detecting} onClick={goToParams}
+                      className="flex items-center justify-center gap-2 font-['Unbounded'] font-bold text-sm px-6 py-3.5 rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                      style={analyzed && !detecting ? { background: '#F5C800', color: '#111' } : { border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.5)' }}>
+                      Далее{needsReanalyze && prepareCost > 0 ? ` · ${prepareCost} ★` : ''} <ArrowRight size={16} />
+                    </motion.button>
+                  </div>
+                  <p className="text-[11px] text-white/35 mt-2">{!analyzed ? 'Анализ определит тип и категорию (бесплатно) — после него откроется «Далее».' : needsReanalyze && prepareCost > 0 ? `«Далее» соберёт характеристики · ${prepareCost} ★` : 'Можно переходить «Далее».'}</p>
+                </div>
+              )}
             </motion.div>
           )}
 
@@ -274,53 +400,82 @@ export default function Infographics() {
           {step === 2 && (
             <motion.div initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>
               <div className="text-center mb-6">
-                <h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Параметры</h2>
-                <p className="text-white/50 text-sm mt-2">Проверьте детали и опишите, что показать на карточке</p>
+                <h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Параметры товара</h2>
+                <p className="text-white/50 text-sm mt-2">{analyzing ? 'Нейросеть разбирает товар по всем фото…' : 'AI подробно разобрал товар — проверьте, поправьте и дополните'}</p>
+              </div>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="flex items-center gap-2 text-[12px] uppercase tracking-wider text-white/45">
+                  {analyzing ? <Loader2 size={13} className="text-[#F5C800] animate-spin" /> : <SlidersHorizontal size={13} className="text-[#F5C800]" />} Характеристики
+                </span>
+                {!analyzing && s.specs.length > 0 && <button onClick={() => runDetailed()} className="flex items-center gap-1 text-[12px] text-[#F5C800] hover:underline shrink-0"><RotateCw size={12} /> Пересобрать{prepareCost > 0 ? ` · ${prepareCost} ★` : ''}</button>}
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
-                {s.specs.length === 0 && Array.from({ length: 4 }).map((_, i) => <div key={i} className="rounded-xl bg-white/[0.04] h-[68px] animate-pulse" />)}
-                {s.specs.map((sp, i) => (
-                  <div key={i} className="rounded-xl border border-white/[0.08] bg-[#242424] p-3">
-                    <label className="block text-[11px] text-white/45 mb-1.5">{sp.label}</label>
-                    <input value={sp.value} onChange={(e) => s.updateSpec(i, { value: e.target.value })} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#F5C800]/50" />
+                {analyzing && Array.from({ length: 6 }).map((_, i) => <div key={i} className="rounded-xl bg-white/[0.04] h-[68px] animate-pulse" />)}
+                {!analyzing && s.specs.map((sp, i) => (
+                  <div key={i} className="group relative rounded-xl border border-white/[0.08] bg-[#242424] p-3 pr-9">
+                    <button onClick={() => s.setSpecs(s.specs.filter((_, idx) => idx !== i))} title="Удалить характеристику"
+                      className="absolute top-2.5 right-2.5 w-6 h-6 rounded-md flex items-center justify-center text-white/30 hover:text-[#EF4444] hover:bg-white/[0.06] transition-colors"><X size={14} /></button>
+                    <input value={sp.label} onChange={(e) => s.updateSpec(i, { label: e.target.value })} placeholder="Название характеристики"
+                      className="w-full bg-transparent text-[11px] text-white/55 mb-1.5 outline-none placeholder:text-white/25 focus:text-white/80" />
+                    <input value={sp.value} onChange={(e) => s.updateSpec(i, { value: e.target.value })} placeholder="Значение"
+                      className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#F5C800]/50 placeholder:text-white/25" />
                   </div>
                 ))}
               </div>
+              {!analyzing && (
+                <button onClick={() => s.setSpecs([...s.specs, { label: '', value: '' }])}
+                  className="mt-3 flex items-center gap-1.5 text-[13px] font-semibold text-[#F5C800] hover:underline">
+                  <Plus size={15} /> Добавить характеристику
+                </button>
+              )}
+              {!analyzing && s.specs.length === 0 && <p className="mt-2 text-[12px] text-white/35">Характеристик пока нет — добавьте свою или пересоберите анализом.</p>}
 
               <div className="mt-5 rounded-2xl border border-white/[0.08] bg-[#242424] p-5">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="font-semibold text-sm">О чём рассказать на карточке</span>
-                  <button onClick={aiIdea} disabled={ideaLoading} className="flex items-center gap-1 text-[12px] font-semibold text-[#F5C800] hover:underline disabled:opacity-50">{ideaLoading ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />} ✦ AI идея</button>
+                  <button onClick={aiIdea} disabled={ideaLoading} className="flex items-center gap-1 text-[12px] font-semibold text-[#F5C800] hover:underline disabled:opacity-50">{ideaLoading ? <Loader2 size={12} className="animate-spin" /> : <Lightbulb size={12} />} AI идея</button>
                 </div>
                 <textarea value={s.infographicText} onChange={(e) => s.setInfographicText(e.target.value)} rows={4} placeholder={'Например:\n✦ Водонепроницаемый материал\n✦ Высокая прочность'}
                   className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50 resize-none placeholder:text-white/25" />
               </div>
 
-              <div className="mt-5 grid sm:grid-cols-2 gap-4">
-                <div>
-                  <div className="text-[11px] text-white/45 mb-2">Формат кадра</div>
-                  <div className="flex flex-wrap gap-2">{FORMATS.map((f) => <button key={f} onClick={() => s.setFormat(f)} className="px-3 py-2 rounded-lg border text-[13px] font-semibold transition-colors" style={{ borderColor: s.format === f ? ACCENT : 'rgba(255,255,255,0.1)', color: s.format === f ? ACCENT : 'rgba(255,255,255,0.6)' }}>{f}</button>)}</div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-white/45 mb-2">Разрешение</div>
-                  <div className="flex gap-2">{RES.map((r) => <button key={r.id} onClick={() => s.setResolution(r.id)} className="px-4 py-2 rounded-lg border text-[13px] font-semibold transition-colors" style={{ borderColor: s.resolution === r.id ? ACCENT : 'rgba(255,255,255,0.1)', color: s.resolution === r.id ? ACCENT : 'rgba(255,255,255,0.6)' }}>{r.label}{r.id === '2k' && <span className="ml-1 text-[9px] text-white/35">реком.</span>}</button>)}</div>
-                </div>
+              <div className="mt-4 rounded-2xl border border-white/[0.08] bg-[#242424] p-5">
+                <label className="block text-sm font-semibold mb-1.5">Дополнить или уточнить <span className="text-white/35 font-normal text-[12px]">(необязательно)</span></label>
+                <p className="text-[12px] text-white/40 mb-2.5">Что учесть при генерации: акценты, стиль, ограничения. Передаётся нейросети вместе с параметрами.</p>
+                <textarea value={s.wishes} onChange={(e) => s.setWishes(e.target.value.slice(0, 500))} rows={2} maxLength={500} placeholder="Например: тёплая палитра, без людей в кадре, крупный логотип…"
+                  className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50 resize-none placeholder:text-white/25" />
+                <div className={`mt-1.5 text-right text-[11px] ${s.wishes.length >= 500 ? 'text-[#F5C800]' : 'text-white/35'}`}>{s.wishes.length} / 500</div>
               </div>
 
-              <div className="flex justify-between mt-6">
+              <div className="mt-5">
+                <div className="text-[11px] text-white/45 sm:text-[12px] sm:uppercase sm:tracking-wider sm:text-white/55 mb-2.5">Формат кадра</div>
+                <FormatPicker value={s.format} onChange={s.setFormat} />
+                <div className="text-[11px] text-white/45 sm:text-[12px] sm:uppercase sm:tracking-wider sm:text-white/55 mb-2.5 mt-5">Разрешение</div>
+                <QualityPicker value={s.resolution} onChange={s.setResolution} />
+                <p className="text-[11px] text-white/35 mt-7 sm:text-center">Максимально качество - генерация займёт чуть больше времени</p>
+                <div className="text-[11px] text-white/45 sm:text-[12px] sm:uppercase sm:tracking-wider sm:text-white/55 mb-2.5 mt-5">Язык текста на инфографике</div>
+                <LangPicker value={lang} onChange={setLang} />
+              </div>
+
+              <div className="flex items-center justify-between mt-6">
                 <button onClick={() => setStep(1)} className="flex items-center gap-2 border border-white/10 text-white/70 text-sm px-5 py-3.5 rounded-xl hover:border-white/20"><ArrowLeft size={16} /> Назад</button>
-                <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={runGeneration} className="flex items-center gap-2 bg-[#F5C800] text-[#111] font-['Unbounded'] font-bold text-sm px-6 py-3.5 rounded-xl">Сгенерировать <Sparkles size={16} /></motion.button>
+                <motion.button whileHover={{ scale: analyzing ? 1 : 1.03 }} whileTap={{ scale: 0.97 }} disabled={analyzing} onClick={() => runGeneration()} className="flex items-center gap-2 bg-[#F5C800] text-[#111] font-['Unbounded'] font-bold text-sm px-6 py-3.5 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed">{analyzing ? <><Loader2 size={16} className="animate-spin" /> Готовим параметры…</> : <>Сгенерировать{generateCost > 0 ? ` · ${generateCost} ★` : ''} <Wand2 size={16} /></>}</motion.button>
               </div>
             </motion.div>
           )}
 
-          {/* LOADING */}
+          {/* LOADING — полноэкранный оверлей (как у остальных инструментов): шапка и степпер скрыты */}
           {loading && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center text-center py-16">
-              <motion.div animate={{ scale: [1, 1.15, 1], rotate: [0, 8, -8, 0] }} transition={{ duration: 1.6, repeat: Infinity }}><Sparkles size={42} className="text-[#F5C800] mb-5" /></motion.div>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-[2000] bg-[#1c1c1c] flex flex-col items-center justify-center text-center px-8" style={GRID_BG}>
+              <div className="mb-5"><GenLoader /></div>
               <h3 className="font-['Unbounded'] font-bold text-xl mb-5">Генерируем…</h3>
-              <div className="w-full max-w-md h-1.5 rounded-full bg-white/10 overflow-hidden"><motion.div className="h-full bg-[#F5C800]" animate={{ width: `${progress}%` }} transition={{ ease: 'easeOut' }} /></div>
-              <AnimatePresence mode="wait"><motion.div key={loaderMsg} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="text-white/45 text-sm mt-4">{loaderMsg}</motion.div></AnimatePresence>
+              <div className="w-full max-w-md">
+                <div className="flex items-end justify-between mb-2 gap-3">
+                  <AnimatePresence mode="wait"><motion.span key={loaderMsg} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="text-white/45 text-[13px]">{loaderMsg}</motion.span></AnimatePresence>
+                  <span className="text-[#F5C800] font-['Unbounded'] font-bold text-lg leading-none tabular-nums shrink-0">{Math.round(progress)}%</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-white/10 overflow-hidden"><motion.div className="h-full bg-[#F5C800]" animate={{ width: `${progress}%` }} transition={{ ease: 'easeOut' }} /></div>
+              </div>
             </motion.div>
           )}
 
@@ -330,6 +485,11 @@ export default function Infographics() {
               <div className="text-center mb-6">
                 <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] tracking-wider" style={{ border: '1px solid rgba(245,200,0,0.3)', background: 'rgba(245,200,0,0.06)', color: ACCENT }}>✦ ГОТОВО</span>
                 <h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Результат готов</h2>
+                {spent > 0 && (
+                  <p className="text-white/50 text-[13px] mt-2.5 inline-flex items-center justify-center gap-1.5">
+                    Списано за все этапы: <span className="text-[#F5C800] font-bold font-['Unbounded']">{spent} ★</span>
+                  </p>
+                )}
               </div>
 
               {resultText ? (
@@ -339,48 +499,38 @@ export default function Infographics() {
                   <button onClick={() => { navigator.clipboard?.writeText(resultText); s.setToast({ text: 'Текст скопирован', icon: 'copy' }) }} className="mt-4 flex items-center gap-2 bg-[#F5C800] text-[#111] font-semibold text-sm px-4 py-2.5 rounded-xl"><Copy size={15} /> Скопировать текст</button>
                 </div>
               ) : (
-                <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative mx-auto rounded-2xl overflow-hidden border border-white/[0.08] bg-[#242424]" style={{ maxWidth: 440, aspectRatio: aspectCss }}>
+                <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="group relative mx-auto rounded-2xl overflow-hidden border border-white/[0.08] bg-[#242424]" style={{ maxWidth: 440, aspectRatio: aspectCss }}>
                   <div className="absolute top-3 left-3 z-10 flex items-center gap-1 bg-black/45 backdrop-blur-md text-white/70 text-[10px] uppercase tracking-widest font-mono px-2 py-1 rounded"><Sparkles size={10} className="text-[#F5C800]" /> AI STUDIO</div>
-                  {s.resultImage ? <img src={s.resultImage} alt="результат" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-white/30"><ImageIcon size={28} /></div>}
+                  {s.resultImage ? (
+                    <button type="button" onClick={() => setZoom(s.resultImage)} className="block w-full h-full cursor-zoom-in" title="Открыть в полном размере">
+                      <img src={s.resultImage} alt="результат" className="w-full h-full object-cover" />
+                      <span className="absolute bottom-3 right-3 flex items-center gap-1.5 bg-black/55 backdrop-blur-md text-white/85 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"><Maximize2 size={13} /> Открыть</span>
+                    </button>
+                  ) : <div className="w-full h-full flex items-center justify-center text-white/30"><ImageIcon size={28} /></div>}
                 </motion.div>
               )}
 
               <div className="text-center mt-6">
                 <div className="text-sm text-white/55 mb-2.5">Как вам результат?</div>
                 <div className="flex justify-center gap-3">
-                  <button onClick={() => { if (lastGenId) s.toggleLike(lastGenId); const next = feedback === 'like' ? null : 'like'; setFeedback(next); s.setToast({ text: next ? 'Добавлено в понравившееся!' : 'Убрано из понравившихся', icon: 'thumbs-up' }) }} className="flex items-center gap-2 px-5 py-2.5 rounded-xl border text-sm transition-colors" style={{ borderColor: feedback === 'like' ? ACCENT : 'rgba(255,255,255,0.1)', color: feedback === 'like' ? ACCENT : 'rgba(255,255,255,0.7)' }}><ThumbsUp size={15} className={feedback === 'like' ? 'fill-[#F5C800]' : ''} /> Отлично</button>
-                  <button onClick={runGeneration} className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/10 text-white/70 text-sm hover:border-white/20"><ThumbsDown size={15} /> Переделать</button>
+                  <button onClick={() => { if (lastGenId) s.toggleLike(lastGenId); const next = feedback === 'like' ? null : 'like'; setFeedback(next); s.setToast({ text: next ? 'Добавлено в понравившееся!' : 'Убрано из понравившихся', icon: 'thumbs-up' }) }} className="flex items-center gap-2 px-5 py-2.5 rounded-xl border text-sm transition-colors" style={{ borderColor: feedback === 'like' ? ACCENT : 'rgba(255,255,255,0.1)', color: feedback === 'like' ? ACCENT : 'rgba(255,255,255,0.7)' }}><ThumbsUp size={15} className={feedback === 'like' ? 'fill-[#F5C800]' : ''} /> Нравится</button>
+                  <button onClick={() => { setFeedback('dislike'); if (shouldAskFeedback()) setFeedbackOpen(true); else { s.setToast({ text: 'Генерируем новый вариант…', icon: 'refresh-cw' }); setTimeout(() => runGeneration(), 400) } }} className="flex items-center gap-2 px-5 py-2.5 rounded-xl border text-sm transition-colors" style={{ borderColor: feedback === 'dislike' ? ACCENT : 'rgba(255,255,255,0.1)', color: feedback === 'dislike' ? ACCENT : 'rgba(255,255,255,0.7)' }}><ThumbsDown size={15} /> Не нравится</button>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8">
                 {!resultText && <button onClick={download} className="flex items-center justify-center gap-2 bg-[#F5C800] text-[#111] font-['Unbounded'] font-bold text-sm py-3.5 rounded-xl"><Download size={16} /> Скачать</button>}
                 <button onClick={() => { navigator.clipboard?.writeText(location.href); s.setToast({ text: 'Ссылка скопирована', icon: 'link-2' }) }} className="flex items-center justify-center gap-2 border border-white/10 text-white/80 text-sm py-3.5 rounded-xl hover:border-white/20"><Share2 size={16} /> Поделиться</button>
-                <button onClick={startOver} className="flex items-center justify-center gap-2 border border-white/10 text-white/80 text-sm py-3.5 rounded-xl hover:border-white/20"><RefreshCw size={16} /> Создать ещё</button>
+                <button onClick={startOver} className="flex items-center justify-center gap-2 border border-white/10 text-white/80 text-sm py-3.5 rounded-xl hover:border-white/20"><Plus size={16} /> Создать ещё</button>
               </div>
             </motion.div>
           )}
         </div>
       </div>
 
+      <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} onSubmit={(fb) => { setFeedbackOpen(false); setFeedback('dislike'); s.setToast({ text: 'Учитываем правки, генерируем заново…', icon: 'refresh-cw' }); setTimeout(() => runGeneration(fb), 400) }} />
+      <ImageZoom src={zoom} onClose={() => setZoom(null)} onDownload={download} alt="Сгенерированная карточка" />
       <StudioToast />
     </div>
-  )
-}
-
-function StudioToast() {
-  const toast = useStudio((s) => s.toast)
-  const setToast = useStudio((s) => s.setToast)
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2600); return () => clearTimeout(t) }, [toast, setToast])
-  return (
-    <AnimatePresence>
-      {toast && (
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[1200] flex items-center gap-2.5 rounded-xl border border-white/[0.1] bg-[#242424] px-4 py-3 shadow-2xl">
-          <Sparkles size={15} className="text-[#F5C800]" />
-          <span className="text-sm text-white/85">{toast.text}</span>
-          <button onClick={() => setToast(null)} className="text-white/30 hover:text-white"><X size={13} /></button>
-        </motion.div>
-      )}
-    </AnimatePresence>
   )
 }

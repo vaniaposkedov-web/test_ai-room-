@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence, useInView } from 'framer-motion'
 import { Wand2, Sparkles, Check, X, RotateCcw, ArrowRight } from 'lucide-react'
@@ -14,40 +14,27 @@ interface Item {
 }
 
 const ITEMS: Item[] = [
-  {
-    id: 'dress',
-    label: 'Платье',
-    thumb: 'https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=300&q=80',
-    look: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=720&q=80',
-  },
-  {
-    id: 'jacket',
-    label: 'Куртка',
-    thumb: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=300&q=80',
-    look: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?auto=format&fit=crop&w=720&q=80',
-  },
-  {
-    id: 'turtleneck',
-    label: 'Водолазка',
-    thumb: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=300&q=80',
-    look: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=720&q=80',
-  },
-  {
-    id: 'skirt',
-    label: 'Юбка',
-    thumb: 'https://images.unsplash.com/photo-1583496661160-fb5886a13d05?auto=format&fit=crop&w=300&q=80',
-    look: 'https://images.unsplash.com/photo-1492447166138-50c3889fccb1?auto=format&fit=crop&w=720&q=80',
-  },
-  {
-    id: 'blazer',
-    label: 'Пиджак',
-    thumb: 'https://images.unsplash.com/photo-1591047139756-eb2746e3f9f5?auto=format&fit=crop&w=300&q=80',
-    look: 'https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&w=720&q=80',
-  },
+  { id: 'dress', label: 'Платье', thumb: '/landing/tryon/g-dress.jpg', look: '/landing/tryon/look-dress.jpg' },
+  { id: 'jacket', label: 'Куртка', thumb: '/landing/tryon/g-jacket.jpg', look: '/landing/tryon/look-jacket.jpg' },
+  { id: 'turtleneck', label: 'Водолазка', thumb: '/landing/tryon/g-turtleneck.jpg', look: '/landing/tryon/look-turtleneck.jpg' },
+  { id: 'skirt', label: 'Юбка', thumb: '/landing/tryon/g-skirt.jpg', look: '/landing/tryon/look-skirt.jpg' },
+  { id: 'blazer', label: 'Пиджак', thumb: '/landing/tryon/g-blazer.jpg', look: '/landing/tryon/look-blazer.jpg' },
 ]
 
-const BASE_LOOK =
-  'https://images.unsplash.com/photo-1488161628813-04466f872be2?auto=format&fit=crop&w=720&q=80'
+const BASE_LOOK = '/landing/tryon/base.jpg'
+
+/* Готовые «надетые» комбинации (ключ — id вещей по алфавиту через +).
+   Если комбинации нет — показываем последний надетый предмет (см. centralImg). */
+const COMBOS: Record<string, string> = {
+  'blazer+turtleneck': '/landing/tryon/look-blazer-turtleneck.jpg',
+  'blazer+dress': '/landing/tryon/look-blazer-dress.jpg',
+  'blazer+skirt': '/landing/tryon/look-blazer-skirt.jpg',
+  'skirt+turtleneck': '/landing/tryon/look-skirt-turtleneck.jpg',
+  'dress+jacket': '/landing/tryon/look-dress-jacket.jpg',
+  'jacket+turtleneck': '/landing/tryon/look-jacket-turtleneck.jpg',
+  'blazer+skirt+turtleneck': '/landing/tryon/look-blazer-skirt-turtleneck.jpg',
+  'jacket+skirt+turtleneck': '/landing/tryon/look-jacket-skirt-turtleneck.jpg',
+}
 
 const LEFT_IDS = ['dress', 'jacket', 'turtleneck']
 const RIGHT_IDS = ['skirt', 'blazer']
@@ -178,6 +165,12 @@ export default function TryOnSimulator() {
   const sectionRef = useRef(null)
   const inView = useInView(sectionRef, { once: true, margin: '-100px' })
 
+  // предзагрузка модели, вещей и всех готовых комбинаций — примерка меняется мгновенно
+  useEffect(() => {
+    const urls = [BASE_LOOK, ...ITEMS.flatMap((i) => [i.thumb, i.look]), ...Object.values(COMBOS)]
+    urls.forEach((u) => { const img = new Image(); img.src = u })
+  }, [])
+
   // надёжно: пересекается ли прямоугольник перетаскиваемой карточки с фото
   const overlapsDrop = (card: DOMRect) => {
     const b = dropRef.current?.getBoundingClientRect()
@@ -253,7 +246,25 @@ export default function TryOnSimulator() {
     }
   }, [connected])
 
-  const centralImg = lastApplied ? ITEMS.find((i) => i.id === lastApplied)!.look : BASE_LOOK
+  // фото в центре: точная комбинация надетых вещей → иначе последний надетый предмет → иначе база
+  const comboKey = [...connected].sort().join('+')
+  const centralImg = COMBOS[comboKey] ?? (lastApplied ? ITEMS.find((i) => i.id === lastApplied)!.look : BASE_LOOK)
+
+  // волнистая S-кривая от карточки к рамке фото (контрольные точки смещены
+  // перпендикулярно отрезку в противоположные стороны)
+  const wavyPath = (l: Line) => {
+    const dx = l.x2 - l.x1
+    const dy = l.y2 - l.y1
+    const len = Math.hypot(dx, dy) || 1
+    const nx = -dy / len
+    const ny = dx / len
+    const amp = Math.min(30, len * 0.22)
+    const p1x = l.x1 + dx * 0.32 + nx * amp
+    const p1y = l.y1 + dy * 0.32 + ny * amp
+    const p2x = l.x1 + dx * 0.68 - nx * amp
+    const p2y = l.y1 + dy * 0.68 - ny * amp
+    return `M ${l.x1.toFixed(1)} ${l.y1.toFixed(1)} C ${p1x.toFixed(1)} ${p1y.toFixed(1)}, ${p2x.toFixed(1)} ${p2y.toFixed(1)}, ${l.x2.toFixed(1)} ${l.y2.toFixed(1)}`
+  }
 
   const renderColumn = (ids: string[]) => (
     <div className="flex flex-row lg:flex-col gap-3 sm:gap-5 justify-center">
@@ -323,39 +334,43 @@ export default function TryOnSimulator() {
         >
           {/* connection lines — sit BEHIND the photo, plug into its border */}
           <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 0 }}>
-            {lines.map((l) => (
-              <g key={l.id}>
-                {/* soft glow */}
-                <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke="#FFE135" strokeWidth={7} strokeLinecap="round" opacity={0.12} />
-                {/* main line draws itself in */}
-                <motion.line
-                  x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2}
-                  stroke="#FFE135" strokeWidth={2} strokeLinecap="round" opacity={0.45}
-                  strokeDasharray={l.len}
-                  initial={{ strokeDashoffset: l.len }}
-                  animate={{ strokeDashoffset: 0 }}
-                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                />
-                {/* flowing pulses toward the photo */}
-                <motion.line
-                  x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2}
-                  stroke="#FFF6C2" strokeWidth={2.5} strokeLinecap="round"
-                  strokeDasharray="2 14"
-                  animate={{ strokeDashoffset: [0, -32] }}
-                  transition={{ duration: 0.9, repeat: Infinity, ease: 'linear' }}
-                />
-                {/* port plugging into the photo border */}
-                <motion.circle
-                  cx={l.x2} cy={l.y2} r={5} fill="#FFE135"
-                  initial={{ scale: 0 }} animate={{ scale: 1 }}
-                  transition={{ delay: 0.25, type: 'spring', stiffness: 300, damping: 18 }}
-                />
-                <circle cx={l.x2} cy={l.y2} r={5} fill="none" stroke="#FFE135" strokeWidth={1}>
-                  <animate attributeName="r" from="5" to="14" dur="1.6s" repeatCount="indefinite" />
-                  <animate attributeName="opacity" from="0.5" to="0" dur="1.6s" repeatCount="indefinite" />
-                </circle>
-              </g>
-            ))}
+            {lines.map((l) => {
+              const d = wavyPath(l)
+              return (
+                <g key={l.id}>
+                  {/* мягкое свечение под кривой */}
+                  <path d={d} fill="none" stroke="#FFE135" strokeWidth={8} strokeLinecap="round" opacity={0.1} />
+                  {/* основная волнистая линия — отрисовывается от карточки к фото */}
+                  <motion.path
+                    d={d} fill="none"
+                    stroke="#FFE135" strokeWidth={2} strokeLinecap="round" opacity={0.5}
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                  {/* бегущие импульсы вдоль кривой к фото */}
+                  <motion.path
+                    d={d} fill="none"
+                    stroke="#FFF6C2" strokeWidth={2.5} strokeLinecap="round"
+                    strokeDasharray="3 16"
+                    animate={{ strokeDashoffset: [0, -38] }}
+                    transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+                  />
+                  {/* точка-разъём на рамке фото */}
+                  <motion.circle
+                    cx={l.x2} cy={l.y2} r={5} fill="#FFE135"
+                    initial={{ scale: 0 }} animate={{ scale: 1 }}
+                    transition={{ delay: 0.3, type: 'spring', stiffness: 300, damping: 18 }}
+                  />
+                  <circle cx={l.x2} cy={l.y2} r={5} fill="none" stroke="#FFE135" strokeWidth={1}>
+                    <animate attributeName="r" from="5" to="14" dur="1.6s" repeatCount="indefinite" />
+                    <animate attributeName="opacity" from="0.5" to="0" dur="1.6s" repeatCount="indefinite" />
+                  </circle>
+                  {/* точка у карточки */}
+                  <circle cx={l.x1} cy={l.y1} r={3} fill="#FFE135" opacity={0.7} />
+                </g>
+              )
+            })}
           </svg>
 
           {/* LEFT cards */}

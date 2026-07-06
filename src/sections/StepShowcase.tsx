@@ -23,12 +23,12 @@ const STEPS: StepData[] = [
 ]
 
 const MOCK = {
-  raw: 'https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=720&q=80',
-  studio: 'https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&w=720&q=80',
-  tags: ['Натуральная ткань', 'Лёгкая и дышащая', 'Размеры 40–52'],
-  title: 'Летнее платье миди',
-  price: '₽2 990',
-  desc: 'Свободный крой из натуральной ткани — комфорт в жару и аккуратный силуэт. Идеально для прогулок и отдыха.',
+  raw: '/landing/step/raw.jpg',
+  studio: '/landing/step/studio.jpg',
+  tags: ['Премиальная ткань', 'Свободный крой', 'Размеры 40–52'],
+  title: 'Брючный костюм',
+  price: '₽6 990',
+  desc: 'Элегантный костюм свободного кроя из премиальной ткани — деловой образ и комфорт на каждый день.',
 }
 
 /* ─────────────────────────────────
@@ -137,6 +137,9 @@ export default function StepShowcase() {
 
   const sectionRef = useRef(null)
   const inView = useInView(sectionRef, { once: false, amount: 0.3 })
+
+  // предзагрузка обоих кадров — переключение шагов без подгрузки
+  useEffect(() => { [MOCK.raw, MOCK.studio].forEach((u) => { const i = new Image(); i.src = u }) }, [])
 
   // Автопоказ по умолчанию. Перезапускается, когда пользователь кликнул шаг
   // (restartKey) или когда блок снова попал в зону видимости (inView).

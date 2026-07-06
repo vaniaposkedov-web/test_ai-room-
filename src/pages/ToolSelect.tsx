@@ -1,16 +1,31 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Check, ArrowRight, LayoutGrid } from 'lucide-react'
-import WorkNav from '@/workspace/WorkNav'
+import { Check, ArrowRight, Star } from 'lucide-react'
 import { useStudio } from '@/workspace/studioStore'
-import { TOOLS } from '@/workspace/tools'
+import { TOOLS, toolTotalCost } from '@/workspace/tools'
+import AppFooter from '@/components/AppFooter'
+
+/* стоимость генерации (сумма этапов, настраивается в админке): число + единица, без дублей звезды */
+function costInfo(id: string) {
+  const cost = toolTotalCost(id)
+  const unit = id === 'tool-2' ? 'изображение' : (id === 'tool-7' || id === 'tool-10') ? 'вариант' : 'генерация'
+  return { cost, unit, from: id === 'tool-7' || id === 'tool-10' }
+}
 
 const GRID_BG = {
   backgroundColor: '#1c1c1c',
   backgroundImage:
     'linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px)',
   backgroundSize: '60px 60px',
+}
+
+/* каждый инструмент открывает свой расширенный мастер */
+const DEST: Record<string, string> = {
+  'tool-1': '/app/create', 'tool-2': '/app/card', 'tool-3': '/app/model',
+  'tool-4': '/app/description', 'tool-5': '/app/video', 'tool-6': '/app/whitebg',
+  'tool-7': '/app/generate', 'tool-8': '/app/effects', 'tool-9': '/app/trends', 'tool-10': '/app/logo',
+  'tool-11': '/app/chat',
 }
 
 export default function ToolSelect() {
@@ -22,22 +37,20 @@ export default function ToolSelect() {
     if (picked) return
     setTool(id)
     setPicked(id)
-    setTimeout(() => navigate('/app/create'), 1400)
+    // отдельный расширенный мастер под каждый инструмент
+    const dest = DEST[id] ?? '/app/create'
+    setTimeout(() => navigate(dest), 1400)
   }
 
   return (
     <div className="min-h-screen text-white font-['Onest'] relative overflow-hidden" style={GRID_BG}>
-      <WorkNav />
       <motion.div animate={{ scale: [1, 1.18, 1], opacity: [0.5, 0.85, 0.5] }} transition={{ duration: 10, repeat: Infinity }} className="pointer-events-none absolute top-[6%] -left-40 w-[500px] h-[500px] rounded-full blur-[80px]" style={{ background: 'radial-gradient(circle, rgba(245,200,0,0.07), transparent 70%)' }} />
       <motion.div animate={{ scale: [1, 1.22, 1], opacity: [0.4, 0.75, 0.4] }} transition={{ duration: 13, repeat: Infinity, delay: 1.5 }} className="pointer-events-none absolute bottom-[8%] -right-40 w-[600px] h-[600px] rounded-full blur-[90px]" style={{ background: 'radial-gradient(circle, rgba(245,200,0,0.05), transparent 70%)' }} />
 
-      <div className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-20">
+      <div className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-28 md:pb-20">
         {/* header */}
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="text-center max-w-2xl mx-auto">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.02] px-4 py-2 text-[11px] tracking-[0.1em] text-white/55">
-            <LayoutGrid size={14} className="text-[#F5C800]" /> ВЫБЕРИТЕ ИНСТРУМЕНТ
-          </span>
-          <h1 className="font-['Unbounded'] font-bold text-4xl sm:text-5xl tracking-tight mt-5">Что будем создавать?</h1>
+          <h1 className="font-['Unbounded'] font-bold text-4xl sm:text-5xl tracking-tight">Что будем создавать?</h1>
           <p className="text-white/55 mt-3.5 max-w-md mx-auto leading-relaxed">Выберите инструмент — мы сразу откроем рабочую область под ваш товар</p>
         </motion.div>
 
@@ -78,11 +91,26 @@ export default function ToolSelect() {
                   {t.tag}
                 </span>
                 <p className="text-[13.5px] text-white/55 leading-relaxed mt-3">{t.desc}</p>
+                {t.id === 'tool-11' ? (
+                  <span className="inline-flex items-center gap-1.5 mt-3 rounded-full border border-[#F5C800]/20 bg-[#F5C800]/[0.06] px-3 py-1 text-[#F5C800]">
+                    <Star size={13} fill="currentColor" className="shrink-0" />
+                    <span className="text-[12px] font-medium">Оплата по токенам</span>
+                  </span>
+                ) : (() => { const c = costInfo(t.id); return (
+                  <span className="inline-flex items-center gap-1.5 mt-3 rounded-full border border-[#F5C800]/20 bg-[#F5C800]/[0.06] pl-2 pr-3 py-1 text-[#F5C800]">
+                    <Star size={13} fill="currentColor" className="shrink-0" />
+                    {c.from && <span className="text-[11px] text-[#F5C800]/70">от</span>}
+                    <span className="font-['Unbounded'] font-bold text-[13px] leading-none">{c.cost}</span>
+                    <span className="text-[11px] text-[#F5C800]/55 font-medium">/ {c.unit}</span>
+                  </span>
+                )})()}
               </motion.button>
             )
           })}
         </div>
       </div>
+
+      <AppFooter />
 
       {/* init modal */}
       <AnimatePresence>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Send, CheckCircle, Mail, User, Building2, MessageSquare, AlertCircle, Check } from 'lucide-react'
 import BrandMark from '@/components/BrandMark'
+import { sendLead } from '@/lib/auth'
 
 /* ─────────────────────────────────
    Types
@@ -129,11 +130,17 @@ export default function ContactForm() {
     if (errors[name]) setErrors(e => ({ ...e, [name]: undefined }))
   }
 
-  const onSubmit = () => {
+  const onSubmit = async () => {
     const e = validate(form)
     if (Object.keys(e).length) { setErrors(e); return }
     setLoading(true)
-    setTimeout(() => { setLoading(false); setSent(true) }, 1400)
+    try {
+      // заявка сохраняется на сервере и появляется в админке («Заявки»)
+      await sendLead({ name: form.name, contact: `${form.email} · ${form.company}`, message: form.message })
+      setSent(true)
+    } catch {
+      setErrors({ message: 'Не удалось отправить — попробуйте ещё раз' })
+    } finally { setLoading(false) }
   }
 
   return (

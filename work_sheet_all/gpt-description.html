@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GPT-Описание — AIROOM</title>
+  
+  <!-- Шрифты -->
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Библиотеки -->
+  <link href="https://unpkg.com/aos@2.3.4/dist/aos.css" rel="stylesheet">
+  <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            unbounded: ['Unbounded', 'sans-serif'],
+            onest: ['Onest', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  
+  <style>
+    :root {
+      --bg: #1c1c1c;
+      --bg-card: #242424;
+      --bg-card-hover: #2a2a2a;
+      --bg-input: #2e2e2e;
+      --accent: #F5C800;
+      --accent-hover: #e0b400;
+      --text: #ffffff;
+      --text-muted: rgba(255,255,255,0.55);
+      --text-dim: rgba(255,255,255,0.22);
+      --border: rgba(255,255,255,0.08);
+      --border-focus: rgba(245,200,0,0.5);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+    
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Onest', sans-serif;
+      overflow-x: hidden;
+    }
+    
+    /* Sticky Navigation Header scrolled state */
+    nav {
+      transition: all 0.4s ease;
+    }
+    nav.scrolled {
+      background: rgba(28,28,28,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    
+    /* Badge styling */
+    .badge {
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 8px 18px;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Onest', sans-serif;
+    }
+    .badge svg {
+      color: var(--accent);
+      width: 14px;
+      height: 14px;
+    }
+    
+    /* Buttons */
+    .btn-primary {
+      background: var(--accent);
+      color: #111;
+      border-radius: 14px;
+      padding: 15px 36px;
+      font-family: 'Unbounded', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.25s;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(245,200,0,0.4);
+    }
+    .btn-primary:disabled {
+      opacity: 0.35;
+      pointer-events: none;
+      cursor: not-allowed;
+    }
+    
+    .btn-secondary {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 28px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-secondary:hover {
+      border-color: rgba(255,255,255,0.2);
+      color: var(--text);
+    }
+    
+    .btn-accent-outline {
+      border: 1.5px solid rgba(245,200,0,0.35);
+      border-radius: 14px;
+      padding: 13px 28px;
+      background: transparent;
+      color: var(--accent);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-accent-outline:hover {
+      background: rgba(245,200,0,0.07);
+    }
+    
+    .upload-zone-empty {
+      border: 2px dashed rgba(245,200,0,0.3);
+      border-radius: var(--radius);
+      background: rgba(245,200,0,0.03);
+      padding: 48px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: all 0.3s;
+      text-align: center;
+    }
+    .upload-zone-empty:hover {
+      border-color: rgba(245,200,0,0.6);
+      background: rgba(245,200,0,0.06);
+    }
+    
+    .param-label {
+      font-family: 'Onest', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      display: block;
+      margin-bottom: 6px;
+    }
+    .param-input, .param-textarea {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      color: var(--text);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.25s;
+      box-sizing: border-box;
+    }
+    .param-input:focus, .param-textarea:focus {
+      border-color: var(--border-focus);
+    }
+    .param-textarea {
+      resize: vertical;
+      line-height: 1.7;
+    }
+    
+    /* Toggle format/quality options */
+    .toggle-btn {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 20px;
+      font-family: 'Unbounded', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--bg-input);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .toggle-btn:hover {
+      border-color: rgba(245,200,0,0.3);
+      color: var(--text);
+    }
+    .toggle-btn.active {
+      border-color: var(--accent);
+      background: rgba(245,200,0,0.1);
+      color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(245,200,0,0.12);
+    }
+    
+    /* Rating block */
+    .rating-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin-top: 24px;
+    }
+    .rating-label {
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    .rating-buttons {
+      display: flex;
+      gap: 12px;
+    }
+    
+    .btn-like {
+      background: rgba(245,200,0,0.1);
+      border: 1.5px solid rgba(245,200,0,0.3);
+      border-radius: 12px;
+      padding: 12px 28px;
+      color: var(--accent);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-like:hover {
+      background: rgba(245,200,0,0.2);
+    }
+    .btn-like.active {
+      background: rgba(245,200,0,0.25);
+      border-color: var(--accent);
+    }
+    
+    .btn-dislike {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 28px;
+      color: var(--text-muted);
+      background: transparent;
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-dislike:hover {
+      border-color: rgba(255,255,255,0.2);
+      color: var(--text);
+    }
+    .btn-dislike.active {
+      background: rgba(255,255,255,0.06);
+      border-color: var(--text-muted);
+      color: var(--text);
+    }
+    
+    /* Output result cards */
+    .seo-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      transition: border-color 0.3s;
+    }
+    .seo-card:hover {
+      border-color: rgba(245,200,0,0.15);
+    }
+    
+    /* Static layout elements */
+    #mobile-menu {
+      position: fixed;
+      top: 64px;
+      left: 0;
+      right: 0;
+      background: rgba(28,28,28,0.97);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 24px;
+      flex-direction: column;
+      gap: 16px;
+      z-index: 99;
+      display: none;
+    }
+    #mobile-menu.open {
+      display: flex;
+    }
+    
+    /* Skeletons */
+    .skeleton {
+      background: linear-gradient(90deg,
+        rgba(255,255,255,0.04) 0%,
+        rgba(255,255,255,0.09) 50%,
+        rgba(255,255,255,0.04) 100%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s ease infinite;
+      border-radius: 8px;
+    }
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    
+    /* Spinners */
+    .ai-spinner {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid rgba(245,200,0,0.2);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="selection-none">
+
+  <!-- STICKY HEADER NAVIGATION -->
+  <nav class="sticky top-0 left-0 w-full z-50 px-6 py-4 flex items-center justify-between h-16">
+    <div class="flex items-center">
+      <a href="/select.html" class="flex items-center gap-2 px-4 py-2 border border-[var(--border)] rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:text-[var(--accent)] hover:border-[rgba(245,200,0,0.4)] text-[14px] font-onest transition mr-4 leading-none select-none">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Назад</span>
+      </a>
+      <a href="/" class="font-unbounded font-black text-xl tracking-tight leading-none flex items-center select-none">
+        <span class="text-[var(--accent)]">AI</span><span class="text-white">ROOM</span>
+      </a>
+    </div>
+    
+    <div class="hidden md:flex items-center gap-8 text-[14px] font-onest text-[var(--text-muted)]">
+      <a href="#" class="hover:text-white transition">Как это работает</a>
+      <a href="#" class="hover:text-white transition">Примеры</a>
+      <a href="#" class="hover:text-white transition">Тарифы</a>
+      <a href="#" class="hover:text-white transition">Вопросы</a>
+    </div>
+    
+    <div class="hidden md:flex items-center gap-4">
+      <a href="#" class="text-[14px] font-onest text-[var(--text-muted)] hover:text-white transition px-2">Войти</a>
+      <button class="bg-[var(--accent)] text-[#111] rounded-xl px-[22px] py-[10px] font-onest font-semibold text-sm flex items-center gap-2 transition hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(245,200,0,0.35)]">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>Начать проект</span>
+      </button>
+    </div>
+    
+    <button id="burger" class="md:hidden w-10 h-10 rounded-[var(--radius-sm)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-white cursor-pointer transition select-none">
+      <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+  </nav>
+
+  <!-- MOBILE NAVIGATION DIALOG -->
+  <div id="mobile-menu" class="shadow-2xl">
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Как это работает</a>
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Примеры</a>
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Тарифы</a>
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Вопросы</a>
+    <div class="flex items-center justify-between pt-4 mt-2">
+      <a href="#" class="font-onest text-sm text-[var(--text-muted)] hover:text-white">Войти</a>
+      <button class="bg-[var(--accent)] text-[#111] rounded-xl px-5 py-2.5 font-onest font-semibold text-sm flex items-center gap-2">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>Начать проект</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- STEPS INDICATOR -->
+  <div class="steps-indicator mt-12 mb-10" data-aos="fade-down">
+    <div id="step-indicator-1" class="step active">
+      <div class="step-circle hover:border-[rgba(245,200,0,0.3)]">
+        <i data-lucide="upload"></i>
+      </div>
+      <span class="step-label">Данные</span>
+    </div>
+    
+    <div id="step-line-1" class="step-line"></div>
+    
+    <div id="step-indicator-2" class="step">
+      <div class="step-circle">
+        <i data-lucide="file-text"></i>
+      </div>
+      <span class="step-label">Описание</span>
+    </div>
+  </div>
+
+  <!-- MAIN WIZARD CONTAINER -->
+  <main class="max-w-[800px] mx-auto px-6 pb-20">
+    
+    <!-- ========================================== -->
+    <!-- STEP 1: UPLOAD & SETTINGS -->
+    <!-- ========================================== -->
+    <div id="step-1">
+      <div class="text-center" data-aos="fade-up">
+        <span class="badge">
+          <i data-lucide="file-text"></i>
+          <span>GPT-ОПИСАНИЕ</span>
+        </span>
+        
+        <h1 class="font-unbounded font-black text-white mt-4 leading-tight tracking-tight text-3xl sm:text-4xl md:text-[46px]">
+          Создайте SEO-описание товара
+        </h1>
+        <p class="font-onest text-base text-[var(--text-muted)] mt-4 max-w-[520px] mx-auto leading-relaxed">
+          AI изучит товар и напишет продающий текст с ключевыми словами для WB и Ozon
+        </p>
+      </div>
+
+      <!-- PHOTO UPLOAD CONTAINER -->
+      <div class="mt-9" data-aos="fade-up" data-aos-delay="100">
+        <div class="flex justify-between items-center mb-3">
+          <span class="font-onest text-[14px] font-semibold text-white">Фотографии товара</span>
+          <span class="font-onest text-xs text-[var(--text-muted)]">до 3 фото</span>
+        </div>
+
+        <!-- Empty Zone -->
+        <div id="upload-empty-state" class="upload-zone-empty" onclick="triggerFileInput()">
+          <i data-lucide="images" class="w-12 h-12 text-[var(--accent)] opacity-70"></i>
+          <h3 class="font-unbounded text-base font-bold text-white mt-1">Загрузите до 3 фото товара</h3>
+          <p class="font-onest text-sm text-[var(--text-muted)] -mt-1">Разные ракурсы улучшат точность описания</p>
+          <p class="font-onest text-[11px] text-[var(--text-dim)]">JPG, PNG · до 10 МБ каждое</p>
+          <button class="bg-[var(--accent)] text-[#111] rounded-[10px] px-[22px] py-[10px] font-onest font-semibold text-xs mt-1 transition hover:-translate-y-0.5">
+            Выбрать файлы
+          </button>
+        </div>
+        <input type="file" accept="image/*" multiple id="upload-photos-input" class="hidden" onchange="handleFileSelection(event)">
+
+        <!-- Filled Multi Upload Previews -->
+        <div id="upload-filled-state" class="hidden mt-4">
+          <div class="flex gap-4 flex-wrap" id="previews-container">
+            <!-- Dynamically populated previews go here -->
+          </div>
+          <p id="uploads-counter" class="font-onest text-xs text-[var(--text-muted)] mt-3">Загружено: 0 / 3 фото</p>
+        </div>
+      </div>
+
+      <!-- AI REVEALED CATEGORY (Dynamic after upload) -->
+      <div id="ai-category-block" class="hidden mt-8" data-aos="fade-up">
+        <hr class="border-[var(--border)] my-7">
+        
+        <div class="flex justify-between items-center">
+          <span class="font-onest text-sm font-semibold text-white">AI определил товар</span>
+          <div class="flex items-center gap-1.5 id-wrap">
+            <div id="ai-spinner" class="ai-spinner"></div>
+            <div id="ai-checked-badge" class="hidden flex items-center gap-1 text-[var(--accent)] font-semibold text-xs">
+              <i data-lucide="check-circle" class="w-4 h-4"></i>
+              <span>Готово</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row output fields -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3.5">
+          <div>
+            <label class="param-label">Категория</label>
+            <input type="text" id="ai-field-category" class="param-input" placeholder="Определяем..." readonly>
+          </div>
+          <div>
+            <label class="param-label">Тип товара</label>
+            <input type="text" id="ai-field-type" class="param-input" placeholder="Определяем..." readonly>
+          </div>
+        </div>
+      </div>
+
+      <!-- USER WISHES AREA -->
+      <div id="wishes-block" class="hidden mt-6" data-aos="fade-up">
+        <div class="flex flex-col">
+          <label class="font-onest text-[14px] font-semibold text-white">Ваши пожелания к описанию</label>
+          <span class="font-onest text-xs text-[var(--text-muted)] mt-1">Укажите особенности, преимущества или акценты, которые важно отразить в тексте</span>
+          <textarea id="user-wishes" class="param-textarea mt-3" minheight="130" placeholder="Например: платье для выпускного, подчёркивает талию, есть карманы, подходит для высоких девушек..." oninput="updateWishesCharCount()"></textarea>
+          <p id="wishes-counter" class="font-onest text-[11px] text-[var(--text-dim)] text-right mt-1.5">0 / 2000</p>
+        </div>
+      </div>
+
+      <!-- ACTION BUTTON -->
+      <div class="mt-10 text-right">
+        <button id="btn-submit" disabled class="btn-primary" onclick="generateDescriptionSequence()">
+          <span>Создать описание</span>
+          <i data-lucide="sparkles" class="w-4.5 h-4.5"></i>
+        </button>
+      </div>
+    </div>
+
+
+    <!-- ========================================== -->
+    <!-- STEP 2: GENERATED DETAILS OUTPUT -->
+    <!-- ========================================== -->
+    <div id="step-2" class="hidden">
+      <div class="text-center" data-aos="fade-down">
+        <span class="badge border-[rgba(245,200,0,0.35)] bg-[rgba(245,200,0,0.06)] text-[var(--accent)]">
+          <i data-lucide="check-circle"></i>
+          <span>ГОТОВО</span>
+        </span>
+        
+        <h1 class="font-unbounded font-black text-white mt-4 leading-tight tracking-tight text-3xl sm:text-4xl md:text-[40px]">
+          SEO-описание готово
+        </h1>
+        <p class="font-onest text-base text-[var(--text-muted)] mt-3">
+          Скопируйте текст в карточку товара на Wildberries или Ozon
+        </p>
+      </div>
+
+      <!-- CARDS LIST -->
+      <div class="mt-9 flex flex-col gap-5">
+        
+        <!-- CARD 1: SEO TITLE -->
+        <div class="seo-card" data-aos="fade-up">
+          <div class="flex justify-between items-center">
+            <div>
+              <span class="font-onest text-[10px] font-bold tracking-wider text-[var(--text-muted)] uppercase">SEO НАЗВАНИЕ</span>
+              <p class="font-onest text-[12px] text-[var(--text-dim)] mt-0.5">Оптимизировано под поиск на маркетплейсах</p>
+            </div>
+            <button class="flex items-center gap-1.5 px-4 py-2 border border-[var(--border)] rounded-[var(--radius-sm)] text-[12px] text-[var(--text-muted)] font-onest font-medium hover:border-[rgba(255,255,255,0.2)] hover:text-white transition" onclick="copyContentFrom('seo-title-content', this)">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Копировать</span>
+            </button>
+          </div>
+          <div class="mt-4">
+            <textarea id="seo-title-content" class="bg-transparent border-none outline-none font-onest text-base font-semibold text-white w-full h-12 leading-relaxed resize-none"></textarea>
+          </div>
+        </div>
+
+        <!-- CARD 2: SHORT DESCRIPTION -->
+        <div class="seo-card" data-aos="fade-up" data-aos-delay="100">
+          <div class="flex justify-between items-center">
+            <div>
+              <span class="font-onest text-[10px] font-bold tracking-wider text-[var(--text-muted)] uppercase">КРАТКОЕ ОПИСАНИЕ</span>
+              <p class="font-onest text-[12px] text-[var(--text-dim)] mt-0.5">Отображается в превью карточки товара</p>
+            </div>
+            <button class="flex items-center gap-1.5 px-4 py-2 border border-[var(--border)] rounded-[var(--radius-sm)] text-[12px] text-[var(--text-muted)] font-onest font-medium hover:border-[rgba(255,255,255,0.2)] hover:text-white transition" onclick="copyContentFrom('seo-short-content', this)">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Копировать</span>
+            </button>
+          </div>
+          <div class="mt-4">
+            <textarea id="seo-short-content" class="bg-transparent border-none outline-none font-onest text-sm text-[var(--text-muted)] w-full h-20 leading-relaxed resize-y"></textarea>
+          </div>
+        </div>
+
+        <!-- CARD 3: FULL DESCRIPTION -->
+        <div class="seo-card" data-aos="fade-up" data-aos-delay="150">
+          <div class="flex justify-between items-center mb-1">
+            <div>
+              <span class="font-onest text-[10px] font-bold tracking-wider text-[var(--text-muted)] uppercase">ПОЛНОЕ ОПИСАНИЕ</span>
+              <p class="font-onest text-[12px] text-[var(--text-dim)] mt-0.5">Продающий текст с оптимальной плотностью ключевых слов</p>
+            </div>
+            <button class="flex items-center gap-1.5 px-4 py-2 border border-[var(--border)] rounded-[var(--radius-sm)] text-[12px] text-[var(--text-muted)] font-onest font-medium hover:border-[rgba(255,255,255,0.2)] hover:text-white transition" onclick="copyContentFrom('seo-full-content', this)">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Копировать</span>
+            </button>
+          </div>
+          
+          <div class="flex justify-start mt-3">
+            <button class="bg-[rgba(245,200,0,0.1)] border border-[rgba(245,200,0,0.2)] hover:bg-[rgba(245,200,0,0.18)] text-[var(--accent)] text-xs rounded-full px-3.5 py-1.5 font-onest flex items-center gap-1.5 transition" onclick="spinIdeateOption()">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>✦ AI идея</span>
+            </button>
+          </div>
+
+          <div class="mt-4">
+            <textarea id="seo-full-content" class="bg-transparent border-none outline-none font-onest text-sm text-[var(--text-muted)] w-full h-[240px] leading-relaxed resize-y"></textarea>
+          </div>
+        </div>
+
+        <!-- COPY ALL BTN -->
+        <div class="flex justify-center mt-2" data-aos="fade-up">
+          <button class="btn-accent-outline" onclick="copyAllOutputs(this)">
+            <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
+            <span>Скопировать всё</span>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- FEEDBACK AND RATING BLOCK -->
+      <div class="rating-block" data-aos="fade-up">
+        <span class="rating-label">Вам понравилось описание?</span>
+        <div class="rating-buttons">
+          <button id="btn-like" class="btn-like" onclick="submitLikeFeedback()">
+            <i data-lucide="thumbs-up" class="w-4 h-4"></i>
+            <span>Отлично</span>
+          </button>
+          <button id="btn-dislike" class="btn-dislike" onclick="submitDislikeFeedback()">
+            <i data-lucide="thumbs-down" class="w-4 h-4"></i>
+            <span>Переделать</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- FINAL ACTIONS -->
+      <div class="final-actions" data-aos="fade-up">
+        <button class="btn-accent-outline" onclick="resetToStepOne()">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span>Создать ещё</span>
+        </button>
+        <a href="/" class="btn-secondary">
+          <i data-lucide="home" class="w-4 h-4"></i>
+          <span>На главную</span>
+        </a>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- LOADING OVERLAY SCREEN -->
+  <div id="loading-screen" class="fixed inset-0 bg-[#1c1c1c] z-50 flex-col items-center justify-center gap-7 select-none" style="display: none;">
+    <div class="pulsing-glow flex flex-col items-center justify-center">
+      <i data-lucide="file-text" class="w-[68px] h-[68px] text-[var(--accent)]"></i>
+    </div>
+    
+    <h2 class="font-unbounded font-black text-white text-[24px] mt-2">Генерируем описание...</h2>
+    
+    <!-- Progress Indicator -->
+    <div class="w-[300px] h-1 bg-[var(--border)] rounded-full overflow-hidden">
+      <div id="progress-fill" class="h-full bg-[var(--accent)] w-0" style="transition: width 0.1s linear;"></div>
+    </div>
+    
+    <p id="loader-msg" class="font-onest text-sm text-[var(--text-muted)] tracking-wide text-center max-w-[280px]">Анализируем фотографии товара...</p>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast">
+    <span class="toast-icon">
+      <i data-lucide="check" class="w-[18px] h-[18px]"></i>
+    </span>
+    <span class="toast-text font-onest">Скопировано!</span>
+  </div>
+
+  <!-- GLOBAL SCRIPT LOGIC -->
+  <script>
+    // Global array of category profiles
+    const CATEGORIES_DATA_POOL = [
+      {
+        category: "Женская одежда",
+        type: "Платье летнее",
+        title: "Платье женское летнее миди вечернее приталенное V-образный вырез элегантное",
+        short: "Элегантное платье миди с приталенным кроем для особых случаев. V-образный вырез и аккуратная молния сзади создают утончённый неповторимый силуэт. Подходит для офиса, коктейльных встреч и романтических выходов.",
+        full: "Платье создано для женщин, которые ценят стиль и свободу движений в знойные летние дни. Высококачественная приятная телу ткань превосходно дышит и держит форму даже после многочисленных стирок.\n\n✦ Приталенный крой безупречно подчёркивает линию талии\n✦ Лёгкая струящаяся фактура ткани дарит максимальный комфорт\n✦ Универсальный фасон легко сочетается как с босоножками, так и с лёгкими конверсами\n\nИдеальный вариант для летних прогулок, свадебной вечеринки или стильного делового образа на жаркий сезон.",
+        fullAlt: "Роскошный летний наряд с глубоким V-образным силуэтом, подчёркивающий женственность. Это лёгкое миди-платье создано для создания утончённого и летящего образа.\n\n✦ Потайная молния сзади для идеального облегания по фигуре\n✦ Вшитый эластичный корсетный пояс выигрышно корректирует пропорции тела\n✦ Удобные боковые карманы незаметны визуально, но очень практичны\n\nПодчеркните свою индивидуальность на празднике, свидании или во время деловой летней встречи в ресторане."
+      },
+      {
+        category: "Электроника",
+        type: "Беспроводные наушники",
+        title: "Наушники беспроводные Bluetooth шумоподавление 30 часов работы складные",
+        short: "Абсолютно беспроводные полноразмерные наушники с глубоким басом и технологией активного шумоподавления (ANC). Превосходный выбор для тренировок, работы или длительных путешествий.",
+        full: "Получите максимальное наслаждение от любимой музыки, где бы вы ни находились. Встроенные динамики диаметром 40 мм создают объёмный стереозвук с эффектом кинотеатра.\n\n✦ Активное гибридное шумоподавление отсекает до 95% внешних городских шумов\n✦ До 30 часов непрерывной автономной работы на одном заряде батареи\n✦ Наличие влагозащиты стандарта IPX4 защищает от пота во время занятий в зале или капель дождя\n\nЭргономичное оголовье и амбушюры из пены с эффектом памяти обеспечивают комфортное ношение на протяжении всего дня.",
+        fullAlt: "Премиальные Bluetooth-наушники с интеллектуальным процессором обработки звука и беспрецедентно мощными низкими частотами.\n\n✦ Сверхбыстрая быстрая зарядка USB-C: 10 минут даёт 5 часов проигрывания\n✦ Встроенные HD-микрофоны с шумоподавлением для кристально чистых звонков\n✦ Удобная складная конструкция и прочный кевларовый кейс в комплекте\n\nПогружайтесь в любимые подкасты и музыкальные плейлисты в метро, поезде или офисе с максимальным аудиальным комфортом."
+      },
+      {
+        category: "Товары для дома",
+        type: "Настольная лампа",
+        title: "Лампа настольная светодиодная с регулировкой яркости офисная минимализм",
+        short: "Стильная минималистичная настольная светодиодная лампа с сенсорным управлением и тремя уровнями яркости. Бережёт ваше зрение благодаря отсутствию мерцания.",
+        full: "Современное технологичное решение для вашего рабочего кабинета, детской комнаты или прикроватной тумбочки. Лампа потребляет до 90% меньше энергии по сравнению с обычными аналогами.\n\n✦ Гибкая силиконовая ножка позволяет легко менять направление света на 360 градусов\n✦ 3 регулируемых режима цветовой температуры: от тёплого мягкого свечения до холодного белого\n✦ Интегрированный USB-выход для удобной зарядки смартфонов и беспроводных гаджетов\n\nУмное качественное свечение без вредного для утомлённых глаз синего диапазона спектра.",
+        fullAlt: "Высокоэффективный стационарный светильник в стиле лофт-минимализма, идеально подходящий как для школьника, так и для IT-специалиста.\n\n✦ Сенсорный диммер с плавным, приятным шагом регулировки освещения\n✦ Функция автовыключения по таймеру сна на 40 минут\n✦ Сверхпрочный стальной матовый штатив премиальной сборки\n\nОрганизуйте безупречную рабочую или учебную зону, снижая нагрузку на глаза во время вечерней работы за монитором компьютером."
+      },
+      {
+        category: "Детские товары",
+        type: "Деревянный конструктор",
+        title: "Конструктор деревянный развивающий 6+ логика моторика 150 деталей",
+        short: "Инновационный развивающий детский набор из 150 деталей из сибирского экологически чистого дерева. Развивает мелкую моторику, усидчивость и объёмное мышление.",
+        full: "Удивительный деревянный эко-конструктор откроет для вашего ребёнка прекрасный мир занимательного моделирования. Все готовые элементы тщательно и бережно отшлифованы вручную.\n\n✦ Экологичные гипоаллергенные материалы: натуральное дерево без какого-либо химического клея\n✦ Собирается без гвоздей, шурупов и стороннего инструмента, детали идеально стыкуются\n✦ Подробная книжка-инструкция в картинках идёт в каждом игровом наборе\n\nПотрясающее развивающее развлечение, отвлекающее детей от мобильных экранов на много счастливых часов.",
+        fullAlt: "Семейный деревянный 3D-конструктор, позволяющий собрать удивительные макеты старинных замков и фортов.\n\n✦ Прочные пазовые крепления обеспечивают хорошую жесткость собранной модели\n✦ Стильный подарочный пенал-ящик из берёзовой ламели для бережного хранения\n✦ Способствует улучшению координации движений и развивает начальные навыки архитектуры\n\nПроведите незабываемый семейный вечер с пользой для детского интеллекта и общего развития."
+      },
+      {
+        category: "Спортивные товары",
+        type: "Беговые кроссовки",
+        title: "Кроссовки беговые EVA амортизация дышащие унисекс 36-46 все сезоны",
+        short: "Технологичные спортивные кроссовки для бега и повседневной ходьбы. Эффективная подошва EVA смягчает шаги и защищает суставы от перегрузок.",
+        full: "Профессиональные облегчённые кроссовки разработаны специально для интенсивных тренировок, бега по асфальту и грунту, а также фитнеса в зале. Верх изготовлен из воздухопроницаемой двухслойной жаккардовой сетки.\n\n✦ Амортизирующая дышащая EVA-подошва уменьшает детонацию при каждом наступе\n✦ Текстурированный резиновый протектор защитит от любого проскальзывания\n✦ Прочная усиленная зона пятки надёжно удерживает и предохраняет стопу\n\nМаксимальный фокус на рекордах и свободе каждого движения на пути к вашим спортивным целям.",
+        fullAlt: "Лёгкие кроссовки нового поколения с адаптивной пенной стелькой, принимающей форму стопы спортсмена.\n\n✦ Технологичная сетка FLYKNIT гарантирует непрерывную вентиляцию кожи\n✦ Динамическая система шнуровки предотвращает соскальзывание кроссовка во время бега\n✦ Износостойкий защищённый мысок для долгих марш-бросков по пересеченной местности\n\nЧувствуйте мягкость и абсолютный комфорт на утренней кардио-пробежке или при длительной ходьбе."
+      },
+      {
+        category: "Косметика",
+        type: "Сыворотка для лица",
+        title: "Сыворотка для лица гиалуроновая увлажнение 30мл гипоаллергенная",
+        short: "Глубоко увлажняющая сыворотка для всех типов кожи с высоким содержанием низкомолекулярной гиалуроновой кислоты и синергетического витамина B5.",
+        full: "Настоящий эликсир долгожданной молодости и здорового сияния вашей кожи. Препарат интенсивно борется с первыми признаками старения, разглаживая мимические морщинки.\n\n✦ Глубокие слои кожи мгновенно насыщаются драгоценной лечащей влагой\n✦ Повышает общую упругость, омолаживает цвет лица и нормализует pH баланс\n✦ Безопасный натуральный состав не содержит спиртов, токсичных парабенов и резких ароматизаторов\n\nПридайте своей внешности свежести и почувствуйте деликатную ухоженность уже с первого применения.",
+        fullAlt: "Омолаживающая веганская сыворотка-бустер для ускоренной регенерации и борьбы с несовершенствами.\n\n✦ Эффективно сужает поры и борется со следами постакне\n✦ Компонент декспантенол мгновенно успокаивает микровоспаления и покраснения\n✦ Идеально служит гладкой праймер-базой под последующий вечерний макияж\n\nПодарите своей нежной коже качественную профессиональную спа-интенсивность без дорогостоящих салонов красоты."
+      },
+      {
+        category: "Аксессуары",
+        type: "Кожаная сумка",
+        title: "Сумка кожаная женская через плечо регулируемый ремень городская",
+        short: "Элегантная компактная сумка из мягкой итальянской экокожи. Идеальный аксессуар на каждый день для хранения смартфона, пудреницы, ключей и документов.",
+        full: "Великолепная женственная кросс-боди сумка сочетает лаконичность форм и исключительный комфорт носки. Износостойкая ткань подкладки легко чистится и приятна тактильно.\n\n✦ Прочный регулируемый широкий ремень в комплекте для ношения на плече\n✦ Премиальная металлическая молния и магнитные кнопки работают безотказно\n✦ Несколько внутренних потайных карманов для оптимальной организации мелочей\n\nПодчеркните свой образ в любой ситуации — в офисе, театре, кафе за чашкой латте или на парковой дорожке.",
+        fullAlt: "Классическая модель сумки-багет из гладкой текстурированной кожи, ставшая бестселлером городского спортивно-делового стиля.\n\n✦ Жёсткое дно сохраняет безупречную форму изделия независимо от наполнения\n✦ Качественная влагозащитная молния обеспечивает 100% герметичность документов\n✦ Стильное латунное напыление фурнитуры устойчиво к истиранию и коррозии\n\nВыглядите привлекательно и самобытно как на деловых переговорах, так и на долгожданной дискотеке в выходной."
+      }
+    ];
+
+    // Selected images state
+    let loadedFiles = [];
+    let activeProfile = null;
+
+    // Toast functionality
+    function showToast(text, icon = 'check') {
+      const t = document.getElementById('toast');
+      t.querySelector('.toast-text').textContent = text;
+      const iconEl = t.querySelector('.toast-icon');
+      iconEl.innerHTML = `<i data-lucide="${icon}" class="w-4.5 h-4.5 text-[var(--accent)]"></i>`;
+      lucide.createIcons();
+      t.classList.add('show');
+      setTimeout(() => {
+        t.classList.remove('show');
+      }, 2500);
+    }
+
+    // Trigger input file click
+    function triggerFileInput() {
+      if (loadedFiles.length >= 3) {
+        showToast("Максимум 3 фотографии товара", "alert-circle");
+        return;
+      }
+      document.getElementById('upload-photos-input').click();
+    }
+
+    // Handle multiple file upload selection
+    function handleFileSelection(e) {
+      const files = Array.from(e.target.files);
+      
+      if (loadedFiles.length + files.length > 3) {
+        showToast("Максимум можно загрузить 3 фото", "alert-circle");
+      }
+
+      files.forEach(file => {
+        if (loadedFiles.length < 3) {
+          loadedFiles.push({
+            name: file.name,
+            src: URL.createObjectURL(file)
+          });
+        }
+      });
+
+      renderPreviews();
+      
+      if (loadedFiles.length > 0) {
+        document.getElementById('upload-empty-state').classList.add('hidden');
+        document.getElementById('upload-filled-state').classList.remove('hidden');
+        
+        // Enable primary action button
+        const btn = document.getElementById('btn-submit');
+        btn.removeAttribute('disabled');
+        btn.style.opacity = '1';
+        btn.style.pointerEvents = 'auto';
+        btn.style.cursor = 'pointer';
+
+        // Auto analysis triggers with brief delay
+        triggerAIAnalysis();
+      }
+    }
+
+    // Remove single uploaded photo
+    function removePhoto(idx) {
+      loadedFiles.splice(idx, 1);
+      renderPreviews();
+      
+      if (loadedFiles.length === 0) {
+        document.getElementById('upload-empty-state').classList.remove('hidden');
+        document.getElementById('upload-filled-state').classList.add('hidden');
+        document.getElementById('ai-category-block').classList.add('hidden');
+        document.getElementById('wishes-block').classList.add('hidden');
+        
+        const btn = document.getElementById('btn-submit');
+        btn.setAttribute('disabled', 'true');
+        btn.style.opacity = '0.35';
+        btn.style.pointerEvents = 'none';
+        btn.style.cursor = 'not-allowed';
+      } else {
+        triggerAIAnalysis();
+      }
+    }
+
+    // Render previews
+    function renderPreviews() {
+      const container = document.getElementById('previews-container');
+      container.innerHTML = '';
+
+      loadedFiles.forEach((file, idx) => {
+        const div = document.createElement('div');
+        div.className = 'w-[110px] h-[110px] rounded-xl border-2 border-[rgba(245,200,0,0.5)] overflow-hidden relative group shrink-0';
+        div.innerHTML = `
+          <img src="${file.src}" class="w-full h-full object-cover">
+          <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+            <button class="w-7 h-7 rounded-full bg-black/80 flex items-center justify-center text-white hover:text-[var(--accent)] hover:scale-110 transition" onclick="event.stopPropagation(); removePhoto(${idx})">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+
+      // Add "Add more" square icon if less than 3 files are added
+      if (loadedFiles.length < 3) {
+        const addButton = document.createElement('div');
+        addButton.className = 'w-[110px] h-[110px] rounded-xl border-2 border-dashed border-[var(--border)] flex flex-col items-center justify-center gap-1 cursor-pointer hover:border-[rgba(245,200,0,0.4)] text-[var(--text-dim)] hover:text-[var(--text-muted)] transition shrink-0';
+        addButton.onclick = triggerFileInput;
+        addButton.innerHTML = `
+          <i data-lucide="plus" class="w-6 h-6"></i>
+          <span class="font-onest text-[11px]">Ещё фото</span>
+        `;
+        container.appendChild(addButton);
+      }
+
+      document.getElementById('uploads-counter').textContent = `Загружено: ${loadedFiles.length} / 3 фото`;
+      lucide.createIcons();
+    }
+
+    // Intelligent automated category predictor
+    function triggerAIAnalysis() {
+      const categoryBlock = document.getElementById('ai-category-block');
+      const wishesBlock = document.getElementById('wishes-block');
+      
+      categoryBlock.classList.remove('hidden');
+      wishesBlock.classList.remove('hidden');
+      
+      const spinner = document.getElementById('ai-spinner');
+      const checked = document.getElementById('ai-checked-badge');
+      const inputCat = document.getElementById('ai-field-category');
+      const inputType = document.getElementById('ai-field-type');
+
+      spinner.classList.remove('hidden');
+      checked.classList.add('hidden');
+      inputCat.value = 'Анализируем фото...';
+      inputType.value = 'Распознаем тип...';
+
+      // Pick random profile
+      if (!activeProfile) {
+        const randomIndex = Math.floor(Math.random() * CATEGORIES_DATA_POOL.length);
+        activeProfile = CATEGORIES_DATA_POOL[randomIndex];
+      }
+
+      setTimeout(() => {
+        spinner.classList.add('hidden');
+        checked.classList.remove('hidden');
+        inputCat.value = activeProfile.category;
+        inputType.value = activeProfile.type;
+        lucide.createIcons();
+      }, 1300);
+    }
+
+    // Update text wishes letter counter
+    function updateWishesCharCount() {
+      const wishesText = document.getElementById('user-wishes').value;
+      const counterEl = document.getElementById('wishes-counter');
+      const len = wishesText.length;
+      counterEl.textContent = `${len} / 2000`;
+
+      if (len > 2000) {
+        counterEl.style.color = '#ef4444';
+      } else if (len > 1800) {
+        counterEl.style.color = 'var(--accent)';
+      } else {
+        counterEl.style.color = 'var(--text-dim)';
+      }
+    }
+
+    // Step navigation
+    function updateStepIndicator(active) {
+      document.querySelectorAll('.step').forEach((s, idx) => {
+        const num = idx + 1;
+        s.classList.remove('active', 'completed');
+        const circle = s.querySelector('.step-circle');
+        if (num < active) {
+          s.classList.add('completed');
+          circle.innerHTML = '<i data-lucide="check" class="w-4.5 h-4.5"></i>';
+        } else if (num === active) {
+          s.classList.add('active');
+          if (num === 1) circle.innerHTML = '<i data-lucide="upload" class="w-4.5 h-4.5"></i>';
+          if (num === 2) circle.innerHTML = '<i data-lucide="file-text" class="w-4.5 h-4.5"></i>';
+        }
+      });
+      
+      document.querySelectorAll('.step-line').forEach((l, idx) => {
+        l.classList.toggle('filled', idx + 1 < active);
+      });
+      
+      lucide.createIcons();
+    }
+
+    // Animated loading overlay
+    function generateDescriptionSequence() {
+      const messages = [
+        "Анализируем фотографии товара...",
+        "Изучаем конкурентов на маркетплейсах...",
+        "Подбираем ключевые слова...",
+        "Составляем структуру описания...",
+        "Финальная SEO-оптимизация..."
+      ];
+
+      const loader = document.getElementById('loading-screen');
+      const fill = document.getElementById('progress-fill');
+      const msgEl = document.getElementById('loader-msg');
+      
+      loader.style.display = 'flex';
+      gsap.from(loader, { opacity: 0, duration: 0.4 });
+      
+      fill.style.width = '0%';
+      let cycle = 0;
+      msgEl.textContent = messages[0];
+      
+      const textRotator = setInterval(() => {
+        cycle++;
+        if (cycle < messages.length) {
+          msgEl.style.opacity = '0';
+          setTimeout(() => {
+            msgEl.textContent = messages[cycle];
+            msgEl.style.opacity = '1';
+          }, 150);
+        }
+      }, 950);
+
+      // Smooth progress bar filling up to 100%
+      let progress = 0;
+      const progressTimer = setInterval(() => {
+        progress += 2;
+        fill.style.width = `${progress}%`;
+        if (progress >= 100) {
+          clearInterval(progressTimer);
+        }
+      }, 90);
+
+      setTimeout(() => {
+        clearInterval(textRotator);
+        clearInterval(progressTimer);
+        
+        // Hide loader
+        gsap.to(loader, {
+          opacity: 0,
+          duration: 0.35,
+          onComplete: () => {
+            loader.style.display = 'none';
+            showStepTwo();
+          }
+        });
+      }, 5000);
+    }
+
+    // Display generated fields on Step 2
+    function showStepTwo() {
+      document.getElementById('step-1').style.display = 'none';
+      document.getElementById('step-2').classList.remove('hidden');
+      updateStepIndicator(2);
+
+      // Populate text areas from active profile
+      document.getElementById('seo-title-content').value = activeProfile.title;
+      document.getElementById('seo-short-content').value = activeProfile.short;
+      document.getElementById('seo-full-content').value = activeProfile.full;
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      AOS.refresh();
+    }
+
+    // Clipboard copy mechanism for individual sections
+    function copyContentFrom(elementId, btn) {
+      const txt = document.getElementById(elementId).value;
+      navigator.clipboard.writeText(txt).then(() => {
+        showToast('Скопировано!', 'check');
+        const iconContainer = btn.querySelector('svg');
+        const labelStr = btn.querySelector('span');
+        
+        const originalHTML = iconContainer.outerHTML;
+        const originalText = labelStr.textContent;
+
+        btn.style.borderColor = 'var(--accent)';
+        btn.style.color = 'var(--accent)';
+        labelStr.textContent = 'Успешно';
+        iconContainer.innerHTML = '<line x1="20" y1="6" x2="9" y2="17"></line><polyline points="9 17 4 12"></polyline>'; // simple check custom path
+        
+        setTimeout(() => {
+          btn.style.borderColor = '';
+          btn.style.color = '';
+          labelStr.textContent = originalText;
+          btn.innerHTML = `<i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Копировать</span>`;
+          lucide.createIcons();
+        }, 1500);
+      });
+    }
+
+    // Copy all content aggregated
+    function copyAllOutputs(btn) {
+      const t = document.getElementById('seo-title-content').value;
+      const s = document.getElementById('seo-short-content').value;
+      const f = document.getElementById('seo-full-content').value;
+      
+      const fullText = `НАЗВАНИЕ:\n${t}\n\nКРАТКОЕ ОПИСАНИЕ:\n${s}\n\nПОЛНОЕ ОПИСАНИЕ:\n${f}`;
+      navigator.clipboard.writeText(fullText).then(() => {
+        showToast('Все тексты скопированы!', 'clipboard-copy');
+      });
+    }
+
+    // AI idea modification
+    function spinIdeateOption() {
+      const textarea = document.getElementById('seo-full-content');
+      gsap.to(textarea, {
+        opacity: 0.2,
+        duration: 0.2,
+        onComplete: () => {
+          textarea.value = activeProfile.fullAlt;
+          gsap.to(textarea, { opacity: 1, duration: 0.35 });
+          showToast('Сгенерирована альтернативная идея!', 'sparkles');
+        }
+      });
+    }
+
+    // Feedbacks
+    function submitLikeFeedback() {
+      document.getElementById('btn-like').classList.add('active');
+      document.getElementById('btn-dislike').classList.remove('active');
+      showToast('Спасибо за вашу оценку!', 'heart');
+    }
+
+    function submitDislikeFeedback() {
+      document.getElementById('btn-dislike').classList.add('active');
+      document.getElementById('btn-like').classList.remove('active');
+      showToast('Генерируем другой вариант...', 'refresh-cw');
+      
+      setTimeout(() => {
+        // Redo generation sequence
+        document.getElementById('btn-dislike').classList.remove('active');
+        generateDescriptionSequence();
+      }, 1000);
+    }
+
+    // Reset view
+    function resetToStepOne() {
+      loadedFiles = [];
+      activeProfile = null;
+      
+      document.getElementById('step-2').classList.add('hidden');
+      document.getElementById('step-1').style.display = 'block';
+      document.getElementById('upload-empty-state').classList.remove('hidden');
+      document.getElementById('upload-filled-state').classList.add('hidden');
+      document.getElementById('ai-category-block').classList.add('hidden');
+      document.getElementById('wishes-block').classList.add('hidden');
+      document.getElementById('user-wishes').value = '';
+      
+      const btn = document.getElementById('btn-submit');
+      btn.setAttribute('disabled', 'true');
+      btn.style.opacity = '0.35';
+      btn.style.pointerEvents = 'none';
+      btn.style.cursor = 'not-allowed';
+
+      updateWishesCharCount();
+      updateStepIndicator(1);
+      
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Burger Menu mobile open/close
+    document.getElementById('burger').addEventListener('click', function() {
+      const menu = document.getElementById('mobile-menu');
+      menu.classList.toggle('open');
+      const isOpen = menu.classList.contains('open');
+      this.innerHTML = isOpen ? `<i data-lucide="x" class="w-5 h-5"></i>` : `<i data-lucide="menu" class="w-5 h-5"></i>`;
+      lucide.createIcons();
+    });
+
+    // Sticky nav layout style on scroll
+    window.addEventListener('scroll', () => {
+      const nav = document.querySelector('nav');
+      if (window.scrollY > 50) {
+        nav.classList.add('scrolled');
+      } else {
+        nav.classList.remove('scrolled');
+      }
+    });
+
+    // Initialize scripts
+    window.addEventListener('load', () => {
+      AOS.init({
+        duration: 800,
+        once: true
+      });
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

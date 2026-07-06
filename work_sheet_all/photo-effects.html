@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Световые Эффекты — AIROOM</title>
+  
+  <!-- Шрифты -->
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght=700;900&family=Onest:wght=400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Библиотеки -->
+  <link href="https://unpkg.com/aos@2.3.4/dist/aos.css" rel="stylesheet">
+  <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            unbounded: ['Unbounded', 'sans-serif'],
+            onest: ['Onest', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  
+  <style>
+    :root {
+      --bg: #1c1c1c;
+      --bg-card: #242424;
+      --bg-card-hover: #2a2a2a;
+      --bg-input: #2e2e2e;
+      --accent: #F5C800;
+      --accent-hover: #e0b400;
+      --text: #ffffff;
+      --text-muted: rgba(255,255,255,0.55);
+      --text-dim: rgba(255,255,255,0.22);
+      --border: rgba(255,255,255,0.08);
+      --border-focus: rgba(245,200,0,0.5);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+    
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Onest', sans-serif;
+      overflow-x: hidden;
+    }
+    
+    nav {
+      transition: all 0.4s ease;
+    }
+    nav.scrolled {
+      background: rgba(28,28,28,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    
+    .badge {
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 8px 18px;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Onest', sans-serif;
+    }
+    .badge svg {
+      color: var(--accent);
+      width: 14px;
+      height: 14px;
+    }
+    
+    .btn-primary {
+      background: var(--accent);
+      color: #111;
+      border-radius: 14px;
+      padding: 15px 36px;
+      font-family: 'Unbounded', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.25s;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(245,200,0,0.4);
+    }
+    .btn-primary:disabled {
+      opacity: 0.35;
+      pointer-events: none;
+      cursor: not-allowed;
+    }
+    
+    .btn-secondary {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 28px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-secondary:hover {
+      border-color: rgba(255,255,255,0.2);
+      color: var(--text);
+    }
+    
+    .btn-accent-outline {
+      border: 1.5px solid rgba(245,200,0,0.35);
+      border-radius: 14px;
+      padding: 13px 28px;
+      background: transparent;
+      color: var(--accent);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-accent-outline:hover {
+      background: rgba(245,200,0,0.07);
+    }
+    
+    .upload-zone-empty {
+      border: 2px dashed rgba(245,200,0,0.3);
+      border-radius: var(--radius);
+      background: rgba(245,200,0,0.03);
+      padding: 48px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: all 0.3s;
+      text-align: center;
+    }
+    .upload-zone-empty:hover {
+      border-color: rgba(245,200,0,0.6);
+      background: rgba(245,200,0,0.06);
+    }
+    
+    /* Config choice cards */
+    .effect-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 16px;
+      cursor: pointer;
+      transition: all 0.25s;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .effect-card:hover {
+      border-color: rgba(245,200,0,0.3);
+      background: var(--bg-card-hover);
+    }
+    .effect-card.active {
+      border-color: var(--accent);
+      background: rgba(245,200,0,0.06);
+      box-shadow: 0 0 0 3px rgba(245,200,0,0.12);
+    }
+    
+    .format-card {
+      background: var(--bg-input);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.25s;
+    }
+    .format-card:hover {
+      border-color: rgba(245,200,0,0.3);
+      background: var(--bg-card-hover);
+    }
+    .format-card.active {
+      border-color: var(--accent);
+      background: rgba(245,200,0,0.07);
+      box-shadow: 0 0 0 3px rgba(245,200,0,0.12);
+    }
+    
+    .toggle-btn {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 20px;
+      font-family: 'Unbounded', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--bg-input);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .toggle-btn:hover {
+      border-color: rgba(245,200,0,0.3);
+      color: var(--text);
+    }
+    .toggle-btn.active {
+      border-color: var(--accent);
+      background: rgba(245,200,0,0.1);
+      color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(245,200,0,0.12);
+    }
+    
+    /* Before After compare box */
+    .compare-wrap {
+      position: relative;
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      width: 100%;
+      aspect-ratio: 1/1;
+      cursor: col-resize;
+      user-select: none;
+    }
+    
+    .compare-before {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: #2a2a2a;
+      overflow: hidden;
+    }
+    
+    .compare-after {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: #1f1f1f;
+    }
+    
+    /* Rating block */
+    .rating-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin-top: 24px;
+    }
+    .rating-label {
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    .rating-buttons {
+      display: flex;
+      gap: 12px;
+    }
+    
+    .btn-like {
+      background: rgba(245,200,0,0.1);
+      border: 1.5px solid rgba(245,200,0,0.3);
+      border-radius: 12px;
+      padding: 12px 28px;
+      color: var(--accent);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-like:hover {
+      background: rgba(245,200,0,0.2);
+    }
+    .btn-like.active {
+      background: rgba(245,200,0,0.25);
+      border-color: var(--accent);
+    }
+    
+    .btn-dislike {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 28px;
+      color: var(--text-muted);
+      background: transparent;
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-dislike:hover {
+      border-color: rgba(255,255,255,0.2);
+      color: var(--text);
+    }
+    .btn-dislike.active {
+      background: rgba(255,255,255,0.06);
+      border-color: var(--text-muted);
+      color: var(--text);
+    }
+    
+    /* Input custom intensity track */
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      background: var(--bg-input);
+      border-radius: 10px;
+      outline: none;
+      border: 1px solid var(--border);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+    
+    /* Navigation structure details */
+    #mobile-menu {
+      position: fixed;
+      top: 64px;
+      left: 0;
+      right: 0;
+      background: rgba(28,28,28,0.97);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 24px;
+      flex-direction: column;
+      gap: 16px;
+      z-index: 99;
+      display: none;
+    }
+    #mobile-menu.open {
+      display: flex;
+    }
+    
+    .steps-indicator {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 16px;
+    }
+    .step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--bg-card);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      transition: all 0.4s ease;
+    }
+    .step-circle svg {
+      width: 18px;
+      height: 18px;
+    }
+    .step.active .step-circle {
+      border-color: var(--accent);
+      background: rgba(245,200,0,0.12);
+      color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(245,200,0,0.1);
+    }
+    .step.completed .step-circle {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #111;
+    }
+    .step-label {
+      font-family: 'Onest', sans-serif;
+      font-size: 12px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+    .step.active .step-label {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .step.completed .step-label {
+      color: var(--text-muted);
+    }
+    .step-line {
+      width: 80px;
+      height: 2px;
+      background: var(--border);
+      margin-bottom: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .step-line::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.5s ease;
+    }
+    .step-line.filled::after {
+      width: 100%;
+    }
+    @media (max-width: 600px) {
+      .step-label { display: none; }
+      .step-line { width: 40px; }
+      .step-circle { width: 36px; height: 36px; }
+    }
+    
+    @keyframes pulse-glow {
+      0%, 100% {
+        transform: scale(1);
+        filter: drop-shadow(0 0 8px rgba(245,200,0,0.4));
+      }
+      50% {
+        transform: scale(1.18);
+        filter: drop-shadow(0 0 28px rgba(245,200,0,0.85));
+      }
+    }
+    .pulsing-glow {
+      animation: pulse-glow 2s ease-in-out infinite;
+    }
+    
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      color: var(--text);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      opacity: 0;
+      transition: all 0.35s;
+      pointer-events: none;
+      z-index: 999;
+      white-space: nowrap;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- STICKY HEADER NAVIGATION -->
+  <nav class="sticky top-0 left-0 w-full z-50 px-6 py-4 flex items-center justify-between h-16">
+    <div class="flex items-center">
+      <a href="/select.html" class="flex items-center gap-2 px-4 py-2 border border-[var(--border)] rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:text-[var(--accent)] hover:border-[rgba(245,200,0,0.4)] text-[14px] font-onest transition mr-4 leading-none select-none">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Назад</span>
+      </a>
+      <a href="/" class="font-unbounded font-black text-xl tracking-tight leading-none flex items-center select-none">
+        <span class="text-[var(--accent)]">AI</span><span class="text-white">ROOM</span>
+      </a>
+    </div>
+    
+    <div class="hidden md:flex items-center gap-8 text-[14px] font-onest text-[var(--text-muted)]">
+      <a href="#" class="hover:text-white transition">Как это работает</a>
+      <a href="#" class="hover:text-white transition">Примеры</a>
+      <a href="#" class="hover:text-white transition">Тарифы</a>
+      <a href="#" class="hover:text-white transition">Вопросы</a>
+    </div>
+    
+    <div class="hidden md:flex items-center gap-4">
+      <a href="#" class="text-[14px] font-onest text-[var(--text-muted)] hover:text-white transition px-2">Войти</a>
+      <button class="bg-[var(--accent)] text-[#111] rounded-xl px-[22px] py-[10px] font-onest font-semibold text-sm flex items-center gap-2 transition hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(245,200,0,0.35)]">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>Начать проект</span>
+      </button>
+    </div>
+    
+    <button id="burger" class="md:hidden w-10 h-10 rounded-[var(--radius-sm)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-white cursor-pointer transition select-none">
+      <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+  </nav>
+
+  <!-- MOBILE NAVIGATION DIALOG -->
+  <div id="mobile-menu" class="shadow-2xl">
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Как это работает</a>
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Примеры</a>
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Тарифы</a>
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Вопросы</a>
+    <div class="flex items-center justify-between pt-4 mt-2">
+      <a href="#" class="font-onest text-sm text-[var(--text-muted)] hover:text-white">Войти</a>
+      <button class="bg-[var(--accent)] text-[#111] rounded-xl px-5 py-2.5 font-onest font-semibold text-sm flex items-center gap-2">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>Начать проект</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- STEPS INDICATOR -->
+  <div class="steps-indicator mt-12 mb-10" data-aos="fade-down">
+    <div id="step-indicator-1" class="step active">
+      <div class="step-circle hover:border-[rgba(245,200,0,0.3)]">
+        <i data-lucide="sun"></i>
+      </div>
+      <span class="step-label">Настройка</span>
+    </div>
+    
+    <div id="step-line-1" class="step-line"></div>
+    
+    <div id="step-indicator-2" class="step">
+      <div class="step-circle">
+        <i data-lucide="image"></i>
+      </div>
+      <span class="step-label">Результат</span>
+    </div>
+  </div>
+
+  <!-- MAIN MASTER WRAPPER -->
+  <main class="max-w-[720px] mx-auto px-6 pb-20">
+    
+    <!-- ========================================== -->
+    <!-- STEP 1: PARAMS & UPLOAD -->
+    <!-- ========================================== -->
+    <div id="step-1">
+      <div class="text-center" data-aos="fade-up">
+        <span class="badge">
+          <i data-lucide="sparkles"></i>
+          <span>СВЕТОВЫЕ ЭФФЕКТЫ</span>
+        </span>
+        
+        <h1 class="font-unbounded font-black text-white mt-4 leading-tight tracking-tight text-3xl sm:text-4xl md:text-[40px]">
+          Управляйте светом на фото
+        </h1>
+        <p class="font-onest text-base text-[var(--text-muted)] mt-4 max-w-[500px] mx-auto leading-relaxed">
+          Загрузите фотографию товара и наложите профессиональные световые эффекты
+        </p>
+      </div>
+
+      <!-- PHOTO DROPZONE (1 Single image) -->
+      <div class="mt-8" data-aos="fade-up" data-aos-delay="100">
+        <!-- Empty Upload visual -->
+        <div id="uploader-empty" class="upload-zone-empty" onclick="triggerFileSelector()">
+          <i data-lucide="image-up" class="w-12 h-12 text-[var(--accent)] opacity-75"></i>
+          <h3 class="font-unbounded text-base font-bold text-white mt-1">Загрузите фото товара</h3>
+          <p class="font-onest text-sm text-[var(--text-muted)] -mt-1">Для наложения световых схем</p>
+          <p class="font-onest text-[11px] text-[var(--text-dim)]">JPG, PNG, WEBP · до 20 МБ</p>
+          <button class="bg-[var(--accent)] text-[#111] rounded-[10px] px-6 py-2.5 font-onest font-semibold text-xs mt-1.5 transition">
+            Выбрать фото
+          </button>
+        </div>
+        <input type="file" accept="image/*" id="effects-file-input" class="hidden" onchange="previewSelectedImage(event)">
+
+        <!-- Filled preview -->
+        <div id="uploader-filled" class="hidden flex-col items-center">
+          <div class="w-full h-[240px] border-2 border-[rgba(245,200,0,0.5)] rounded-2xl bg-[rgba(245,200,0,0.03)] p-2 flex items-center justify-center overflow-hidden">
+            <img id="image-viewer-preview" src="#" class="w-full h-full object-contain rounded-xl">
+          </div>
+          <button class="font-onest text-xs text-[var(--text-muted)] underline mt-3 hover:text-white transition" onclick="resetFileSelector()">
+            Сбросить фото
+          </button>
+        </div>
+      </div>
+
+      <!-- CHIPS PRESETS BLOCK -->
+      <div id="details-config-block" class="hidden mt-8" data-aos="fade-up">
+        
+        <!-- Preset choices label -->
+        <p class="font-onest text-[14px] font-semibold text-white mb-3.5">Выберите световой эффект</p>
+        
+        <!-- Grid layout of presets -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Preset 1 -->
+          <div class="effect-card active animate-preset-click" onclick="activateEffectPreset('sun', this)">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-[rgba(245,200,0,0.12)] border border-[rgba(245,200,0,0.25)] flex items-center justify-center text-[var(--accent)]">
+                <i data-lucide="sun" class="w-4.5 h-4.5 effect-icon"></i>
+              </div>
+              <h4 class="font-unbounded text-xs font-bold text-white mt-0.5">Солнечные блики</h4>
+            </div>
+            <p class="font-onest text-[11.5px] text-[var(--text-muted)] leading-relaxed mt-1">Мягкие лучи утреннего солнца через окно, тёплая атмосфера уюта</p>
+          </div>
+
+          <!-- Preset 2 -->
+          <div class="effect-card animate-preset-click" onclick="activateEffectPreset('sparkles', this)">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white">
+                <i data-lucide="sparkles" class="w-4.5 h-4.5 effect-icon"></i>
+              </div>
+              <h4 class="font-unbounded text-xs font-bold text-white mt-0.5">Неоновое свечение</h4>
+            </div>
+            <p class="font-onest text-[11.5px] text-[var(--text-muted)] leading-relaxed mt-1">Футуристичные цветные линии, контрастные тона в стиле киберпанк</p>
+          </div>
+
+          <!-- Preset 3 -->
+          <div class="effect-card animate-preset-click" onclick="activateEffectPreset('zap', this)">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white">
+                <i data-lucide="zap" class="w-4.5 h-4.5 effect-icon"></i>
+              </div>
+              <h4 class="font-unbounded text-xs font-bold text-white mt-0.5">Студийные вспышки</h4>
+            </div>
+            <p class="font-onest text-[11.5px] text-[var(--text-muted)] leading-relaxed mt-1">Яркий направленный свет, стильные глубокие тени профессиональной студии</p>
+          </div>
+
+          <!-- Preset 4 -->
+          <div class="effect-card animate-preset-click" onclick="activateEffectPreset('sunset', this)">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white">
+                <i data-lucide="sunset" class="w-4.5 h-4.5 effect-icon"></i>
+              </div>
+              <h4 class="font-unbounded text-xs font-bold text-white mt-0.5">Золотой час</h4>
+            </div>
+            <p class="font-onest text-[11.5px] text-[var(--text-muted)] leading-relaxed mt-1">Тёплое заходящее солнце, создающее мягкий золотистый ореол ободка</p>
+          </div>
+
+          <!-- Preset 5 -->
+          <div class="effect-card animate-preset-click" onclick="activateEffectPreset('moon', this)">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white">
+                <i data-lucide="moon" class="w-4.5 h-4.5 effect-icon"></i>
+              </div>
+              <h4 class="font-unbounded text-xs font-bold text-white mt-0.5">Лунный свет</h4>
+            </div>
+            <p class="font-onest text-[11.5px] text-[var(--text-muted)] leading-relaxed mt-1">Холодный загадочный свет, глубокие синеватые тени и ночная мистика</p>
+          </div>
+
+          <!-- Preset 6 -->
+          <div class="effect-card animate-preset-click" onclick="activateEffectPreset('snowflake', this)">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white">
+                <i data-lucide="snowflake" class="w-4.5 h-4.5 effect-icon"></i>
+              </div>
+              <h4 class="font-unbounded text-xs font-bold text-white mt-0.5">Мягкая дымка</h4>
+            </div>
+            <p class="font-onest text-[11.5px] text-[var(--text-muted)] leading-relaxed mt-1">Лёгкий туманный эффект, рассеянный свет без жёстких отражений</p>
+          </div>
+        </div>
+
+        <!-- RANGE INTENSITY SLIDER -->
+        <div class="mt-8">
+          <div class="flex justify-between items-center mb-2.5">
+            <span class="font-onest text-xs uppercase tracking-wider text-[var(--text-muted)] font-semibold">Интенсивность эффекта</span>
+            <span id="intensity-val-label" class="font-unbounded text-xs font-bold text-[var(--accent)]">70%</span>
+          </div>
+
+          <div class="bg-[var(--bg-card)] border border-[var(--border)] rounded-xl p-4 flex items-center justify-between">
+            <input type="range" min="10" max="100" value="70" id="intensity-slider" class="w-full cursor-pointer" oninput="updateIntensitySliderLabel(this)">
+          </div>
+        </div>
+
+        <!-- DIMENSION RATIOS -->
+        <div class="mt-8">
+          <label class="font-onest text-xs uppercase tracking-wider text-[var(--text-muted)] font-semibold">Формат кадра</label>
+          
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-3">
+            <!-- 1:1 -->
+            <div class="format-card active" onclick="activateRatio('1:1', this)">
+              <span class="font-unbounded text-xs font-bold text-white mt-1">1:1</span>
+              <span class="font-onest text-[9px] text-[var(--text-dim)] uppercase tracking-wide">Квадрат</span>
+            </div>
+            <!-- 3:4 -->
+            <div class="format-card" onclick="activateRatio('3:4', this)">
+              <span class="font-unbounded text-xs font-bold text-white mt-1">3:4</span>
+              <span class="font-onest text-[9px] text-[var(--text-dim)] uppercase tracking-wide">Портрет</span>
+            </div>
+            <!-- 4:5 -->
+            <div class="format-card" onclick="activateRatio('4:5', this)">
+              <span class="font-unbounded text-xs font-bold text-white mt-1">4:5</span>
+              <span class="font-onest text-[9px] text-[var(--text-dim)] uppercase tracking-wide">Лента Insta</span>
+            </div>
+            <!-- 9:16 -->
+            <div class="format-card" onclick="activateRatio('9:16', this)">
+              <span class="font-unbounded text-xs font-bold text-white mt-1">9:16</span>
+              <span class="font-onest text-[9px] text-[var(--text-dim)] uppercase tracking-wide">Stories</span>
+            </div>
+            <!-- 16:9 -->
+            <div class="format-card" onclick="activateRatio('16:9', this)">
+              <span class="font-unbounded text-xs font-bold text-white mt-1">16:9</span>
+              <span class="font-onest text-[9px] text-[var(--text-dim)] uppercase tracking-wide">Горизонт</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- RESOLUTION ENHANCERS -->
+        <div class="mt-8">
+          <label class="font-onest text-[12px] uppercase tracking-wider text-[var(--text-muted)] font-semibold">Качество</label>
+          <div class="flex gap-2.5 mt-3 flex-wrap">
+            <button class="toggle-btn" onclick="activateQualityChoice('1К', this)">1К</button>
+            <button class="toggle-btn active" onclick="activateQualityChoice('2К', this)">2К</button>
+            <button class="toggle-btn" onclick="activateQualityChoice('4К', this)">4К</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ACTION TRIGGER SUBMIT BUTTON -->
+      <div class="mt-10 text-right">
+        <button id="btn-submit" disabled class="btn-primary" onclick="initiateEffectsProcess()">
+          <span>Применить эффект</span>
+          <i data-lucide="sparkles" class="w-4.5 h-4.5"></i>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- ========================================== -->
+    <!-- STEP 2: COMPARE COMPARATOR RESULT SLIDER -->
+    <!-- ========================================== -->
+    <div id="step-2" class="hidden">
+      <div class="text-center" data-aos="fade-down">
+        <span class="badge border-[rgba(245,200,0,0.3)] bg-[rgba(245,200,0,0.05)] text-[var(--accent)]">
+          <i data-lucide="check-circle"></i>
+          <span>ОБРАБОТАНО</span>
+        </span>
+        
+        <h1 class="font-unbounded font-black text-white mt-4 leading-tight tracking-tight text-3xl sm:text-4xl md:text-[38px]">
+          Эффект наложен
+        </h1>
+        <p class="font-onest text-base text-[var(--text-muted)] mt-3">
+          Световая схема успешно применена к товару
+        </p>
+      </div>
+
+      <!-- IMAGE INTERACTIVE COMPARE SLIDER -->
+      <div class="mt-10 flex flex-col items-center" data-aos="zoom-in" data-aos-delay="100">
+        <div class="compare-wrap aspect-square max-w-[480px]" id="compare-box" onmousedown="startSlideDrag(event)" ontouchstart="startSlideDrag(event)">
+          
+          <!-- After showing glowing neon highlights overlay -->
+          <div class="compare-after flex flex-col items-center justify-center p-6 bg-[#2a2a2a] relative">
+            
+            <div class="w-full h-full relative overflow-hidden rounded-xl">
+              <!-- Result simulated visual glowing lights -->
+              <img id="image-viewer-after" src="#" class="w-full h-full object-contain">
+              <div class="absolute inset-0 bg-gradient-to-tr from-[rgba(245,200,0,0.18)] to-[rgba(238,130,238,0.15)] mix-blend-color-dodge transition-all" id="blend-lights-filter"></div>
+            </div>
+
+            <span class="absolute top-[12px] right-[12px] bg-[var(--accent)] rounded-lg px-2.5 py-1 font-onest text-[11px] font-semibold text-[#111] select-none uppercase tracking-wide">
+              ПОСЛЕ
+            </span>
+          </div>
+
+          <!-- Before containing absolute original file -->
+          <div class="compare-before" id="box-before">
+            <div class="w-full h-full relative" style="width: 480px; height: 480px;">
+              <img id="image-viewer-before" src="#" class="w-full h-full object-contain p-6 bg-[#2a2a2a]">
+              
+              <span class="absolute top-[12px] left-[12px] bg-black/60 rounded-lg px-2.5 py-1 font-onest text-[11px] font-semibold text-white select-none uppercase tracking-wide">
+                ДО
+              </span>
+            </div>
+          </div>
+
+          <!-- Slidable handle bar -->
+          <div id="slide-bar" class="absolute top-0 bottom-0 left-[50%] w-[2px] bg-[var(--accent)] z-20 pointer-events-none">
+            <!-- Central handle -->
+            <div class="absolute top-[50%] left-0 translate-y-[-50%] translate-x-[-50%] w-9 h-9 rounded-full bg-[var(--accent)] shadow-xl flex items-center justify-center text-[#111]">
+              <i data-lucide="chevrons-left-right" class="w-4.5 h-4.5"></i>
+            </div>
+          </div>
+        </div>
+
+        <p class="font-onest text-[11px] text-[var(--text-dim)] tracking-wider mt-3.5 uppercase select-none">
+          Двигайте слайдер влево-вправо для оценки световой схемы
+        </p>
+      </div>
+
+      <!-- RATINGS BLOCK -->
+      <div class="rating-block" data-aos="fade-up">
+        <span class="rating-label">Результат вас устроил?</span>
+        <div class="rating-buttons">
+          <button id="btn-like" class="btn-like" onclick="submitLike()">
+            <i data-lucide="thumbs-up" class="w-4 h-4"></i>
+            <span>Отлично</span>
+          </button>
+          <button id="btn-dislike" class="btn-dislike" onclick="submitDislike()">
+            <i data-lucide="thumbs-down" class="w-4 h-4"></i>
+            <span>Переделать</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- MAIN RESULTS ACTION CALLS -->
+      <div class="result-actions flex gap-3.5 justify-center mt-8" data-aos="fade-up">
+        <button class="btn-primary" onclick="showToast('Загружаем снимок с эффектом...', 'download')">
+          <i data-lucide="download" class="w-4.5 h-4.5"></i>
+          <span>Скачать фото</span>
+        </button>
+        <button class="btn-secondary" onclick="showToast('Ссылка на фото скопирована в буфер', 'share-2')">
+          <i data-lucide="share-2" class="w-4.5 h-4.5"></i>
+          <span>Поделиться</span>
+        </button>
+      </div>
+
+      <!-- RETRY BUTTON ACTIONS -->
+      <div class="final-actions mt-5" data-aos="fade-up">
+        <button class="btn-accent-outline" onclick="resetBgRemovalLayout()">
+          <i data-lucide="refresh-cw" class="w-4 h-4 text-xs font-bold"></i>
+          <span>Накложить ещё</span>
+        </button>
+        <a href="/" class="btn-secondary">
+          <i data-lucide="home" class="w-4 h-4"></i>
+          <span>На главную</span>
+        </a>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- LOADING PORTAL SCREEN -->
+  <div id="loading-screen" class="fixed inset-0 bg-[#1c1c1c] z-50 flex flex-col items-center justify-center gap-7 select-none" style="display: none;">
+    <div class="pulsing-glow flex flex-col items-center justify-center">
+      <i data-lucide="sun" class="w-16 h-16 text-[var(--accent)]"></i>
+    </div>
+    
+    <h2 class="font-unbounded font-black text-white text-[22px] mt-2 tracking-tight text-center px-4">Применяем эффекты...</h2>
+    
+    <div class="w-[300px] h-1 bg-[var(--border)] rounded-full overflow-hidden">
+      <div id="progress-fill" class="h-full bg-[var(--accent)] w-0" style="transition: width 0.08s linear;"></div>
+    </div>
+    
+    <p id="loader-msg" class="font-onest text-sm text-[var(--text-muted)] tracking-wide text-center max-w-[280px]">Анализируем исходный свет...</p>
+  </div>
+
+  <!-- TOAST ALERTS -->
+  <div id="toast">
+    <span class="toast-icon">
+      <i data-lucide="check" class="w-[18px] h-[18px]"></i>
+    </span>
+    <span class="toast-text font-onest">Успешно!</span>
+  </div>
+
+  <!-- JS CODING HANDLES -->
+  <script>
+    let attachedFile = null;
+    let selectedPreset = 'sun';
+    let selectedRatio = '1:1';
+    let selectedQuality = '2К';
+    let selectedIntensity = 70;
+
+    let isDragging = false;
+
+    // Show toast alerts
+    function showToast(text, icon = 'check') {
+      const t = document.getElementById('toast');
+      t.querySelector('.toast-text').textContent = text;
+      const tIcon = t.querySelector('.toast-icon');
+      tIcon.innerHTML = `<i data-lucide="${icon}" class="w-4.5 h-4.5 text-[var(--accent)]"></i>`;
+      lucide.createIcons();
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    // Trigger file input
+    function triggerFileSelector() {
+      document.getElementById('effects-file-input').click();
+    }
+
+    // Capture file and set preview
+    function previewSelectedImage(event) {
+      const file = event.target.files[0];
+      if (file) {
+        attachedFile = URL.createObjectURL(file);
+        document.getElementById('image-viewer-preview').src = attachedFile;
+        document.getElementById('image-viewer-before').src = attachedFile;
+        document.getElementById('image-viewer-after').src = attachedFile;
+
+        document.getElementById('uploader-empty').classList.add('hidden');
+        document.getElementById('uploader-filled').classList.remove('hidden');
+
+        // Reveal details block option
+        document.getElementById('details-config-block').classList.remove('hidden');
+
+        // Enable Submit trigger button
+        const btn = document.getElementById('btn-submit');
+        btn.removeAttribute('disabled');
+        btn.style.opacity = '1';
+        btn.style.pointerEvents = 'auto';
+        btn.style.cursor = 'pointer';
+
+        AOS.refresh();
+      }
+    }
+
+    // Reset crop zone selector values
+    function resetFileSelector() {
+      attachedFile = null;
+      document.getElementById('effects-file-input').value = '';
+      document.getElementById('uploader-empty').classList.remove('hidden');
+      document.getElementById('uploader-filled').classList.add('hidden');
+      document.getElementById('details-config-block').classList.add('hidden');
+
+      const btn = document.getElementById('btn-submit');
+      btn.setAttribute('disabled', 'true');
+      btn.style.opacity = '0.35';
+      btn.style.pointerEvents = 'none';
+      btn.style.cursor = 'not-allowed';
+    }
+
+    // Activate Preset Button Grid choice items
+    function activateEffectPreset(preset, element) {
+      selectedPreset = preset;
+      document.querySelectorAll('.effect-card').forEach(c => {
+        c.classList.remove('active');
+        c.querySelector('div').className = 'w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white';
+        c.querySelector('.effect-icon').style.color = 'white';
+      });
+
+      element.classList.add('active');
+      const box = element.querySelector('div');
+      box.className = 'w-9 h-9 rounded-lg bg-[rgba(245,200,0,0.12)] border border-[rgba(245,200,0,0.25)] flex items-center justify-center text-[var(--accent)]';
+      element.querySelector('.effect-icon').style.color = 'var(--accent)';
+
+      // Trigger soft blend layout modification
+      const filter = document.getElementById('blend-lights-filter');
+      if (preset === 'sun') {
+        filter.className = 'absolute inset-0 bg-gradient-to-tr from-[rgba(245,200,0,0.18)] to-[rgba(238,130,238,0.15)] mix-blend-color-dodge transition-all';
+      } else if (preset === 'sparkles') {
+        filter.className = 'absolute inset-0 bg-gradient-to-bl from-[rgba(138,43,226,0.22)] to-[rgba(0,191,255,0.25)] mix-blend-screen transition-all';
+      } else if (preset === 'zap') {
+        filter.className = 'absolute inset-0 bg-gradient-to-r from-cyan-500/20 to-[#ef4444]/15 mix-blend-overlay transition-all';
+      } else if (preset === 'sunset') {
+        filter.className = 'absolute inset-0 bg-gradient-to-t from-[rgba(255,69,0,0.25)] to-[rgba(245,200,0,0.25)] mix-blend-soft-light transition-all';
+      } else if (preset === 'moon') {
+        filter.className = 'absolute inset-0 bg-gradient-to-tr from-[rgba(0,0,139,0.3)] to-[rgba(100,149,237,0.15)] mix-blend-color-dodge transition-all';
+      } else if (preset === 'snowflake') {
+        filter.className = 'absolute inset-0 bg-white/10 mix-blend-soft-light filter blur-sm transition-all';
+      }
+    }
+
+    // Update range slider labels
+    function updateIntensitySliderLabel(slider) {
+      selectedIntensity = slider.value;
+      document.getElementById('intensity-val-label').textContent = `${selectedIntensity}%`;
+      
+      // Update slider preview opacity dynamically
+      const opacity = selectedIntensity / 100;
+      document.getElementById('blend-lights-filter').style.opacity = opacity;
+    }
+
+    // Dimensions
+    function activateRatio(ratio, element) {
+      selectedRatio = ratio;
+      document.querySelectorAll('.format-card').forEach(n => {
+        n.classList.remove('active');
+      });
+      element.classList.add('active');
+    }
+
+    // Quality choices
+    function activateQualityChoice(q, btn) {
+      selectedQuality = q;
+      document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    // Remove status loaders
+    function initiateEffectsProcess() {
+      const texts = [
+        "Анализируем исходный свет...",
+        "Строим карту глубины сцены...",
+        "Накладываем световые маски...",
+        "Выравниваем цветовой баланс...",
+        "Финальный рендеринг..."
+      ];
+
+      const overlay = document.getElementById('loading-screen');
+      const bar = document.getElementById('progress-fill');
+      const textNode = document.getElementById('loader-msg');
+
+      overlay.style.display = 'flex';
+      gsap.from(overlay, { opacity: 0, duration: 0.35 });
+
+      bar.style.width = '0%';
+      let cycle = 0;
+      textNode.textContent = texts[0];
+
+      const ticker = setInterval(() => {
+        cycle++;
+        if (cycle < texts.length) {
+          textNode.style.opacity = '0';
+          setTimeout(() => {
+            textNode.textContent = texts[cycle];
+            textNode.style.opacity = '1';
+          }, 150);
+        }
+      }, 700);
+
+      // Percentage updates
+      let val = 0;
+      const progressTimer = setInterval(() => {
+        val += 3;
+        bar.style.width = `${val}%`;
+        if (val >= 100) clearInterval(progressTimer);
+      }, 75);
+
+      setTimeout(() => {
+        clearInterval(ticker);
+        clearInterval(progressTimer);
+
+        gsap.to(overlay, {
+          opacity: 0, duration: 0.35,
+          onComplete: () => {
+            overlay.style.display = 'none';
+            showStepTwo();
+          }
+        });
+      }, 3100);
+    }
+
+    // Navigate slider
+    function showStepTwo() {
+      document.getElementById('step-1').style.display = 'none';
+      document.getElementById('step-2').classList.remove('hidden');
+      updateStepIndicators(2);
+
+      // Re-configure slider sizes dynamically
+      const compareBox = document.getElementById('compare-box');
+      const boxW = compareBox.offsetWidth;
+      document.getElementById('box-before').querySelector('div').style.width = `${boxW}px`;
+      document.getElementById('box-before').querySelector('div').style.height = `${boxW}px`;
+
+      window.addEventListener('resize', () => {
+        const currentW = compareBox.offsetWidth;
+        document.getElementById('box-before').querySelector('div').style.width = `${currentW}px`;
+        document.getElementById('box-before').querySelector('div').style.height = `${currentW}px`;
+      });
+
+      // Update opacity on effect final loaded filter
+      const opacity = selectedIntensity / 100;
+      document.getElementById('blend-lights-filter').style.opacity = opacity;
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Steppers styling
+    function updateStepIndicators(active) {
+      document.querySelectorAll('.step').forEach((s, idx) => {
+        const num = idx + 1;
+        s.classList.remove('active', 'completed');
+        const circle = s.querySelector('.step-circle');
+        if (num < active) {
+          s.classList.add('completed');
+          circle.innerHTML = '<i data-lucide="check" class="w-4.5 h-4.5 text-[#111]"></i>';
+        } else if (num === active) {
+          s.classList.add('active');
+          if (num === 1) circle.innerHTML = '<i data-lucide="sun" class="w-4.5 h-4.5"></i>';
+          if (num === 2) circle.innerHTML = '<i data-lucide="image" class="w-4.5 h-4.5 text-[var(--accent)]"></i>';
+        }
+      });
+      document.querySelectorAll('.step-line').forEach((l, idx) => {
+        l.classList.toggle('filled', idx + 1 < active);
+      });
+      lucide.createIcons();
+    }
+
+    // Rating handles
+    function submitLike() {
+      document.getElementById('btn-like').classList.add('active');
+      document.getElementById('btn-dislike').classList.remove('active');
+      showToast('Спасибо за оценку!', 'heart');
+    }
+
+    function submitDislike() {
+      document.getElementById('btn-dislike').classList.add('active');
+      document.getElementById('btn-like').classList.remove('active');
+      showToast('Запускаем регенерацию...', 'refresh-cw');
+      
+      setTimeout(() => {
+        document.getElementById('btn-dislike').classList.remove('active');
+        initiateEffectsProcess();
+      }, 1000);
+    }
+
+    // Reset effects workflow
+    function resetBgRemovalLayout() {
+      attachedFile = null;
+      selectedPreset = 'sun';
+      selectedRatio = '1:1';
+      selectedQuality = '2К';
+      selectedIntensity = 70;
+
+      document.getElementById('step-2').classList.add('hidden');
+      document.getElementById('step-1').style.display = 'block';
+
+      // reset photo inputs
+      document.getElementById('effects-file-input').value = '';
+      document.getElementById('uploader-empty').classList.remove('hidden');
+      document.getElementById('uploader-filled').classList.add('hidden');
+      document.getElementById('details-config-block').classList.add('hidden');
+
+      // reset presets cards
+      document.querySelectorAll('.effect-card').forEach((c, idx) => {
+        c.classList.remove('active');
+        c.querySelector('div').className = 'w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white';
+        c.querySelector('.effect-icon').style.color = 'white';
+      });
+      const firstPreset = document.querySelectorAll('.effect-card')[0];
+      firstPreset.classList.add('active');
+      firstPreset.querySelector('div').className = 'w-9 h-9 rounded-lg bg-[rgba(245,200,0,0.12)] border border-[rgba(245,200,0,0.25)] flex items-center justify-center text-[var(--accent)]';
+      firstPreset.querySelector('.effect-icon').style.color = 'var(--accent)';
+
+      // intensity value reset
+      document.getElementById('intensity-slider').value = 70;
+      document.getElementById('intensity-val-label').textContent = '70%';
+
+      // dimension ratio reset
+      document.querySelectorAll('.format-card').forEach(n => {
+        n.classList.remove('active');
+      });
+      document.querySelectorAll('.format-card')[0].classList.add('active');
+
+      // resolution reset
+      document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.toggle-btn')[1].classList.add('active');
+
+      const btn = document.getElementById('btn-submit');
+      btn.setAttribute('disabled', 'true');
+      btn.style.opacity = '0.35';
+      btn.style.pointerEvents = 'none';
+      btn.style.cursor = 'not-allowed';
+
+      updateStepIndicators(1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Slider handles before after compare
+    function startSlideDrag(e) {
+      isDragging = true;
+      slideMove(e);
+      window.addEventListener('mousemove', slideMove);
+      window.addEventListener('mouseup', stopSlideDrag);
+      window.addEventListener('touchmove', slideMove);
+      window.addEventListener('touchend', stopSlideDrag);
+    }
+
+    function stopSlideDrag() {
+      isDragging = false;
+      window.removeEventListener('mousemove', slideMove);
+      window.removeEventListener('mouseup', stopSlideDrag);
+      window.removeEventListener('touchmove', slideMove);
+      window.removeEventListener('touchend', stopSlideDrag);
+    }
+
+    function slideMove(e) {
+      if (!isDragging) return;
+      const compareBox = document.getElementById('compare-box');
+      const rect = compareBox.getBoundingClientRect();
+      let pageX = e.pageX || (e.touches ? e.touches[0].pageX : 0);
+      let posX = pageX - rect.left;
+      
+      if (posX < 0) posX = 0;
+      if (posX > rect.width) posX = rect.width;
+      
+      const pct = (posX / rect.width) * 100;
+      document.getElementById('box-before').style.width = `${pct}%`;
+      document.getElementById('slide-bar').style.left = `${pct}%`;
+    }
+
+    // Toggle menu
+    document.getElementById('burger').addEventListener('click', function() {
+      const menu = document.getElementById('mobile-menu');
+      menu.classList.toggle('open');
+      const isOpen = menu.classList.contains('open');
+      this.innerHTML = isOpen ? `<i data-lucide="x" class="w-5 h-5"></i>` : `<i data-lucide="menu" class="w-5 h-5"></i>`;
+      lucide.createIcons();
+    });
+
+    // Sticky scroll menu
+    window.addEventListener('scroll', () => {
+      const nav = document.querySelector('nav');
+      if (window.scrollY > 50) {
+        nav.classList.add('scrolled');
+      } else {
+        nav.classList.remove('scrolled');
+      }
+    });
+
+    // Boot
+    window.addEventListener('load', () => {
+      AOS.init({ duration: 800, once: true });
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

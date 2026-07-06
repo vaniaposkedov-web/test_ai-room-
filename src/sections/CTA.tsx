@@ -1,14 +1,21 @@
 import { useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion, useInView } from 'framer-motion'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Sparkles, Star } from 'lucide-react'
 import { useModal } from '@/components/ModalProvider'
+import { useAuth } from '@/lib/auth'
 
-const perks = ['Ответ в течение дня', 'Без обязательств', 'Покажем на вашем товаре']
+/* Финальный конверсионный блок: регистрация → 25 ★ → первая карточка.
+   Авторизованных ведём сразу в рабочую область. */
+const perks = ['25 ★ бесплатно при регистрации', 'Без подписки и карты', 'Первая карточка за минуту']
 
 export default function CTA() {
   const ref = useRef(null)
   const inView = useInView(ref, { once: true, margin: '-60px' })
-  const { openLead } = useModal()
+  const { openRegister } = useModal()
+  const navigate = useNavigate()
+  const user = useAuth((s) => s.user)
+  const start = () => (user ? navigate('/app') : openRegister())
 
   return (
     <section id="cta" className="py-28 px-6">
@@ -54,29 +61,27 @@ export default function CTA() {
               initial={{ opacity: 0, y: 12 }} animate={inView ? { opacity: 1, y: 0 } : {}} transition={{ delay: .28 }}
               className="text-[#262626]/60 text-lg max-w-lg mx-auto mb-10"
             >
-              Оставьте e-mail — пришлём примеры готовых карточек, тарифы
-              и ответим на вопросы.
+              Зарегистрируйтесь за минуту, получите 25 ★ на баланс и соберите
+              первую карточку товара — бесплатно.
             </motion.p>
 
             <motion.div
               initial={{ opacity: 0, y: 10 }} animate={inView ? { opacity: 1, y: 0 } : {}} transition={{ delay: .34 }}
               className="flex flex-col sm:flex-row gap-3 justify-center items-center mb-10"
             >
-              {/* Email input row */}
-              <div className="flex gap-2 bg-[#262626] rounded-xl p-1.5 w-full max-w-md">
-                <input
-                  type="email"
-                  placeholder="your@brand.ru"
-                  className="flex-1 bg-transparent text-white text-sm px-4 py-2 outline-none placeholder:text-white/25"
-                />
-                <button
-                  onClick={() => openLead()}
-                  className="btn bg-[#FFE135] text-[#262626] text-sm px-5 py-2.5 shrink-0 group"
-                  style={{ borderRadius: '10px' }}>
-                  Отправить
-                  <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
-                </button>
-              </div>
+              <motion.button
+                onClick={start}
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.97 }}
+                className="group flex items-center gap-2.5 bg-[#262626] text-white font-display font-bold text-base px-8 py-4 rounded-2xl shadow-[0_14px_40px_rgba(38,38,38,0.35)]"
+              >
+                <Sparkles size={17} className="text-[#FFE135]" />
+                {user ? 'Открыть рабочую область' : 'Создать карточку бесплатно'}
+                <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
+              </motion.button>
+              <span className="inline-flex items-center gap-1.5 text-[#262626]/70 text-sm font-semibold">
+                <Star size={14} className="text-[#262626]" fill="currentColor" /> 25 ★ за регистрацию
+              </span>
             </motion.div>
 
             <motion.div

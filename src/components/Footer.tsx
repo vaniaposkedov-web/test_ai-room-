@@ -1,6 +1,7 @@
 import { ArrowUpRight, Mail, Send } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useModal } from '@/components/ModalProvider'
+import { COMPANY } from '@/lib/company'
 
 /* ─────────────────────────────────
    Контакты — замените на реальные данные
@@ -103,6 +104,10 @@ export default function Footer() {
         {/* Socials + bottom */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 py-6">
           <span className="text-xs text-white/25">© 2026 AIROOM. Все права защищены.</span>
+          <div className="flex items-center gap-4 text-xs">
+            <a href="/privacy" className="text-white/35 hover:text-brand-yellow transition-colors">Политика конфиденциальности</a>
+            <a href="/terms" className="text-white/35 hover:text-brand-yellow transition-colors">Условия использования</a>
+          </div>
           <div className="flex items-center gap-2">
             {SOCIALS.map((s) => (
               <a key={s.label} href={s.href} target="_blank" rel="noreferrer"
@@ -112,6 +117,11 @@ export default function Footer() {
               </a>
             ))}
           </div>
+        </div>
+
+        {/* Реквизиты правообладателя (самозанятый) */}
+        <div className="pb-7 -mt-1 text-[11.5px] text-white/30 leading-relaxed">
+          {COMPANY.legalStatus} · {COMPANY.legalName} · ИНН {COMPANY.inn}.
         </div>
       </div>
     </footer>

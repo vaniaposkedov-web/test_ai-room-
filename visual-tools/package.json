@@ -1,0 +1,9 @@
+{
+  "name": "airoom-visual-tools",
+  "private": true,
+  "type": "module",
+  "description": "Playwright screenshotter for visual iteration on the AIROOM site",
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}

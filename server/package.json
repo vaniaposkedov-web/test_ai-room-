@@ -1,0 +1,18 @@
+{
+  "name": "airoom-auth",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AIROOM auth API: вход по телефону РФ + SMS-код (152-ФЗ: данные на сервере в РФ)",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --env-file=.env src/index.js"
+  },
+  "engines": { "node": ">=22.5" },
+  "dependencies": {
+    "@fastify/cors": "^9.0.1",
+    "fastify": "^4.29.0",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^6.9.16"
+  }
+}

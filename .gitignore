@@ -30,3 +30,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# backend secrets/data
+server/.env
+server/data/
+server/node_modules/
+deploy-tools/

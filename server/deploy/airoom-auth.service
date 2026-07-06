@@ -1,0 +1,21 @@
+[Unit]
+Description=AIROOM Auth API (phone + SMS, 152-FZ)
+After=network.target
+
+[Service]
+Type=simple
+User=airoom
+WorkingDirectory=/opt/airoom-auth
+EnvironmentFile=/opt/airoom-auth/.env
+# отдельный Node 24 внутри /opt/airoom-auth — не зависит от системного Node 20
+ExecStart=/opt/airoom-auth/node/bin/node src/index.js
+Restart=always
+RestartSec=3
+# изоляция от остальных проектов на сервере
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/airoom-auth/data
+
+[Install]
+WantedBy=multi-user.target

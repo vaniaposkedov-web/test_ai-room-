@@ -11,28 +11,18 @@ interface Example {
   label: string
   before: string
   after: string
+  posBefore?: string // object-position для выравнивания товара в кадре
+  posAfter?: string
 }
 
 const EXAMPLES: Example[] = [
-  {
-    id: 'sneakers',
-    label: 'Кроссовки',
-    before: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=720&q=80',
-    after: 'https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=720&q=80',
-  },
-  {
-    id: 'bag',
-    label: 'Сумка',
-    before: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=720&q=80',
-    after: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=720&q=80',
-  },
-  {
-    id: 'cosmetics',
-    label: 'Косметика',
-    before: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=720&q=80',
-    after: 'https://images.unsplash.com/photo-1570194065650-d99fb4bedf0a?auto=format&fit=crop&w=720&q=80',
-  },
+  { id: 'sneakers', label: 'Кроссовки', before: '/landing/solutions/before-1.jpg', after: '/landing/solutions/after-1.jpg', posBefore: 'center 60%', posAfter: 'center 88%' },
+  { id: 'bag', label: 'Сумка', before: '/landing/solutions/before-2.jpg', after: '/landing/solutions/after-2.jpg', posBefore: 'center 55%', posAfter: 'center 55%' },
+  { id: 'cosmetics', label: 'Косметика', before: '/landing/solutions/before-3.jpg', after: '/landing/solutions/after-3.jpg', posBefore: 'center 50%', posAfter: 'center 60%' },
 ]
+
+/* предзагрузка всех фото секции — переключение становится мгновенным */
+const preload = (urls: string[]) => urls.forEach((u) => { const i = new Image(); i.src = u })
 
 const IMPROVEMENTS = [
   { icon: Eraser, title: 'Чистый фон', desc: 'Убираем фон и блики' },
@@ -106,7 +96,7 @@ function BeforeAfter({ example, intro, onInteract }: { example: Example; intro?:
       onTouchStart={(e) => { dragging.current = true; applyPos(e.touches[0].clientX) }}
     >
       {/* AFTER (full, behind) */}
-      <img src={example.after} alt="После" className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
+      <img src={example.after} alt="После" className="absolute inset-0 w-full h-full object-cover pointer-events-none" style={{ objectPosition: example.posAfter ?? 'center' }} />
       <div className="absolute top-3 right-3 bg-[#FFE135] text-[#262626] text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md pointer-events-none">
         После
       </div>
@@ -117,7 +107,7 @@ function BeforeAfter({ example, intro, onInteract }: { example: Example; intro?:
           src={example.before}
           alt="До"
           className="absolute inset-0 h-full max-w-none object-cover"
-          style={{ width: trackRef.current?.clientWidth ?? '100%' }}
+          style={{ width: trackRef.current?.clientWidth ?? '100%', objectPosition: example.posBefore ?? 'center' }}
         />
         <div className="absolute inset-0 bg-black/20" />
         <div className="absolute top-3 left-3 bg-black/55 backdrop-blur-md text-white/80 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md">
@@ -155,6 +145,9 @@ export default function Solutions() {
   const [autoOn, setAutoOn] = useState(false)
   const [firstView, setFirstView] = useState(true)
   const example = EXAMPLES[index]
+
+  // предзагружаем все примеры один раз — смена фото без подгрузки
+  useEffect(() => { preload(EXAMPLES.flatMap((e) => [e.before, e.after])) }, [])
 
   const sectionRef = useRef(null)
   const inView = useInView(sectionRef, { amount: 0.3 })
@@ -296,7 +289,7 @@ export default function Solutions() {
                     className="relative flex-1 rounded-xl overflow-hidden aspect-[5/3] bg-[#141414] group"
                     aria-label={ex.label}
                   >
-                    <img src={ex.after} alt={ex.label} className="w-full h-full object-cover" loading="lazy" />
+                    <img src={ex.after} alt={ex.label} className="w-full h-full object-cover" style={{ objectPosition: ex.posAfter ?? 'center' }} />
                     <div className={`absolute inset-0 transition-colors ${isOn ? 'bg-black/0' : 'bg-black/50 group-hover:bg-black/25'}`} />
                     <div
                       className="absolute inset-0 rounded-xl pointer-events-none transition-shadow"

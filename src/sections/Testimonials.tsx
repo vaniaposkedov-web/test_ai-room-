@@ -37,8 +37,6 @@ const reviews = [
   },
 ]
 
-const logos = ['Ozon', 'Wildberries', 'Lamoda', 'СберМегаМаркет', 'МВидео', 'Самокат', 'Tinkoff', 'ВкусВилл', 'Hoff', 'Leroy Merlin']
-
 export default function Testimonials() {
   const ref = useRef(null)
   const inView = useInView(ref, { once: true, margin: '-60px' })
@@ -117,23 +115,6 @@ export default function Testimonials() {
                 <ChevronRight size={17} />
               </button>
             </div>
-          </div>
-        </motion.div>
-
-        {/* Client logos */}
-        <motion.div initial={{ opacity: 0 }} animate={inView ? { opacity: 1 } : {}} transition={{ delay: .5 }}
-          className="mt-20 pt-10 border-t border-white/[0.07]">
-          <p className="text-center text-[10px] text-white/20 tracking-[.2em] uppercase mb-8">Нам доверяют</p>
-          <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-5">
-            {logos.map((l, i) => (
-              <motion.span key={l}
-                initial={{ opacity: 0 }}
-                animate={inView ? { opacity: 1 } : {}}
-                transition={{ delay: .5 + i * .04 }}
-                className="font-display font-black text-sm text-white/12 hover:text-white/35 transition-colors cursor-default tracking-tight">
-                {l}
-              </motion.span>
-            ))}
           </div>
         </motion.div>
       </div>

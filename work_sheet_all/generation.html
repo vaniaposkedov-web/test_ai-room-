@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Обычная Генерация — AIROOM</title>
+  
+  <!-- Шрифты -->
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght=700;900&family=Onest:wght=400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Библиотеки -->
+  <link href="https://unpkg.com/aos@2.3.4/dist/aos.css" rel="stylesheet">
+  <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            unbounded: ['Unbounded', 'sans-serif'],
+            onest: ['Onest', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  
+  <style>
+    :root {
+      --bg: #1c1c1c;
+      --bg-card: #242424;
+      --bg-card-hover: #2a2a2a;
+      --bg-input: #2e2e2e;
+      --accent: #F5C800;
+      --accent-hover: #e0b400;
+      --text: #ffffff;
+      --text-muted: rgba(255,255,255,0.55);
+      --text-dim: rgba(255,255,255,0.22);
+      --border: rgba(255,255,255,0.08);
+      --border-focus: rgba(245,200,0,0.5);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+    
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Onest', sans-serif;
+      overflow-x: hidden;
+    }
+    
+    nav {
+      transition: all 0.4s ease;
+    }
+    nav.scrolled {
+      background: rgba(28,28,28,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    
+    .badge {
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 8px 18px;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Onest', sans-serif;
+    }
+    .badge svg {
+      color: var(--accent);
+      width: 14px;
+      height: 14px;
+    }
+    
+    .btn-primary {
+      background: var(--accent);
+      color: #111;
+      border-radius: 14px;
+      padding: 15px 36px;
+      font-family: 'Unbounded', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.25s;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(245,200,0,0.4);
+    }
+    .btn-primary:disabled {
+      opacity: 0.35;
+      pointer-events: none;
+      cursor: not-allowed;
+    }
+    
+    .btn-secondary {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 28px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-secondary:hover {
+      border-color: rgba(255,255,255,0.2);
+      color: var(--text);
+    }
+    
+    .btn-accent-outline {
+      border: 1.5px solid rgba(245,200,0,0.35);
+      border-radius: 14px;
+      padding: 13px 28px;
+      background: transparent;
+      color: var(--accent);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-accent-outline:hover {
+      background: rgba(245,200,0,0.07);
+    }
+    
+    .upload-zone-empty {
+      border: 2px dashed rgba(245,200,0,0.3);
+      border-radius: var(--radius);
+      background: rgba(245,200,0,0.03);
+      padding: 32px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: all 0.3s;
+      text-align: center;
+    }
+    .upload-zone-empty:hover {
+      border-color: rgba(245,200,0,0.6);
+      background: rgba(245,200,0,0.06);
+    }
+    
+    .param-label {
+      font-family: 'Onest', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      display: block;
+      margin-bottom: 6px;
+    }
+    .param-input, .param-textarea {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      color: var(--text);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.25s;
+      box-sizing: border-box;
+    }
+    .param-input:focus, .param-textarea:focus {
+      border-color: var(--border-focus);
+    }
+    .param-textarea {
+      resize: vertical;
+      line-height: 1.7;
+    }
+    
+    .format-card {
+      background: var(--bg-input);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.25s;
+    }
+    .format-card:hover {
+      border-color: rgba(245,200,0,0.3);
+      background: var(--bg-card-hover);
+    }
+    .format-card.active {
+      border-color: var(--accent);
+      background: rgba(245,200,0,0.07);
+      box-shadow: 0 0 0 3px rgba(245,200,0,0.12);
+    }
+    
+    .toggle-btn {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 20px;
+      font-family: 'Unbounded', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--bg-input);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .toggle-btn:hover {
+      border-color: rgba(245,200,0,0.3);
+      color: var(--text);
+    }
+    .toggle-btn.active {
+      border-color: var(--accent);
+      background: rgba(245,200,0,0.1);
+      color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(245,200,0,0.12);
+    }
+    
+    .rating-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin-top: 24px;
+    }
+    .rating-label {
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    .rating-buttons {
+      display: flex;
+      gap: 12px;
+    }
+    
+    .btn-like {
+      background: rgba(245,200,0,0.1);
+      border: 1.5px solid rgba(245,200,0,0.3);
+      border-radius: 12px;
+      padding: 12px 28px;
+      color: var(--accent);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-like:hover {
+      background: rgba(245,200,0,0.2);
+    }
+    .btn-like.active {
+      background: rgba(245,200,0,0.25);
+      border-color: var(--accent);
+    }
+    
+    .btn-dislike {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 28px;
+      color: var(--text-muted);
+      background: transparent;
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-dislike:hover {
+      border-color: rgba(255,255,255,0.2);
+      color: var(--text);
+    }
+    .btn-dislike.active {
+      background: rgba(255,255,255,0.06);
+      border-color: var(--text-muted);
+      color: var(--text);
+    }
+    
+    /* Variable quantity count selector circle */
+    .btn-qty-choice {
+      width: 56px;
+      height: 56px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-family: 'Unbounded', sans-serif;
+      font-weight: 700;
+      font-size: 18px;
+      transition: all 0.25s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-qty-choice:hover {
+      border-color: rgba(245,200,0,0.3);
+      color: var(--text);
+    }
+    .btn-qty-choice.active {
+      border-color: var(--accent);
+      background: rgba(245,200,0,0.12);
+      color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(245,200,0,0.12);
+    }
+    
+    /* Result card styling */
+    .result-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      position: relative;
+      width: 100%;
+    }
+    
+    .result-placeholder {
+      width: 100%;
+      height: 100%;
+      min-height: 280px;
+      background: linear-gradient(135deg, #2a2a2a 0%, #1e1e1e 40%, #252525 70%, #1c1c1c 100%);
+      background-size: 400% 400%;
+      animation: gradientShift 5s ease infinite;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    @keyframes gradientShift {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+    
+    .result-placeholder svg {
+      color: rgba(245,200,0,0.2);
+      width: 52px;
+      height: 52px;
+    }
+    
+    .result-placeholder p {
+      font-family: 'Onest', sans-serif;
+      font-size: 13px;
+      color: var(--text-dim);
+      margin: 0;
+    }
+    
+    .result-label-ai {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      background: rgba(245,200,0,0.15);
+      border: 1px solid rgba(245,200,0,0.25);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-family: 'Onest', sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      z-index: 10;
+    }
+    
+    /* Navigation details */
+    #mobile-menu {
+      position: fixed;
+      top: 64px;
+      left: 0;
+      right: 0;
+      background: rgba(28,28,28,0.97);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 24px;
+      flex-direction: column;
+      gap: 16px;
+      z-index: 99;
+      display: none;
+    }
+    #mobile-menu.open {
+      display: flex;
+    }
+    
+    .steps-indicator {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 16px;
+    }
+    .step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--bg-card);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      transition: all 0.4s ease;
+    }
+    .step-circle svg {
+      width: 18px;
+      height: 18px;
+    }
+    .step.active .step-circle {
+      border-color: var(--accent);
+      background: rgba(245,200,0,0.12);
+      color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(245,200,0,0.1);
+    }
+    .step.completed .step-circle {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #111;
+    }
+    .step-label {
+      font-family: 'Onest', sans-serif;
+      font-size: 12px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+    .step.active .step-label {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .step.completed .step-label {
+      color: var(--text-muted);
+    }
+    .step-line {
+      width: 80px;
+      height: 2px;
+      background: var(--border);
+      margin-bottom: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .step-line::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.5s ease;
+    }
+    .step-line.filled::after {
+      width: 100%;
+    }
+    @media (max-width: 600px) {
+      .step-label { display: none; }
+      .step-line { width: 40px; }
+      .step-circle { width: 36px; height: 36px; }
+    }
+    
+    @keyframes pulse-glow {
+      0%, 100% {
+        transform: scale(1);
+        filter: drop-shadow(0 0 8px rgba(245,200,0,0.4));
+      }
+      50% {
+        transform: scale(1.18);
+        filter: drop-shadow(0 0 28px rgba(245,200,0,0.85));
+      }
+    }
+    .pulsing-glow {
+      animation: pulse-glow 2s ease-in-out infinite;
+    }
+    
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      color: var(--text);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      opacity: 0;
+      transition: all 0.35s;
+      pointer-events: none;
+      z-index: 999;
+      white-space: nowrap;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    
+    /* Layout styling aspect tags */
+    .ratio-9-16 { aspect-ratio: 9/16; }
+    .ratio-16-9 { aspect-ratio: 16/9; }
+    .ratio-1-1 { aspect-ratio: 1/1; }
+    .ratio-4-5 { aspect-ratio: 4/5; }
+    .ratio-3-4 { aspect-ratio: 3/4; }
+    .ratio-4-3 { aspect-ratio: 4/3; }
+  </style>
+</head>
+<body>
+
+  <!-- STICKY HEADER NAVIGATION -->
+  <nav class="sticky top-0 left-0 w-full z-50 px-6 py-4 flex items-center justify-between h-16">
+    <div class="flex items-center">
+      <a href="/select.html" class="flex items-center gap-2 px-4 py-2 border border-[var(--border)] rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:text-[var(--accent)] hover:border-[rgba(245,200,0,0.4)] text-[14px] font-onest transition mr-4 leading-none select-none">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Назад</span>
+      </a>
+      <a href="/" class="font-unbounded font-black text-xl tracking-tight leading-none flex items-center select-none">
+        <span class="text-[var(--accent)]">AI</span><span class="text-white">ROOM</span>
+      </a>
+    </div>
+    
+    <div class="hidden md:flex items-center gap-8 text-[14px] font-onest text-[var(--text-muted)]">
+      <a href="#" class="hover:text-white transition">Как это работает</a>
+      <a href="#" class="hover:text-white transition">Примеры</a>
+      <a href="#" class="hover:text-white transition">Тарифы</a>
+      <a href="#" class="hover:text-white transition">Вопросы</a>
+    </div>
+    
+    <div class="hidden md:flex items-center gap-4">
+      <a href="#" class="text-[14px] font-onest text-[var(--text-muted)] hover:text-white transition px-2">Войти</a>
+      <button class="bg-[var(--accent)] text-[#111] rounded-xl px-[22px] py-[10px] font-onest font-semibold text-sm flex items-center gap-2 transition hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(245,200,0,0.35)]">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>Начать проект</span>
+      </button>
+    </div>
+    
+    <button id="burger" class="md:hidden w-10 h-10 rounded-[var(--radius-sm)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-white cursor-pointer transition select-none">
+      <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+  </nav>
+
+  <!-- MOBILE NAVIGATION DIALOG -->
+  <div id="mobile-menu" class="shadow-2xl">
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Как это работает</a>
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Примеры</a>
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Тарифы</a>
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Вопросы</a>
+    <div class="flex items-center justify-between pt-4 mt-2">
+      <a href="#" class="font-onest text-sm text-[var(--text-muted)] hover:text-white">Войти</a>
+      <button class="bg-[var(--accent)] text-[#111] rounded-xl px-5 py-2.5 font-onest font-semibold text-sm flex items-center gap-2">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>Начать проект</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- STEPS INDICATOR -->
+  <div class="steps-indicator mt-12 mb-10" data-aos="fade-down">
+    <div id="step-indicator-1" class="step active">
+      <div class="step-circle hover:border-[rgba(245,200,0,0.3)]">
+        <i data-lucide="wand-2"></i>
+      </div>
+      <span class="step-label">Промт</span>
+    </div>
+    
+    <div id="step-line-1" class="step-line"></div>
+    
+    <div id="step-indicator-2" class="step">
+      <div class="step-circle">
+        <i data-lucide="image"></i>
+      </div>
+      <span class="step-label">Результат</span>
+    </div>
+  </div>
+
+  <!-- MAIN MASTER WRAPPER -->
+  <main class="max-w-[800px] mx-auto px-6 pb-20">
+    
+    <!-- ========================================== -->
+    <!-- STEP 1: PROMPT WRITER -->
+    <!-- ========================================== -->
+    <div id="step-1">
+      <div class="text-center" data-aos="fade-up">
+        <span class="badge">
+          <i data-lucide="wand-2"></i>
+          <span>ГЕНЕРАЦИЯ</span>
+        </span>
+        
+        <h1 class="font-unbounded font-black text-white mt-4 leading-tight tracking-tight text-3xl sm:text-4xl md:text-[40px]">
+          Создайте любое изображение
+        </h1>
+        <p class="font-onest text-base text-[var(--text-muted)] mt-4 max-w-[500px] mx-auto leading-relaxed">
+          Опишите что хотите получить — опционально загрузите референсы для точного результата
+        </p>
+      </div>
+
+      <!-- REFERENCES SLOTS (Optional up to 5) -->
+      <div class="mt-8" data-aos="fade-up" data-aos-delay="100">
+        <div class="flex justify-between items-center mb-3">
+          <span class="font-onest text-sm font-semibold text-white">Референсные фото (необязательно)</span>
+          <span class="font-onest text-xs text-[var(--text-muted)]">до 5 фото</span>
+        </div>
+
+        <!-- Empty dropzone slot -->
+        <div id="uploader-empty" class="upload-zone-empty" onclick="triggerRefsSelector()">
+          <i data-lucide="images" class="w-10 h-10 text-[var(--accent)] opacity-60"></i>
+          <h3 class="font-unbounded text-sm font-bold text-white mt-0.5">Добавьте референсы при желании</h3>
+          <p class="font-onest text-xs text-[var(--text-muted)] -mt-1.5">Любые фото для стиля, настроения или композиции</p>
+          <p class="font-onest text-[10px] text-[var(--text-dim)]">JPG, PNG · до 10 МБ каждое</p>
+          <button class="btn-secondary py-2 px-5 rounded-[10px] text-xs mt-1 border-[var(--border)] hover:border-[rgba(245,200,0,0.3)]">
+            Добавить фото
+          </button>
+        </div>
+        <input type="file" accept="image/*" multiple id="refs-file-input" class="hidden" onchange="loadRefsPreviews(event)">
+
+        <!-- Previews filled segment -->
+        <div id="uploader-filled" class="hidden mt-4">
+          <div class="flex gap-4 flex-wrap" id="previews-slots"></div>
+          <p id="refs-counter-label" class="font-onest text-xs text-[var(--text-muted)] mt-2.5">Загружено: 0 / 5 референсов</p>
+        </div>
+      </div>
+
+      <!-- TEXT AREA REQUIRED MAIN PROMPT -->
+      <div class="mt-8" data-aos="fade-up">
+        <div class="flex justify-between items-center mb-2.5">
+          <span class="font-onest text-sm font-semibold text-white">Описание изображения</span>
+          <span id="prompt-char-counter" class="font-onest text-xs text-[var(--text-dim)]">0 / 5000</span>
+        </div>
+
+        <textarea id="main-prompt-text" class="param-textarea h-40" placeholder="Опишите что хотите создать. Чем подробнее — тем точнее результат.&#10;Например: рекламная фотография женских кроссовок на белом мраморном фоне, профессиональный свет, вид сбоку снизу, 35mm объектив, глубина резкости, высокое качество..." oninput="updatePromptCountState()"></textarea>
+      </div>
+
+      <!-- FAST SUGGESTION CHIPS (LUCIDE ONLY, NO EMOJIS) -->
+      <div class="mt-3.5" data-aos="fade-up">
+        <span class="font-onest text-[11px] text-[var(--text-dim)] tracking-wider uppercase font-semibold">Быстрые примеры:</span>
+        <div class="flex flex-wrap gap-2 mt-2">
+          <!-- Chip 1 -->
+          <button class="bg-[rgba(255,255,255,0.03)] border border-[var(--border)] rounded-full px-3.5 py-1.5 font-onest text-xs text-[var(--text-muted)] flex items-center gap-1.5 hover:border-[rgba(245,200,0,0.35)] hover:text-white transition shrink-0" onclick="insertPromptPreset('camera', 'Профессиональная lifestyle-съёмка товара в реальном интерьере, естественный свет, тёплая цветовая палитра')">
+            <i data-lucide="camera" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
+            <span>Lifestyle-съёмка</span>
+          </button>
+          <!-- Chip 2 -->
+          <button class="bg-[rgba(255,255,255,0.03)] border border-[var(--border)] rounded-full px-3.5 py-1.5 font-onest text-xs text-[var(--text-muted)] flex items-center gap-1.5 hover:border-[rgba(245,200,0,0.35)] hover:text-white transition shrink-0" onclick="insertPromptPreset('building', 'Студийная съёмка на нейтральном сером фоне, рассеянный свет с двух сторон, минималистичная композиция')">
+            <i data-lucide="building" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
+            <span>Студийный фон</span>
+          </button>
+          <!-- Chip 3 -->
+          <button class="bg-[rgba(255,255,255,0.03)] border border-[var(--border)] rounded-full px-3.5 py-1.5 font-onest text-xs text-[var(--text-muted)] flex items-center gap-1.5 hover:border-[rgba(245,200,0,0.35)] hover:text-white transition shrink-0" onclick="insertPromptPreset('leaf', 'Товар на фоне живой природы, зелень и цветы, мягкий дневной свет, съёмка на пленёр')">
+            <i data-lucide="leaf" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
+            <span>Природная сцена</span>
+          </button>
+          <!-- Chip 4 -->
+          <button class="bg-[rgba(255,255,255,0.03)] border border-[var(--border)] rounded-full px-3.5 py-1.5 font-onest text-xs text-[var(--text-muted)] flex items-center gap-1.5 hover:border-[rgba(245,200,0,0.35)] hover:text-white transition shrink-0" onclick="insertPromptPreset('moon', 'Премиальная тёмная съёмка, товар на чёрном бархате, акцентная подсветка, кинематографичный стиль')">
+            <i data-lucide="moon" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
+            <span>Тёмная атмосфера</span>
+          </button>
+          <!-- Chip 5 -->
+          <button class="bg-[rgba(255,255,255,0.03)] border border-[var(--border)] rounded-full px-3.5 py-1.5 font-onest text-xs text-[var(--text-muted)] flex items-center gap-1.5 hover:border-[rgba(245,200,0,0.35)] hover:text-white transition shrink-0" onclick="insertPromptPreset('sparkles', 'Чистая предметная фотография, белый бесшовный фон, идеальная экспозиция, без теней')">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[var(--accent)]"></i>
+            <span>Предметная съёмка</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- DIMENSION FORMATS -->
+      <div class="mt-8" data-aos="fade-up">
+        <label class="font-onest text-xs uppercase tracking-wider text-[var(--text-muted)] font-semibold">Формат изображения</label>
+        
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3.5 mt-3.5">
+          <!-- 9:16 -->
+          <div class="format-card" onclick="activateDimensionRatio('9:16', this)">
+            <span class="font-unbounded text-xs font-bold text-white mt-1">9:16</span>
+            <span class="font-onest text-[10px] text-[var(--text-dim)] uppercase tracking-wide">Вертикаль · Reels</span>
+          </div>
+          <!-- 3:4 -->
+          <div class="format-card" onclick="activateDimensionRatio('3:4', this)">
+            <span class="font-unbounded text-xs font-bold text-white mt-1">3:4</span>
+            <span class="font-onest text-[10px] text-[var(--text-dim)] uppercase tracking-wide">Карточка товара</span>
+          </div>
+          <!-- 1:1 -->
+          <div class="format-card active" onclick="activateDimensionRatio('1:1', this)">
+            <span class="font-unbounded text-xs font-bold text-white mt-1">1:1</span>
+            <span class="font-onest text-[10px] text-[var(--text-dim)] uppercase tracking-wide">Квадрат · Лента</span>
+          </div>
+          <!-- 4:5 -->
+          <div class="format-card" onclick="activateDimensionRatio('4:5', this)">
+            <span class="font-unbounded text-xs font-bold text-white mt-1">4:5</span>
+            <span class="font-onest text-[10px] text-[var(--text-dim)] uppercase tracking-wide">Портрет · Insta</span>
+          </div>
+          <!-- 4:3 -->
+          <div class="format-card" onclick="activateDimensionRatio('4:3', this)">
+            <span class="font-unbounded text-xs font-bold text-white mt-1">4:3</span>
+            <span class="font-onest text-[10px] text-[var(--text-dim)] uppercase tracking-wide">Горизонталь</span>
+          </div>
+          <!-- 16:9 -->
+          <div class="format-card" onclick="activateDimensionRatio('16:9', this)">
+            <span class="font-unbounded text-xs font-bold text-white mt-1">16:9</span>
+            <span class="font-onest text-[10px] text-[var(--text-dim)] uppercase tracking-wide">Широкоэкранный</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- QUALITY & QUANTITY SECTION -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 mt-8" data-aos="fade-up">
+        <!-- Quality -->
+        <div>
+          <label class="font-onest text-xs uppercase tracking-wider text-[var(--text-muted)] font-semibold mb-3 block">Качество</label>
+          <div class="flex gap-2.5 flex-wrap">
+            <button class="toggle-btn" onclick="activateQualityChoice('1К', this)">1К</button>
+            <button class="toggle-btn active" onclick="activateQualityChoice('2К', this)">2К</button>
+            <button class="toggle-btn" onclick="activateQualityChoice('4К', this)">4К</button>
+          </div>
+        </div>
+
+        <!-- Quantity of variations layout grid -->
+        <div>
+          <label class="font-onest text-xs uppercase tracking-wider text-[var(--text-muted)] font-semibold mb-3 block">Количество вариантов</label>
+          <div class="flex gap-3">
+            <button class="btn-qty-choice active" onclick="activateQty(1, this)">1</button>
+            <button class="btn-qty-choice" onclick="activateQty(2, this)">2</button>
+            <button class="btn-qty-choice" onclick="activateQty(3, this)">3</button>
+            <button class="btn-qty-choice" onclick="activateQty(4, this)">4</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GENERATION ACTION TRIGGER -->
+      <div class="mt-10 text-right">
+        <button id="btn-submit" disabled class="btn-primary" onclick="triggerGenLaunch()">
+          <span>Сгенерировать</span>
+          <i data-lucide="sparkles" class="w-4.5 h-4.5"></i>
+        </button>
+      </div>
+
+    </div>
+
+
+    <!-- ========================================== -->
+    <!-- STEP 2: FINISHED VARIATIONS GRID -->
+    <!-- ========================================== -->
+    <div id="step-2" class="hidden">
+      <div class="text-center" data-aos="fade-down">
+        <span class="badge border-[rgba(245,200,0,0.3)] bg-[rgba(245,200,0,0.05)] text-[var(--accent)]">
+          <i data-lucide="check-circle"></i>
+          <span>ГОТОВО</span>
+        </span>
+        
+        <h1 class="font-unbounded font-black text-white mt-4 leading-tight tracking-tight text-3xl sm:text-4xl md:text-[38px]">
+          Изображение готово
+        </h1>
+        <p id="variations-desc-label" class="font-onest text-base text-[var(--text-muted)] mt-3">
+          Создано 1 вариант — нажмите на фото для приближения
+        </p>
+      </div>
+
+      <!-- GRID CARDS GENERATION SHOWCASE -->
+      <div id="variations-showcase-grid" class="mt-10 grid gap-5 justify-center" data-aos="zoom-in" data-aos-delay="100">
+        <!-- Dynamically drawn items based on selected Qty -->
+      </div>
+
+      <!-- RATINGS BLOCK -->
+      <div class="rating-block" data-aos="fade-up">
+        <span class="rating-label">Результат вас устроил?</span>
+        <div class="rating-buttons">
+          <button id="btn-like" class="btn-like" onclick="submitLike()">
+            <i data-lucide="thumbs-up" class="w-4 h-4"></i>
+            <span>Отлично</span>
+          </button>
+          <button id="btn-dislike" class="btn-dislike" onclick="submitDislike()">
+            <i data-lucide="thumbs-down" class="w-4 h-4"></i>
+            <span>Переделать</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SYSTEM ACTS -->
+      <div class="result-actions flex gap-3.5 justify-center mt-8" data-aos="fade-up">
+        <button class="btn-primary" onclick="showToast('Загружаем архивом высокого качества...', 'download')">
+          <i data-lucide="download" class="w-4.5 h-4.5"></i>
+          <span>Скачать варианты</span>
+        </button>
+        <button class="btn-secondary" onclick="showToast('Временная ссылка скопирована в буфер', 'share-2')">
+          <i data-lucide="share-2" class="w-4.5 h-4.5"></i>
+          <span>Поделиться</span>
+        </button>
+      </div>
+
+      <!-- FIN ACTIONS -->
+      <div class="final-actions mt-5" data-aos="fade-up">
+        <button class="btn-accent-outline" onclick="resetGenProcess()">
+          <i data-lucide="refresh-cw" class="w-4 h-4 text-xs font-bold"></i>
+          <span>Сгенерировать ещё</span>
+        </button>
+        <a href="/" class="btn-secondary">
+          <i data-lucide="home" class="w-4 h-4"></i>
+          <span>На главную</span>
+        </a>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- LOADING PORTAL -->
+  <div id="loading-screen" class="fixed inset-0 bg-[#1c1c1c] z-50 flex flex-col items-center justify-center gap-7 select-none" style="display: none;">
+    <div class="pulsing-glow flex flex-col items-center justify-center">
+      <i data-lucide="wand-2" class="w-16 h-16 text-[var(--accent)]"></i>
+    </div>
+    
+    <h2 class="font-unbounded font-black text-white text-[23px] mt-2 tracking-tight text-center px-4">Создаём изображение...</h2>
+    
+    <div class="w-[300px] h-1 bg-[var(--border)] rounded-full overflow-hidden">
+      <div id="progress-fill" class="h-full bg-[var(--accent)] w-0" style="transition: width 0.08s linear;"></div>
+    </div>
+    
+    <p id="loader-msg" class="font-onest text-sm text-[var(--text-muted)] tracking-wide text-center max-w-[280px]">Анализируем описание...</p>
+  </div>
+
+  <!-- PHOTO ZOOM MODAL DIALOG -->
+  <div id="zoom-modal" class="fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-6 select-none" style="display: none;" onclick="closeZoomModal()">
+    <div class="relative max-w-[90vw] max-h-[90vh]" onclick="event.stopPropagation()">
+      <button class="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/60 text-white hover:text-[var(--accent)] flex items-center justify-center transition" onclick="closeZoomModal()">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+      <img id="zoom-image" src="#" class="max-w-full max-h-[85vh] object-contain rounded-xl border border-[var(--border)]">
+    </div>
+  </div>
+
+  <!-- TOAST PORTAL -->
+  <div id="toast">
+    <span class="toast-icon">
+      <i data-lucide="check" class="w-[18px] h-[18px]"></i>
+    </span>
+    <span class="toast-text font-onest">Успешно!</span>
+  </div>
+
+  <!-- JAVASCRIPT SYSTEM -->
+  <script>
+    let uploadedRefs = [];
+    let selectedRatio = '1:1';
+    let selectedQuality = '2К';
+    let selectedQty = 1;
+
+    // Show toast message alerts
+    function showToast(text, icon = 'check') {
+      const t = document.getElementById('toast');
+      t.querySelector('.toast-text').textContent = text;
+      const tIcon = t.querySelector('.toast-icon');
+      tIcon.innerHTML = `<i data-lucide="${icon}" class="w-4.5 h-4.5 text-[var(--accent)]"></i>`;
+      lucide.createIcons();
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    // Trigger refs file selection dialog
+    function triggerRefsSelector() {
+      if (uploadedRefs.length >= 5) {
+        showToast("Максимум 5 референсов", "alert-circle");
+        return;
+      }
+      document.getElementById('refs-file-input').click();
+    }
+
+    // Load references preview files
+    function loadRefsPreviews(event) {
+      const files = Array.from(event.target.files);
+      if (uploadedRefs.length + files.length > 5) {
+        showToast("Максимум можно добавить до 5 фото", "alert-circle");
+      }
+
+      files.forEach(file => {
+        if (uploadedRefs.length < 5) {
+          uploadedRefs.push({
+            name: file.name,
+            src: URL.createObjectURL(file)
+          });
+        }
+      });
+
+      renderRefsPreviews();
+
+      if (uploadedRefs.length > 0) {
+        document.getElementById('uploader-empty').classList.add('hidden');
+        document.getElementById('uploader-filled').classList.remove('hidden');
+      }
+    }
+
+    // Remove single reference file
+    function removeRefPhoto(idx) {
+      uploadedRefs.splice(idx, 1);
+      renderRefsPreviews();
+      if (uploadedRefs.length === 0) {
+        document.getElementById('uploader-empty').classList.remove('hidden');
+        document.getElementById('uploader-filled').classList.add('hidden');
+      }
+    }
+
+    // Render refs list thumbnails
+    function renderRefsPreviews() {
+      const container = document.getElementById('previews-slots');
+      container.innerHTML = '';
+
+      uploadedRefs.forEach((file, idx) => {
+        const div = document.createElement('div');
+        div.className = 'w-[100px] h-[100px] rounded-xl border-2 border-[rgba(245,200,0,0.45)] overflow-hidden relative group shrink-0';
+        div.innerHTML = `
+          <img src="${file.src}" class="w-full h-full object-cover">
+          <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+            <button class="w-7 h-7 rounded-full bg-black/70 flex items-center justify-center text-white hover:text-[var(--accent)] hover:scale-110 transition" onclick="event.stopPropagation(); removeRefPhoto(${idx})">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+
+      if (uploadedRefs.length < 5) {
+        const plusBtn = document.createElement('div');
+        plusBtn.className = 'w-[100px] h-[100px] rounded-xl border-2 border-dashed border-[var(--border)] flex flex-col items-center justify-center gap-1 cursor-pointer text-[var(--text-dim)] hover:text-white hover:border-[rgba(245,200,0,0.35)] transition shrink-0';
+        plusBtn.onclick = triggerRefsSelector;
+        plusBtn.innerHTML = `
+          <i data-lucide="plus" class="w-5 h-5"></i>
+          <span class="font-onest text-[10px]">Добавить</span>
+        `;
+        container.appendChild(plusBtn);
+      }
+
+      document.getElementById('refs-counter-label').textContent = `Загружено: ${uploadedRefs.length} / 5 референсов`;
+      lucide.createIcons();
+    }
+
+    // Characters counter state
+    function updatePromptCountState() {
+      const txt = document.getElementById('main-prompt-text').value;
+      const countEl = document.getElementById('prompt-char-counter');
+      const len = txt.length;
+      countEl.textContent = `${len} / 5000`;
+
+      if (len > 5000) {
+        countEl.style.color = '#ef4444';
+      } else if (len > 4500) {
+        countEl.style.color = 'var(--accent)';
+      } else {
+        countEl.style.color = 'var(--text-dim)';
+      }
+
+      const btn = document.getElementById('btn-submit');
+      if (len >= 10) {
+        btn.removeAttribute('disabled');
+        btn.style.opacity = '1';
+        btn.style.pointerEvents = 'auto';
+        btn.style.cursor = 'pointer';
+      } else {
+        btn.setAttribute('disabled', 'true');
+        btn.style.opacity = '0.35';
+        btn.style.pointerEvents = 'none';
+        btn.style.cursor = 'not-allowed';
+      }
+    }
+
+    // Insert fast preset content
+    function insertPromptPreset(presetIcon, text) {
+      const textarea = document.getElementById('main-prompt-text');
+      textarea.value = text;
+      updatePromptCountState();
+      showToast('Промт скопирован в форму!', 'sparkles');
+    }
+
+    // Dimensions
+    function activateDimensionRatio(ratio, element) {
+      selectedRatio = ratio;
+      document.querySelectorAll('.format-card').forEach(n => {
+        n.classList.remove('active');
+      });
+      element.classList.add('active');
+    }
+
+    // Quality choice
+    function activateQualityChoice(q, btn) {
+      selectedQuality = q;
+      document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    // Quantity choice
+    function activateQty(qty, btn) {
+      selectedQty = qty;
+      document.querySelectorAll('.btn-qty-choice').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    // Run custom generation sequence
+    function triggerGenLaunch() {
+      const overlayMsgs = [
+        "Анализируем описание...",
+        "Выстраиваем композицию...",
+        "Прорабатываем детали...",
+        "Добавляем освещение...",
+        "Финальная обработка..."
+      ];
+
+      const overlay = document.getElementById('loading-screen');
+      const bar = document.getElementById('progress-fill');
+      const msgEl = document.getElementById('loader-msg');
+
+      overlay.style.display = 'flex';
+      gsap.from(overlay, { opacity: 0, duration: 0.35 });
+
+      bar.style.width = '0%';
+      let cycle = 0;
+      msgEl.textContent = overlayMsgs[0];
+
+      const interval = setInterval(() => {
+        cycle++;
+        if (cycle < overlayMsgs.length) {
+          msgEl.style.opacity = '0';
+          setTimeout(() => {
+            msgEl.textContent = overlayMsgs[cycle];
+            msgEl.style.opacity = '1';
+          }, 150);
+        }
+      }, 750);
+
+      // Bar progress fill
+      let val = 0;
+      const progressTimer = setInterval(() => {
+        val += 3;
+        bar.style.width = `${val}%`;
+        if (val >= 100) clearInterval(progressTimer);
+      }, 100);
+
+      setTimeout(() => {
+        clearInterval(interval);
+        clearInterval(progressTimer);
+
+        gsap.to(overlay, {
+          opacity: 0, duration: 0.35,
+          onComplete: () => {
+            overlay.style.display = 'none';
+            showStepTwo();
+          }
+        });
+      }, 3900);
+    }
+
+    // Zoom modal functions
+    function openZoomModal(src) {
+      document.getElementById('zoom-image').src = src;
+      document.getElementById('zoom-modal').style.display = 'flex';
+      gsap.from('#zoom-modal img', { scale: 0.8, opacity: 0, duration: 0.3 });
+    }
+
+    function closeZoomModal() {
+      gsap.to('#zoom-modal img', {
+        scale: 0.8, opacity: 0, duration: 0.25,
+        onComplete: () => {
+          document.getElementById('zoom-modal').style.display = 'none';
+        }
+      });
+    }
+
+    // Populate variation items on Step 2
+    function showStepTwo() {
+      document.getElementById('step-1').style.display = 'none';
+      document.getElementById('step-2').classList.remove('hidden');
+      updateStepIndicator(2);
+
+      const labelText = selectedQty === 1 ? `Создан 1 вариант — нажмите для приближения` : `Создано ${selectedQty} варианта — выберите лучший`;
+      document.getElementById('variations-desc-label').textContent = labelText;
+
+      // Draw grid
+      const grid = document.getElementById('variations-showcase-grid');
+      grid.innerHTML = '';
+
+      let colClass = 'grid-cols-1';
+      let maxWidthClass = 'max-w-[420px]';
+
+      if (selectedQty === 2) {
+        colClass = 'grid-cols-1 sm:grid-cols-2';
+        maxWidthClass = 'max-w-full';
+      } else if (selectedQty === 3) {
+        colClass = 'grid-cols-1 sm:grid-cols-3';
+        maxWidthClass = 'max-w-full';
+      } else if (selectedQty === 4) {
+        colClass = 'grid-cols-2 lg:grid-cols-4';
+        maxWidthClass = 'max-w-full';
+      }
+
+      grid.className = `mt-10 grid gap-5 justify-center ${colClass} ${maxWidthClass}`;
+
+      // Choose aspect ratio constraints class
+      let ratioClass = 'ratio-1-1';
+      if (selectedRatio === '9:16') ratioClass = 'ratio-9-16';
+      else if (selectedRatio === '3:4') ratioClass = 'ratio-3-4';
+      else if (selectedRatio === '4:5') ratioClass = 'ratio-4-5';
+      else if (selectedRatio === '4:3') ratioClass = 'ratio-4-3';
+      else if (selectedRatio === '16:9') ratioClass = 'ratio-16-9';
+
+      for (let i = 1; i <= selectedQty; i++) {
+        const card = document.createElement('div');
+        card.className = `result-card ${ratioClass} cursor-zoom-in hover:scale-[1.03] active:scale-[0.98] transition shadow-lg border-[var(--border)] hover:border-[rgba(245,200,0,0.35)]`;
+        card.onclick = () => {
+          openZoomModal('https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80');
+        };
+        card.innerHTML = `
+          <div class="result-placeholder">
+            <i data-lucide="image" class="w-10 h-10 text-[var(--accent)] opacity-25"></i>
+            <p class="font-onest text-xs text-[var(--text-dim)]">Вариант ${i} (${selectedRatio})</p>
+          </div>
+          <span class="result-label-ai select-none font-semibold">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>ВАРИАНТ ${i}</span>
+          </span>
+        `;
+        grid.appendChild(card);
+      }
+
+      lucide.createIcons();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Step indicators
+    function updateStepIndicator(active) {
+      document.querySelectorAll('.step').forEach((s, idx) => {
+        const num = idx + 1;
+        s.classList.remove('active', 'completed');
+        const circle = s.querySelector('.step-circle');
+        if (num < active) {
+          s.classList.add('completed');
+          circle.innerHTML = '<i data-lucide="check" class="w-4.5 h-4.5 text-[#111]"></i>';
+        } else if (num === active) {
+          s.classList.add('active');
+          if (num === 1) circle.innerHTML = '<i data-lucide="wand-2" class="w-4.5 h-4.5"></i>';
+          if (num === 2) circle.innerHTML = '<i data-lucide="image" class="w-4.5 h-4.5 text-[var(--accent)]"></i>';
+        }
+      });
+      document.querySelectorAll('.step-line').forEach((l, idx) => {
+        l.classList.toggle('filled', idx + 1 < active);
+      });
+      lucide.createIcons();
+    }
+
+    // Ratings
+    function submitLike() {
+      document.getElementById('btn-like').classList.add('active');
+      document.getElementById('btn-dislike').classList.remove('active');
+      showToast('Спасибо за вашу оценку!', 'heart');
+    }
+
+    function submitDislike() {
+      document.getElementById('btn-dislike').classList.add('active');
+      document.getElementById('btn-like').classList.remove('active');
+      showToast('Пересобираем концепты...', 'refresh-cw');
+      
+      setTimeout(() => {
+        document.getElementById('btn-dislike').classList.remove('active');
+        triggerGenLaunch();
+      }, 1000);
+    }
+
+    // Reset workflow
+    function resetGenProcess() {
+      uploadedRefs = [];
+      selectedRatio = '1:1';
+      selectedQuality = '2К';
+      selectedQty = 1;
+
+      document.getElementById('step-2').classList.add('hidden');
+      document.getElementById('step-1').style.display = 'block';
+
+      // reset photo uploaders
+      document.getElementById('refs-file-input').value = '';
+      document.getElementById('uploader-empty').classList.remove('hidden');
+      document.getElementById('uploader-filled').classList.add('hidden');
+
+      // reset prompts
+      document.getElementById('main-prompt-text').value = '';
+      updatePromptCountState();
+
+      // restore format cards
+      document.querySelectorAll('.format-card').forEach(n => {
+        n.classList.remove('active');
+      });
+      document.querySelectorAll('.format-card')[2].classList.add('active');
+
+      // reset togglers
+      document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.toggle-btn')[1].classList.add('active');
+
+      // reset count choices
+      document.querySelectorAll('.btn-qty-choice').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.btn-qty-choice')[0].classList.add('active');
+
+      updateStepIndicator(1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Toggle menu
+    document.getElementById('burger').addEventListener('click', function() {
+      const menu = document.getElementById('mobile-menu');
+      menu.classList.toggle('open');
+      const isOpen = menu.classList.contains('open');
+      this.innerHTML = isOpen ? `<i data-lucide="x" class="w-5 h-5"></i>` : `<i data-lucide="menu" class="w-5 h-5"></i>`;
+      lucide.createIcons();
+    });
+
+    // Sticky nav layout style on scroll
+    window.addEventListener('scroll', () => {
+      const nav = document.querySelector('nav');
+      if (window.scrollY > 50) {
+        nav.classList.add('scrolled');
+      } else {
+        nav.classList.remove('scrolled');
+      }
+    });
+
+    // Boot
+    window.addEventListener('load', () => {
+      AOS.init({ duration: 800, once: true });
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

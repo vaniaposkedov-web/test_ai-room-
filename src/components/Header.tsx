@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Sparkles, Menu, X } from 'lucide-react'
+import { Sparkles, Menu, X, Smartphone, LogOut } from 'lucide-react'
 import { useModal } from '@/components/ModalProvider'
+import { useAuth, displayName } from '@/lib/auth'
 
 const NAV = [
   { label: 'Как это работает', href: '#step-showcase' },
@@ -17,6 +19,9 @@ export default function Header() {
   const [mobileOpen,setMobileOpen]= useState(false)
   const [hovering,  setHovering]  = useState<string | null>(null)
   const { openLogin, openRegister } = useModal()
+  const navigate = useNavigate()
+  const user = useAuth((s) => s.user)
+  const signOut = useAuth((s) => s.signOut)
 
   useEffect(() => {
     const onScroll = () => {
@@ -100,27 +105,46 @@ export default function Header() {
 
           {/* ── CTA ── */}
           <div className="hidden md:flex items-center gap-3 ml-auto">
-            <button onClick={openLogin} className="text-sm text-white/55 hover:text-white transition-colors px-3 py-2">
-              Войти
-            </button>
+            {user ? (
+              <>
+                <span className="flex items-center gap-1.5 rounded-xl border border-brand-yellow/25 bg-brand-yellow/[0.07] px-3 py-2 text-sm text-brand-yellow">
+                  <Smartphone size={13} /> {displayName(user)}
+                </span>
+                <motion.button
+                  onClick={() => navigate('/app')}
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                  className="font-display font-bold text-sm px-5 py-2.5 rounded-xl bg-brand-yellow text-brand-dark flex items-center gap-2"
+                >
+                  <Sparkles size={14} strokeWidth={2.5} /> Рабочая область
+                </motion.button>
+                <button onClick={signOut} title="Выйти" className="p-2 text-white/45 hover:text-white transition-colors"><LogOut size={17} /></button>
+              </>
+            ) : (
+              <>
+                <button onClick={openLogin} className="text-sm text-white/55 hover:text-white transition-colors px-3 py-2">
+                  Войти
+                </button>
 
-            {/* Pulsing ring button */}
-            <div className="relative">
-              <motion.div
-                className="absolute inset-0 rounded-xl bg-brand-yellow/40"
-                animate={{ scale: [1, 1.18, 1], opacity: [0.6, 0, 0.6] }}
-                transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-              />
-              <motion.button
-                onClick={openRegister}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                className="relative font-display font-bold text-sm px-5 py-2.5 rounded-xl bg-brand-yellow text-brand-dark flex items-center gap-2"
-              >
-                <Sparkles size={14} strokeWidth={2.5} />
-                Начать проект
-              </motion.button>
-            </div>
+                {/* Pulsing ring button */}
+                <div className="relative">
+                  <motion.div
+                    className="absolute inset-0 rounded-xl bg-brand-yellow/40"
+                    animate={{ scale: [1, 1.18, 1], opacity: [0.6, 0, 0.6] }}
+                    transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+                  />
+                  <motion.button
+                    onClick={openRegister}
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.97 }}
+                    className="relative font-display font-bold text-sm px-5 py-2.5 rounded-xl bg-brand-yellow text-brand-dark flex items-center gap-2"
+                  >
+                    <Sparkles size={14} strokeWidth={2.5} />
+                    Начать проект
+                  </motion.button>
+                </div>
+              </>
+            )}
           </div>
 
           {/* ── Burger ── */}
@@ -157,18 +181,37 @@ export default function Header() {
               </motion.button>
             ))}
             <div className="flex gap-3 pt-5">
-              <button
-                onClick={() => { setMobileOpen(false); openLogin() }}
-                className="flex-1 py-3 rounded-xl border border-white/15 text-sm font-semibold text-white/70"
-              >
-                Войти
-              </button>
-              <button
-                onClick={() => { setMobileOpen(false); openRegister() }}
-                className="flex-1 py-3 rounded-xl bg-brand-yellow text-brand-dark font-bold text-sm"
-              >
-                Начать проект
-              </button>
+              {user ? (
+                <>
+                  <button
+                    onClick={() => { setMobileOpen(false); navigate('/app') }}
+                    className="flex-1 py-3 rounded-xl bg-brand-yellow text-brand-dark font-bold text-sm flex items-center justify-center gap-1.5"
+                  >
+                    <Sparkles size={14} /> Рабочая область
+                  </button>
+                  <button
+                    onClick={() => { setMobileOpen(false); signOut() }}
+                    className="flex-1 py-3 rounded-xl border border-white/15 text-sm font-semibold text-white/70 flex items-center justify-center gap-1.5"
+                  >
+                    <LogOut size={14} /> Выйти
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => { setMobileOpen(false); openLogin() }}
+                    className="flex-1 py-3 rounded-xl border border-white/15 text-sm font-semibold text-white/70"
+                  >
+                    Войти
+                  </button>
+                  <button
+                    onClick={() => { setMobileOpen(false); openRegister() }}
+                    className="flex-1 py-3 rounded-xl bg-brand-yellow text-brand-dark font-bold text-sm"
+                  >
+                    Начать проект
+                  </button>
+                </>
+              )}
             </div>
           </motion.div>
         )}

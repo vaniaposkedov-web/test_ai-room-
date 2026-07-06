@@ -36,6 +36,33 @@
   ::-webkit-scrollbar-track { background: #1A1A1A; }
   ::-webkit-scrollbar-thumb { background: #FFE135; border-radius: 3px; }
   ::selection { background: rgba(255,225,53,0.25); color: #fff; }
+
+  /* A11y: видимый фокус только для клавиатуры (мышь его не показывает) */
+  :focus-visible {
+    outline: 2px solid rgba(255,225,53,0.7);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  :focus:not(:focus-visible) { outline: none; }
+
+  /* Кнопки: стабильный композитный слой убирает тёмную кромку у скруглений
+     (артефакт Chromium на анимируемых transform-кнопках — видна в покое, пропадает на hover) */
+  button { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+
+  /* Ровные переносы в заголовках, меньше «сирот» в абзацах */
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+
+  /* Уважение к prefers-reduced-motion для CSS-анимаций/переходов
+     (Framer Motion гасится через <MotionConfig reducedMotion="user">) */
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
 /* ── Utilities ─────────────────────────────────── */
@@ -163,6 +190,58 @@
   /* Hide native scrollbar for marquee containers */
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  /* Красивый тонкий скролл для внутренних списков (профиль: «Списания со счёта» и т.п.) */
+  .nice-scroll { scrollbar-width: thin; scrollbar-color: rgba(245,200,0,0.45) transparent; }
+  .nice-scroll::-webkit-scrollbar { width: 6px; }
+  .nice-scroll::-webkit-scrollbar-track { background: transparent; }
+  .nice-scroll::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, rgba(245,200,0,0.55), rgba(245,200,0,0.25));
+    border-radius: 9999px;
+  }
+  .nice-scroll::-webkit-scrollbar-thumb:hover { background: rgba(245,200,0,0.7); }
+
+  /* iOS-style range slider (тонкая дорожка + крупный белый «таблет»-бегунок).
+     Заливка (WebKit) — фоновый градиент, ширина задаётся инлайн до центра бегунка,
+     поэтому жёлтый край всегда спрятан под белым шариком. Firefox — нативный ::-moz-range-progress. */
+  .ios-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 9999px;
+    background-color: rgba(255,255,255,0.12);
+    background-image: linear-gradient(#F5C800, #F5C800);
+    background-repeat: no-repeat;
+    background-size: 0 100%;
+    outline: none;
+    cursor: pointer;
+  }
+  .ios-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    margin-top: 0;
+    border-radius: 50%;
+    background: #fff;
+    border: none;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.4), 0 4px 10px rgba(0,0,0,0.3);
+    transition: transform 0.15s ease;
+    cursor: grab;
+  }
+  .ios-range::-webkit-slider-thumb:active { transform: scale(1.12); cursor: grabbing; }
+  .ios-range::-moz-range-track { height: 6px; border-radius: 9999px; background: #3d3d3d; }
+  .ios-range::-moz-range-progress { height: 6px; border-radius: 9999px; background: #F5C800; }
+  .ios-range::-moz-range-thumb {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #fff;
+    border: none;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.4), 0 4px 10px rgba(0,0,0,0.3);
+    cursor: grab;
+  }
+  .ios-range::-moz-range-thumb:active { transform: scale(1.12); cursor: grabbing; }
 }
 
 /* ── Keyframes ─────────────────────────────────── */

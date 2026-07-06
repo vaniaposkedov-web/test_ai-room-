@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Создание Логотипов — AIROOM</title>
+  
+  <!-- Шрифты -->
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght=700;900&family=Onest:wght=400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Библиотеки -->
+  <link href="https://unpkg.com/aos@2.3.4/dist/aos.css" rel="stylesheet">
+  <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            unbounded: ['Unbounded', 'sans-serif'],
+            onest: ['Onest', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  
+  <style>
+    :root {
+      --bg: #1c1c1c;
+      --bg-card: #242424;
+      --bg-card-hover: #2a2a2a;
+      --bg-input: #2e2e2e;
+      --accent: #F5C800;
+      --accent-hover: #e0b400;
+      --text: #ffffff;
+      --text-muted: rgba(255,255,255,0.55);
+      --text-dim: rgba(255,255,255,0.22);
+      --border: rgba(255,255,255,0.08);
+      --border-focus: rgba(245,200,0,0.5);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+    
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Onest', sans-serif;
+      overflow-x: hidden;
+    }
+    
+    nav {
+      transition: all 0.4s ease;
+    }
+    nav.scrolled {
+      background: rgba(28,28,28,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    
+    .badge {
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 8px 18px;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Onest', sans-serif;
+    }
+    .badge svg {
+      color: var(--accent);
+      width: 14px;
+      height: 14px;
+    }
+    
+    .btn-primary {
+      background: var(--accent);
+      color: #111;
+      border-radius: 14px;
+      padding: 15px 36px;
+      font-family: 'Unbounded', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.25s;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(245,200,0,0.4);
+    }
+    .btn-primary:disabled {
+      opacity: 0.35;
+      pointer-events: none;
+      cursor: not-allowed;
+    }
+    
+    .btn-secondary {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 28px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-secondary:hover {
+      border-color: rgba(255,255,255,0.2);
+      color: var(--text);
+    }
+    
+    .btn-accent-outline {
+      border: 1.5px solid rgba(245,200,0,0.35);
+      border-radius: 14px;
+      padding: 13px 28px;
+      background: transparent;
+      color: var(--accent);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-accent-outline:hover {
+      background: rgba(245,200,0,0.07);
+    }
+    
+    .param-label {
+      font-family: 'Onest', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      display: block;
+      margin-bottom: 6px;
+    }
+    .param-input, .param-textarea {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      color: var(--text);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.25s;
+      box-sizing: border-box;
+    }
+    .param-input:focus, .param-textarea:focus {
+      border-color: var(--border-focus);
+    }
+    
+    /* Config cards */
+    .style-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 16px;
+      cursor: pointer;
+      transition: all 0.25s;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .style-card:hover {
+      border-color: rgba(245,200,0,0.3);
+      background: var(--bg-card-hover);
+    }
+    .style-card.active {
+      border-color: var(--accent);
+      background: rgba(245,200,0,0.06);
+      box-shadow: 0 0 0 3px rgba(245,200,0,0.12);
+    }
+    
+    /* Color chips */
+    .color-chip-box {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      border: 2px solid transparent;
+    }
+    .color-chip-box:hover {
+      transform: scale(1.15);
+    }
+    .color-chip-box.active {
+      transform: scale(1.15);
+      border-color: var(--text);
+      box-shadow: 0 0 8px rgba(255,255,255,0.4);
+    }
+    
+    /* Result Logo variant card */
+    .logo-result-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 220px;
+      cursor: pointer;
+      transition: transform 0.25s, border-color 0.25s;
+      position: relative;
+    }
+    .logo-result-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(245,200,0,0.3);
+    }
+    
+    /* Rating block */
+    .rating-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin-top: 24px;
+    }
+    .rating-label {
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    .rating-buttons {
+      display: flex;
+      gap: 12px;
+    }
+    
+    .btn-like {
+      background: rgba(245,200,0,0.1);
+      border: 1.5px solid rgba(245,200,0,0.3);
+      border-radius: 12px;
+      padding: 12px 28px;
+      color: var(--accent);
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-like:hover {
+      background: rgba(245,200,0,0.2);
+    }
+    .btn-like.active {
+      background: rgba(245,200,0,0.25);
+      border-color: var(--accent);
+    }
+    
+    .btn-dislike {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 28px;
+      color: var(--text-muted);
+      background: transparent;
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s;
+    }
+    .btn-dislike:hover {
+      border-color: rgba(255,255,255,0.2);
+      color: var(--text);
+    }
+    .btn-dislike.active {
+      background: rgba(255,255,255,0.06);
+      border-color: var(--text-muted);
+      color: var(--text);
+    }
+    
+    /* Steps layout elements */
+    #mobile-menu {
+      position: fixed;
+      top: 64px;
+      left: 0;
+      right: 0;
+      background: rgba(28,28,28,0.97);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 24px;
+      flex-direction: column;
+      gap: 16px;
+      z-index: 99;
+      display: none;
+    }
+    #mobile-menu.open {
+      display: flex;
+    }
+    
+    .steps-indicator {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 16px;
+    }
+    .step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--bg-card);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      transition: all 0.4s ease;
+    }
+    .step-circle svg {
+      width: 18px;
+      height: 18px;
+    }
+    .step.active .step-circle {
+      border-color: var(--accent);
+      background: rgba(245,200,0,0.12);
+      color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(245,200,0,0.1);
+    }
+    .step.completed .step-circle {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #111;
+    }
+    .step-label {
+      font-family: 'Onest', sans-serif;
+      font-size: 12px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+    .step.active .step-label {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .step.completed .step-label {
+      color: var(--text-muted);
+    }
+    .step-line {
+      width: 90px;
+      height: 2px;
+      background: var(--border);
+      margin-bottom: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .step-line::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.5s ease;
+    }
+    .step-line.filled::after {
+      width: 100%;
+    }
+    @media (max-width: 600px) {
+      .step-label { display: none; }
+      .step-line { width: 50px; }
+      .step-circle { width: 36px; height: 36px; }
+    }
+    
+    @keyframes pulse-glow {
+      0%, 100% {
+        transform: scale(1);
+        filter: drop-shadow(0 0 8px rgba(245,200,0,0.4));
+      }
+      50% {
+        transform: scale(1.18);
+        filter: drop-shadow(0 0 28px rgba(245,200,0,0.85));
+      }
+    }
+    .pulsing-glow {
+      animation: pulse-glow 2s ease-in-out infinite;
+    }
+    
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Onest', sans-serif;
+      font-size: 14px;
+      color: var(--text);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      opacity: 0;
+      transition: all 0.35s;
+      pointer-events: none;
+      z-index: 999;
+      white-space: nowrap;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- STICKY HEADER NAVIGATION -->
+  <nav class="sticky top-0 left-0 w-full z-50 px-6 py-4 flex items-center justify-between h-16">
+    <div class="flex items-center">
+      <a href="/select.html" class="flex items-center gap-2 px-4 py-2 border border-[var(--border)] rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:text-[var(--accent)] hover:border-[rgba(245,200,0,0.4)] text-[14px] font-onest transition mr-4 leading-none select-none">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Назад</span>
+      </a>
+      <a href="/" class="font-unbounded font-black text-xl tracking-tight leading-none flex items-center select-none">
+        <span class="text-[var(--accent)]">AI</span><span class="text-white">ROOM</span>
+      </a>
+    </div>
+    
+    <div class="hidden md:flex items-center gap-8 text-[14px] font-onest text-[var(--text-muted)]">
+      <a href="#" class="hover:text-white transition">Как это работает</a>
+      <a href="#" class="hover:text-white transition">Примеры</a>
+      <a href="#" class="hover:text-white transition">Тарифы</a>
+      <a href="#" class="hover:text-white transition">Вопросы</a>
+    </div>
+    
+    <div class="hidden md:flex items-center gap-4">
+      <a href="#" class="text-[14px] font-onest text-[var(--text-muted)] hover:text-white transition px-2">Войти</a>
+      <button class="bg-[var(--accent)] text-[#111] rounded-xl px-[22px] py-[10px] font-onest font-semibold text-sm flex items-center gap-2 transition hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(245,200,0,0.35)]">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>Начать проект</span>
+      </button>
+    </div>
+    
+    <button id="burger" class="md:hidden w-10 h-10 rounded-[var(--radius-sm)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-white cursor-pointer transition select-none">
+      <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+  </nav>
+
+  <!-- MOBILE NAVIGATION DIALOG -->
+  <div id="mobile-menu" class="shadow-2xl">
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Как это работает</a>
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Примеры</a>
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Тарифы</a>
+    <a href="#" class="text-[var(--text-muted)] hover:text-white font-onest text-base py-2.5 border-b border-[var(--border)]">Вопросы</a>
+    <div class="flex items-center justify-between pt-4 mt-2">
+      <a href="#" class="font-onest text-sm text-[var(--text-muted)] hover:text-white">Войти</a>
+      <button class="bg-[var(--accent)] text-[#111] rounded-xl px-5 py-2.5 font-onest font-semibold text-sm flex items-center gap-2">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
+        <span>Начать проект</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- STEPS INDICATOR -->
+  <div class="steps-indicator mt-12 mb-10" data-aos="fade-down">
+    <div id="step-indicator-1" class="step active">
+      <div class="step-circle hover:border-[rgba(245,200,0,0.3)]">
+        <i data-lucide="pen-tool"></i>
+      </div>
+      <span class="step-label">Параметры</span>
+    </div>
+    
+    <div id="step-line-1" class="step-line"></div>
+    
+    <div id="step-indicator-2" class="step">
+      <div class="step-circle">
+        <i data-lucide="image"></i>
+      </div>
+      <span class="step-label">Варианты лого</span>
+    </div>
+  </div>
+
+  <!-- MAIN MASTER WRAPPER -->
+  <main class="max-w-[760px] mx-auto px-6 pb-20">
+    
+    <!-- ========================================== -->
+    <!-- STEP 1: CONFIGS AND STYLES -->
+    <!-- ========================================== -->
+    <div id="step-1">
+      <div class="text-center" data-aos="fade-up">
+        <span class="badge">
+          <i data-lucide="pen-tool"></i>
+          <span>СОЗДАТЕК ЛОГОТИПОВ</span>
+        </span>
+        
+        <h1 class="font-unbounded font-black text-white mt-4 leading-tight tracking-tight text-3xl sm:text-4xl md:text-[40px]">
+          Дизайн логотипа за минуту
+        </h1>
+        <p class="font-onest text-base text-[var(--text-muted)] mt-4 max-w-[500px] mx-auto leading-relaxed">
+          Процедурный генератор бренд-айдентики — создайте уникальный векторный логотип для своего бренда
+        </p>
+      </div>
+
+      <!-- BRAND NAME INPUT (Required) -->
+      <div class="mt-10" data-aos="fade-up" data-aos-delay="100">
+        <label class="param-label">Название бренда (слитно или раздельно)</label>
+        <input type="text" id="brand-name-input" class="param-input" placeholder="Например: VELA, CHOCO, WoodMood..." oninput="validateFormInputs()">
+      </div>
+
+      <!-- SLOGAN / ACTIVITY INPUT (Optional) -->
+      <div class="mt-6" data-aos="fade-up" data-aos-delay="150">
+        <label class="param-label">Слоган или сфера деятельности (необязательно)</label>
+        <input type="text" id="brand-slogan-input" class="param-input" placeholder="Например: натуральная косметика, свечи ручной работы..." oninput="validateFormInputs()">
+      </div>
+
+      <!-- STYLE SELECTION CARDS GRID -->
+      <div class="mt-8" data-aos="fade-up">
+        <p class="font-onest text-[14px] font-semibold text-white mb-3.5">Выберите визуальный стиль</p>
+        
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Style 1 -->
+          <div class="style-card active" onclick="activateStylePreset('minimal', this)">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-[rgba(245,200,0,0.12)] border border-[rgba(245,200,0,0.25)] flex items-center justify-center text-[var(--accent)]">
+                <i data-lucide="sparkles" class="w-4.5 h-4.5 style-icon"></i>
+              </div>
+              <h4 class="font-unbounded text-xs font-bold text-white mt-0.5">Минимализм</h4>
+            </div>
+            <p class="font-onest text-[11.5px] text-[var(--text-muted)] leading-relaxed mt-1">Лаконичный и современный стиль, чистая сбалансированная геометрия</p>
+          </div>
+
+          <!-- Style 2 -->
+          <div class="style-card" onclick="activateStylePreset('tech', this)">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white">
+                <i data-lucide="cpu" class="w-4.5 h-4.5 style-icon"></i>
+              </div>
+              <h4 class="font-unbounded text-xs font-bold text-white mt-0.5">Технологичный</h4>
+            </div>
+            <p class="font-onest text-[11.5px] text-[var(--text-muted)] leading-relaxed mt-1">Острые геометричные линии, моноширинные элементы и футуристичные узлы</p>
+          </div>
+
+          <!-- Style 3 -->
+          <div class="style-card" onclick="activateStylePreset('premium', this)">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white">
+                <i data-lucide="crown" class="w-4.5 h-4.5 style-icon"></i>
+              </div>
+              <h4 class="font-unbounded text-xs font-bold text-white mt-0.5">Премиум</h4>
+            </div>
+            <p class="font-onest text-[11.5px] text-[var(--text-muted)] leading-relaxed mt-1">Элегантный классический шик, традиционные шрифты с изысканными засечками</p>
+          </div>
+
+          <!-- Style 4 -->
+          <div class="style-card" onclick="activateStylePreset('nature', this)">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white">
+                <i data-lucide="compass" class="w-4.5 h-4.5 style-icon"></i>
+              </div>
+              <h4 class="font-unbounded text-xs font-bold text-white mt-0.5">Природный</h4>
+            </div>
+            <p class="font-onest text-[11.5px] text-[var(--text-muted)] leading-relaxed mt-1">Органические мягкие контуры, флористические паттерны и плавность линий</p>
+          </div>
+
+          <!-- Style 5 -->
+          <div class="style-card" onclick="activateStylePreset('sports', this)">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white">
+                <i data-lucide="activity" class="w-4.5 h-4.5 style-icon"></i>
+              </div>
+              <h4 class="font-unbounded text-xs font-bold text-white mt-0.5">Спортивный</h4>
+            </div>
+            <p class="font-onest text-[11.5px] text-[var(--text-muted)] leading-relaxed mt-1">Наклонное динамическое начертание, передающее силу, скорость и уверенность</p>
+          </div>
+
+          <!-- Style 6 -->
+          <div class="style-card" onclick="activateStylePreset('friendly', this)">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white">
+                <i data-lucide="laugh" class="w-4.5 h-4.5 style-icon"></i>
+              </div>
+              <h4 class="font-unbounded text-xs font-bold text-white mt-0.5">Дружелюбный</h4>
+            </div>
+            <p class="font-onest text-[11.5px] text-[var(--text-muted)] leading-relaxed mt-1">Тёплые округлые формы, мягкие контурные сглаживания и игривый вид</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACCENT COLOR OPTIONS -->
+      <div class="mt-8" data-aos="fade-up">
+        <label class="font-onest text-xs uppercase tracking-wider text-[var(--text-muted)] font-semibold">Цветовой акцент</label>
+        
+        <div class="flex items-center gap-3.5 mt-3.5">
+          <!-- Color circles items -->
+          <div id="color-chip-group" class="flex gap-2.5">
+            <div class="color-chip-box active bg-[#F5C800]" onclick="chooseColor('#F5C800', this)"></div>
+            <div class="color-chip-box bg-[#00F0FF]" onclick="chooseColor('#00F0FF', this)"></div>
+            <div class="color-chip-box bg-[#FF007F]" onclick="chooseColor('#FF007F', this)"></div>
+            <div class="color-chip-box bg-[#00FF66]" onclick="chooseColor('#00FF66', this)"></div>
+            <div class="color-chip-box bg-[#FFFFFF]" onclick="chooseColor('#FFFFFF', this)"></div>
+          </div>
+
+          <!-- Custom Hex Box -->
+          <div class="grow max-w-[140px]">
+            <input type="text" id="custom-hex-input" class="param-input text-xs uppercase tracking-widest text-[#FFF] text-center py-2 px-2 h-9" value="#F5C800" oninput="customHexEntered(this)">
+          </div>
+        </div>
+      </div>
+
+      <!-- ACTION TRIGGER SUBMIT BUTTON -->
+      <div class="mt-10 text-right">
+        <button id="btn-submit" disabled class="btn-primary" onclick="initiateLogoWorkflow()">
+          <span>Создать логотип</span>
+          <i data-lucide="sparkles" class="w-4.5 h-4.5"></i>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- ========================================== -->
+    <!-- STEP 2: FINISHED LOGOS PORTFOLIO SHOWCASE -->
+    <!-- ========================================== -->
+    <div id="step-2" class="hidden">
+      <div class="text-center" data-aos="fade-down">
+        <span class="badge border-[rgba(245,200,0,0.3)] bg-[rgba(245,200,0,0.05)] text-[var(--accent)]">
+          <i data-lucide="check-circle"></i>
+          <span>ЛОГОТИПЫ ГОТОВЫ</span>
+        </span>
+        
+        <h1 class="font-unbounded font-black text-white mt-4 leading-tight tracking-tight text-3xl sm:text-4xl md:text-[38px]">
+          Комплект логотипов
+        </h1>
+        <p class="font-onest text-base text-[var(--text-muted)] mt-3">
+          Мы создали 4 векторных концепта — нажмите на карту, чтобы посмотреть мерч-мокап
+        </p>
+      </div>
+
+      <!-- QUADRANT GRID OF SVG GENERATED CONCEPT CARDS -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-10 h-full justify-center" id="logos-quadrant" data-aos="zoom-in" data-aos-delay="100">
+        <!-- Live-drawn SVGs will reside here procedures -->
+      </div>
+
+      <!-- REVIEW RATINGS -->
+      <div class="rating-block" data-aos="fade-up">
+        <span class="rating-label">Вам понравились эти концепты?</span>
+        <div class="rating-buttons">
+          <button id="btn-like" class="btn-like" onclick="submitLike()">
+            <i data-lucide="thumbs-up" class="w-4.5 h-4.5"></i>
+            <span>Отлично</span>
+          </button>
+          <button id="btn-dislike" class="btn-dislike" onclick="submitDislike()">
+            <i data-lucide="thumbs-down" class="w-4.5 h-4.5"></i>
+            <span>Перевыпустить</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- MAIN RESULTS ACTION CALLS -->
+      <div class="result-actions flex gap-3.5 justify-center mt-8" data-aos="fade-up">
+        <button class="btn-primary" onclick="showToast('Загружаем исходные векторные SVG-файлы...', 'download')">
+          <i data-lucide="download" class="w-4.5 h-4.5"></i>
+          <span>Скачать SVG (Вектор)</span>
+        </button>
+        <button class="btn-secondary" onclick="showToast('Ссылка на результат скопирована в буфер', 'share-2')">
+          <i data-lucide="share-2" class="w-4.5 h-4.5"></i>
+          <span>Поделиться</span>
+        </button>
+      </div>
+
+      <!-- REDO LINKS -->
+      <div class="final-actions mt-5" data-aos="fade-up">
+        <button class="btn-accent-outline" onclick="resetLogoSystem()">
+          <i data-lucide="refresh-cw" class="w-4 h-4 text-xs font-bold"></i>
+          <span>Новый логотип</span>
+        </button>
+        <a href="/" class="btn-secondary">
+          <i data-lucide="home" class="w-4 h-4"></i>
+          <span>На главную</span>
+        </a>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- LOADING PORTAL SCREEN -->
+  <div id="loading-screen" class="fixed inset-0 bg-[#1c1c1c] z-50 flex flex-col items-center justify-center gap-7 select-none" style="display: none;">
+    <div class="pulsing-glow flex flex-col items-center justify-center">
+      <i data-lucide="pen-tool" class="w-16 h-16 text-[var(--accent)]"></i>
+    </div>
+    
+    <h2 class="font-unbounded font-black text-white text-[22px] mt-2 tracking-tight text-center px-4 font-bold">Разрабатываем логотип...</h2>
+    
+    <div class="w-[300px] h-1 bg-[var(--border)] rounded-full overflow-hidden">
+      <div id="progress-fill" class="h-full bg-[var(--accent)] w-0" style="transition: width 0.08s linear;"></div>
+    </div>
+    
+    <p id="loader-msg" class="font-onest text-sm text-[var(--text-muted)] tracking-wide text-center max-w-[280px]">Анализируем специфику бренда...</p>
+  </div>
+
+  <!-- INTERACTIVE MOCKUP POPUP DIALOG -->
+  <div id="mock-dialog" class="fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-6 select-none" style="display: none;" onclick="closeMockupDialog()">
+    <div class="relative bg-[var(--bg-card)] border border-[var(--border)] max-w-[500px] w-full rounded-2xl overflow-hidden p-6 text-center shadow-2xl" onclick="event.stopPropagation()">
+      <button class="absolute top-4.5 right-4.5 w-9 h-9 rounded-full bg-black/40 text-white hover:text-[var(--accent)] flex items-center justify-center transition" onclick="closeMockupDialog()">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <h3 class="font-unbounded text-sm font-bold text-white mb-2 uppercase tracking-wide">Брендовый мокап</h3>
+      <p class="font-onest text-xs text-[var(--text-muted)] mb-6">Как ваш логотип смотрится на фирменной крафт-сумке</p>
+
+      <!-- Mockup realistic visual container -->
+      <div class="w-full aspect-square bg-[#e6d0bc] border border-[var(--border)] rounded-xl flex items-center justify-center p-8 relative">
+        <!-- Kraft bag mockup drawing vectors -->
+        <svg class="w-full h-full max-w-[180px] text-[#865d36]" viewBox="0 0 100 100" fill="currentColor">
+          <path d="M15,25 L85,25 L78,90 L22,90 Z" opacity="0.3"></path>
+          <path d="M15,25 L85,25 L82,45 L18,45 Z" opacity="0.45"></path>
+          <!-- Handles -->
+          <path d="M35,25 C35,12 45,12 45,25 M55,25 C55,12 65,12 65,25" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity="0.65"></path>
+        </svg>
+
+        <!-- Dynamic logo vector rendering over mockup center -->
+        <div class="absolute inset-0 flex items-center justify-center p-2 pt-[14px]">
+          <div id="mockup-logo-content" class="scale-75 origin-center opacity-70">
+            <!-- Dynamically injected active logo variant -->
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-primary w-full mt-6 py-3.5 text-xs inline-flex justify-center" onclick="showToast('Экспортируем мокап высокого качества...', 'image')">
+        <i data-lucide="image" class="w-4 h-4"></i>
+        <span>Скачать изображение мокапа</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- TOAST PORTAL -->
+  <div id="toast">
+    <span class="toast-icon">
+      <i data-lucide="check" class="w-[18px] h-[18px]"></i>
+    </span>
+    <span class="toast-text font-onest">Успешно!</span>
+  </div>
+
+  <!-- JS SCRIPT CALCULATIONS -->
+  <script>
+    let activeStylePreset = 'minimal';
+    let chosenColorHex = '#F5C800';
+
+    // Show toast alerts
+    function showToast(text, icon = 'check') {
+      const t = document.getElementById('toast');
+      t.querySelector('.toast-text').textContent = text;
+      const tIcon = t.querySelector('.toast-icon');
+      tIcon.innerHTML = `<i data-lucide="${icon}" class="w-4.5 h-4.5 text-[var(--accent)]"></i>`;
+      lucide.createIcons();
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    // Validate form inputs
+    function validateFormInputs() {
+      const bName = document.getElementById('brand-name-input').value.trim();
+      const btn = document.getElementById('btn-submit');
+      if (bName.length >= 2) {
+        btn.removeAttribute('disabled');
+        btn.style.opacity = '1';
+        btn.style.pointerEvents = 'auto';
+        btn.style.cursor = 'pointer';
+      } else {
+        btn.setAttribute('disabled', 'true');
+        btn.style.opacity = '0.35';
+        btn.style.pointerEvents = 'none';
+        btn.style.cursor = 'not-allowed';
+      }
+    }
+
+    // Choose Colorpreset Circles
+    function chooseColor(color, element) {
+      chosenColorHex = color;
+      document.querySelectorAll('.color-chip-box').forEach(b => b.classList.remove('active'));
+      element.classList.add('active');
+      document.getElementById('custom-hex-input').value = color;
+    }
+
+    // Custom hex block validation
+    function customHexEntered(input) {
+      let val = input.value.trim();
+      if (val.length === 7 && val.startsWith('#')) {
+        chosenColorHex = val;
+        // deactivate previuos circles
+        document.querySelectorAll('.color-chip-box').forEach(b => b.classList.remove('active'));
+        // matching chip maybe?
+        document.querySelectorAll('.color-chip-box').forEach(chip => {
+          if (chip.style.backgroundColor && chip.style.backgroundColor.toUpperCase() === val.toUpperCase()) {
+            chip.classList.add('active');
+          }
+        });
+      }
+    }
+
+    // Preset selector grid
+    function activateStylePreset(preset, element) {
+      activeStylePreset = preset;
+      document.querySelectorAll('.style-card').forEach(s => {
+        s.classList.remove('active');
+        s.querySelector('div').className = 'w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white';
+        s.querySelector('.style-icon').style.color = 'white';
+      });
+
+      element.classList.add('active');
+      const box = element.querySelector('div');
+      box.className = 'w-9 h-9 rounded-lg bg-[rgba(245,200,0,0.12)] border border-[rgba(245,200,0,0.25)] flex items-center justify-center text-[var(--accent)]';
+      element.querySelector('.style-icon').style.color = 'var(--accent)';
+    }
+
+    // Removing BG with dynamic progress updates
+    function initiateLogoWorkflow() {
+      const texts = [
+        "Анализируем специфику бренда...",
+        "Генерируем идеи эмблемы...",
+        "Подбираем шрифтовую гарнитуру...",
+        "Просчитываем композиционный баланс...",
+        "Выравниваем цветовые контрасты..."
+      ];
+
+      const overlay = document.getElementById('loading-screen');
+      const bar = document.getElementById('progress-fill');
+      const textNode = document.getElementById('loader-msg');
+
+      overlay.style.display = 'flex';
+      gsap.from(overlay, { opacity: 0, duration: 0.35 });
+
+      bar.style.width = '0%';
+      let cycle = 0;
+      textNode.textContent = texts[0];
+
+      const ticker = setInterval(() => {
+        cycle++;
+        if (cycle < texts.length) {
+          textNode.style.opacity = '0';
+          setTimeout(() => {
+            textNode.textContent = texts[cycle];
+            textNode.style.opacity = '1';
+          }, 150);
+        }
+      }, 700);
+
+      // Percentage loaders progress
+      let p = 0;
+      const progressTracker = setInterval(() => {
+        p += 3;
+        bar.style.width = `${p}%`;
+        if (p >= 100) clearInterval(progressTracker);
+      }, 75);
+
+      setTimeout(() => {
+        clearInterval(ticker);
+        clearInterval(progressTracker);
+
+        gsap.to(overlay, {
+          opacity: 0, duration: 0.35,
+          onComplete: () => {
+            overlay.style.display = 'none';
+            showStepTwo();
+          }
+        });
+      }, 3100);
+    }
+
+    // Modal popup views mockup
+    let activeClonedLogoMarkup = '';
+    function openMockupDialog(htmlContent) {
+      activeClonedLogoMarkup = htmlContent;
+      document.getElementById('mockup-logo-content').innerHTML = htmlContent;
+      document.getElementById('mock-dialog').style.display = 'flex';
+      gsap.from('#mock-dialog > div', { scale: 0.82, opacity: 0, duration: 0.3 });
+    }
+
+    function closeMockupDialog() {
+      gsap.to('#mock-dialog > div', {
+        scale: 0.82, opacity: 0, duration: 0.25,
+        onComplete: () => {
+          document.getElementById('mock-dialog').style.display = 'none';
+        }
+      });
+    }
+
+    // Draw logos procedurally dynamic
+    function showStepTwo() {
+      document.getElementById('step-1').style.display = 'none';
+      document.getElementById('step-2').classList.remove('hidden');
+      updateStepIndicators(2);
+
+      const brandName = document.getElementById('brand-name-input').value.trim();
+      const brandSlogan = document.getElementById('brand-slogan-input').value.trim();
+
+      const quadrant = document.getElementById('logos-quadrant');
+      quadrant.innerHTML = '';
+
+      // Geometric shapes mapped according to selected active style presets
+      let shape1 = `<circle cx="50" cy="30" r="14" fill="none" stroke="${chosenColorHex}" stroke-width="2.5" />`;
+      let shape2 = `<polygon points="50,16 64,36 36,36" fill="none" stroke="${chosenColorHex}" stroke-width="2.5" />`;
+      let shape3 = `<rect x="36" y="18" width="28" height="24" rx="2" fill="none" stroke="${chosenColorHex}" stroke-width="2.5" />`;
+      let shape4 = `<path d="M50,15 C60,25 60,35 50,45 C40,35 40,25 50,15" fill="none" stroke="${chosenColorHex}" stroke-width="2.5" />`;
+
+      if (activeStylePreset === 'tech') {
+        shape1 = `<rect x="35" y="15" width="30" height="30" fill="none" stroke="${chosenColorHex}" stroke-width="2.5" /><path d="M35,30 L65,30 M50,15 L50,45" stroke="${chosenColorHex}" stroke-width="1.5" />`;
+        shape2 = `<polygon points="50,12 66,28 50,44 34,28" fill="none" stroke="${chosenColorHex}" stroke-width="2.5" />`;
+        shape3 = `<path d="M32,20 L68,20 L50,42 Z" fill="none" stroke="${chosenColorHex}" stroke-width="2.5" /><circle cx="50" cy="27" r="4" fill="${chosenColorHex}" />`;
+        shape4 = `<rect x="38" y="18" width="24" height="24" rx="6" fill="none" stroke="${chosenColorHex}" stroke-width="2.5" /><line x1="30" y1="30" x2="70" y2="30" stroke="${chosenColorHex}" stroke-width="2" />`;
+      } else if (activeStylePreset === 'premium') {
+        shape1 = `<path d="M35,42 L50,15 L65,42 Z" fill="none" stroke="${chosenColorHex}" stroke-width="2" /><circle cx="50" cy="28" r="5" fill="none" stroke="${chosenColorHex}" stroke-width="2" />`;
+        shape2 = `<path d="M32,22 L50,15 L68,22 L59,42 L41,42 Z" fill="none" stroke="${chosenColorHex}" stroke-width="2" />`;
+        shape3 = `<polygon points="53,13 65,35 35,35" fill="none" stroke="${chosenColorHex}" stroke-width="2" /><polygon points="47,16 35,38 65,38" fill="none" stroke="${chosenColorHex}" stroke-width="2" />`;
+        shape4 = `<path d="M35,18 L65,18 L50,42 Z" fill="none" stroke="${chosenColorHex}" stroke-width="2" />`;
+      } else if (activeStylePreset === 'nature') {
+        shape1 = `<path d="M50,12 C60,25 65,33 65,42 C65,51 58,58 50,58 C42,58 35,51 35,42 C35,33 40,25 50,12 Z" fill="none" stroke="${chosenColorHex}" stroke-width="2" />`;
+        shape2 = `<path d="M38,28 C38,15 50,12 50,12 C50,12 62,15 62,28 C62,41 50,44 50,44" fill="none" stroke="${chosenColorHex}" stroke-width="2" />`;
+        shape3 = `<path d="M35,28 C35,18 42,16 50,16 C58,16 65,18 65,28 C65,38 58,40 50,40 Z" fill="none" stroke="${chosenColorHex}" stroke-width="2" />`;
+        shape4 = `<path d="M34,42 C34,22 50,16 50,16 C50,16 66,22 66,42" fill="none" stroke="${chosenColorHex}" stroke-width="2" />`;
+      } else if (activeStylePreset === 'sports') {
+        shape1 = `<polygon points="40,15 68,15 58,42 30,42" fill="none" stroke="${chosenColorHex}" stroke-width="3" />`;
+        shape2 = `<path d="M32,18 L68,18 M38,28 L64,28 M30,38 L60,38" fill="none" stroke="${chosenColorHex}" stroke-width="3" stroke-linecap="round" />`;
+        shape3 = `<polygon points="50,12 68,38 32,38" fill="none" stroke="${chosenColorHex}" stroke-width="3" />`;
+        shape4 = `<circle cx="46" cy="26" r="14" fill="none" stroke="${chosenColorHex}" stroke-width="3" /><line x1="30" y1="40" x2="70" y2="40" stroke="${chosenColorHex}" stroke-width="3" />`;
+      } else if (activeStylePreset === 'friendly') {
+        shape1 = `<rect x="36" y="16" width="28" height="28" rx="10" fill="none" stroke="${chosenColorHex}" stroke-width="2.5" />`;
+        shape2 = `<path d="M42,15 C42,15 50,22 50,22 C50,22 58,15 58,15 C58,15 65,24 65,32 C65,40 58,45 50,45 C42,45 35,40 35,32 Z" fill="none" stroke="${chosenColorHex}" stroke-width="2.5" />`;
+        shape3 = `<circle cx="50" cy="30" r="12" fill="none" stroke="${chosenColorHex}" stroke-width="3" /><path d="M44,40 C44,40 50,34 56,40" stroke="${chosenColorHex}" stroke-width="2.5" stroke-linecap="round" fill="none" />`;
+        shape4 = `<rect x="35" y="18" width="30" height="24" rx="8" fill="none" stroke="${chosenColorHex}" stroke-width="2.5" />`;
+      }
+
+      const activeShapes = [shape1, shape2, shape3, shape4];
+
+      activeShapes.forEach((shape, index) => {
+        const num = index + 1;
+        
+        // Font pairings according to chosen presets
+        let fontStyleTitle = `font-family: 'Unbounded', sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 0.1em;`;
+        let fontStyleSlogan = `font-family: 'Onest', sans-serif; font-weight: 400; font-size: 5px; letter-spacing: 0.18em; opacity: 0.5;`;
+
+        if (activeStylePreset === 'premium') {
+          fontStyleTitle = `font-family: serif; font-weight: 600; font-size: 13px; letter-spacing: 0.15em; text-transform: uppercase;`;
+          fontStyleSlogan = `font-family: serif; font-style: italic; font-weight: 400; font-size: 5.5px; letter-spacing: 0.12em; opacity: 0.6;`;
+        } else if (activeStylePreset === 'tech') {
+          fontStyleTitle = `font-family: monospace; font-weight: 700; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;`;
+          fontStyleSlogan = `font-family: monospace; font-weight: 400; font-size: 5px; letter-spacing: 0.08em; opacity: 0.55;`;
+        } else if (activeStylePreset === 'sports') {
+          fontStyleTitle = `font-family: 'Unbounded', sans-serif; font-style: italic; font-weight: 900; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase;`;
+          fontStyleSlogan = `font-family: 'Onest', sans-serif; font-style: italic; font-weight: 500; font-size: 5px; letter-spacing: 0.1em; opacity: 0.6;`;
+        }
+
+        const card = document.createElement('div');
+        card.className = 'logo-result-card border-[var(--border)] hover:border-[rgba(245,200,0,0.35)] shadow-xl';
+        
+        // SVG Vector content markup
+        const svgContent = `
+          <svg class="w-full h-full max-w-[200px]" viewBox="0 0 100 100" fill="none">
+            <!-- Emblem shape vector -->
+            ${shape}
+            <!-- Brand title text path/element -->
+            <text x="50" y="70" fill="white" text-anchor="middle" style="${fontStyleTitle}">${brandName}</text>
+            <!-- Badge elements sub slogo -->
+            <text x="50" y="81" fill="white" text-anchor="middle" style="${fontStyleSlogan}">${brandSlogan.toUpperCase()}</text>
+          </svg>
+        `;
+
+        card.onclick = () => {
+          openMockupDialog(svgContent);
+        };
+
+        card.innerHTML = `
+          <div class="w-full aspect-[4/3] flex items-center justify-center p-4">
+            ${svgContent}
+          </div>
+          <span class="absolute top-[12px] left-[12px] bg-black/60 rounded-md px-2 py-1 font-onest text-[9px] tracking-wider text-[var(--text-muted)] select-none uppercase font-semibold">
+            Концепт ${num}
+          </span>
+          <span class="absolute top-[12px] right-[12px] text-[var(--accent)] cursor-pointer hover:scale-115 transition" onclick="event.stopPropagation(); zoomLogoMarkup(${num})">
+            <i data-lucide="zoom-in" class="w-4.5 h-4.5"></i>
+          </span>
+        `;
+        quadrant.appendChild(card);
+      });
+
+      lucide.createIcons();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Zoom trigger
+    function zoomLogoMarkup(num) {
+      showToast(`Концепт ${num} открывается в мокапе для детального просмотра`, 'search-code');
+    }
+
+    // Steppers styling
+    function updateStepIndicators(active) {
+      document.querySelectorAll('.step').forEach((s, idx) => {
+        const num = idx + 1;
+        s.classList.remove('active', 'completed');
+        const circle = s.querySelector('.step-circle');
+        if (num < active) {
+          s.classList.add('completed');
+          circle.innerHTML = '<i data-lucide="check" class="w-4.5 h-4.5 text-[#111]"></i>';
+        } else if (num === active) {
+          s.classList.add('active');
+          if (num === 1) circle.innerHTML = '<i data-lucide="pen-tool" class="w-4.5 h-4.5"></i>';
+          if (num === 2) circle.innerHTML = '<i data-lucide="image" class="w-4.5 h-4.5 text-[var(--accent)]"></i>';
+        }
+      });
+      document.querySelectorAll('.step-line').forEach((l, idx) => {
+        l.classList.toggle('filled', idx + 1 < active);
+      });
+      lucide.createIcons();
+    }
+
+    // Ratings
+    function submitLike() {
+      document.getElementById('btn-like').classList.add('active');
+      document.getElementById('btn-dislike').classList.remove('active');
+      showToast('Спасибо за вашу оценку!', 'heart');
+    }
+
+    function submitDislike() {
+      document.getElementById('btn-dislike').classList.add('active');
+      document.getElementById('btn-like').classList.remove('active');
+      showToast('Генерируем новые эскизы...', 'refresh-cw');
+      
+      setTimeout(() => {
+        document.getElementById('btn-dislike').classList.remove('active');
+        initiateLogoWorkflow();
+      }, 1000);
+    }
+
+    // Reset systems
+    function resetLogoSystem() {
+      activeStylePreset = 'minimal';
+      chosenColorHex = '#F5C800';
+
+      document.getElementById('step-2').classList.add('hidden');
+      document.getElementById('step-1').style.display = 'block';
+
+      // reset inputs
+      document.getElementById('brand-name-input').value = '';
+      document.getElementById('brand-slogan-input').value = '';
+
+      // reset style circles cards design
+      document.querySelectorAll('.style-card').forEach((s) => {
+        s.classList.remove('active');
+        s.querySelector('div').className = 'w-9 h-9 rounded-lg bg-white/5 border border-[var(--border)] flex items-center justify-center text-white';
+        s.querySelector('.style-icon').style.color = 'white';
+      });
+
+      const firstStyle = document.querySelectorAll('.style-card')[0];
+      firstStyle.classList.add('active');
+      firstStyle.querySelector('div').className = 'w-9 h-9 rounded-lg bg-[rgba(245,200,0,0.12)] border border-[rgba(245,200,0,0.25)] flex items-center justify-center text-[var(--accent)]';
+      firstPresetIcon = firstStyle.querySelector('.style-icon');
+      firstPresetIcon.style.color = 'var(--accent)';
+
+      // reset chips
+      document.querySelectorAll('.color-chip-box').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.color-chip-box')[0].classList.add('active');
+      document.getElementById('custom-hex-input').value = '#F5C800';
+
+      const btn = document.getElementById('btn-submit');
+      btn.setAttribute('disabled', 'true');
+      btn.style.opacity = '0.35';
+      btn.style.pointerEvents = 'none';
+      btn.style.cursor = 'not-allowed';
+
+      updateStepIndicators(1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Toggle menu
+    document.getElementById('burger').addEventListener('click', function() {
+      const menu = document.getElementById('mobile-menu');
+      menu.classList.toggle('open');
+      const isOpen = menu.classList.contains('open');
+      this.innerHTML = isOpen ? `<i data-lucide="x" class="w-5 h-5"></i>` : `<i data-lucide="menu" class="w-5 h-5"></i>`;
+      lucide.createIcons();
+    });
+
+    // Sticky scroll nav bar
+    window.addEventListener('scroll', () => {
+      const nav = document.querySelector('nav');
+      if (window.scrollY > 50) {
+        nav.classList.add('scrolled');
+      } else {
+        nav.classList.remove('scrolled');
+      }
+    });
+
+    // Boot
+    window.addEventListener('load', () => {
+      AOS.init({ duration: 800, once: true });
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

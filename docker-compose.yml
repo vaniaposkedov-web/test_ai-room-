@@ -1,0 +1,29 @@
+# AIROOM backend в контейнере. Фронт (статика) остаётся на host-nginx,
+# который проксирует /api → 127.0.0.1:8717 (этот контейнер).
+#
+# Запуск:  cp server/.env.example server/.env && отредактировать → docker compose up -d --build
+services:
+  auth:
+    build: ./server
+    image: airoom-auth:latest
+    container_name: airoom-auth
+    restart: unless-stopped
+    env_file:
+      - ./server/.env          # секреты (JWT/ADMIN/ROBO/SMTP) — НЕ в образе, инжектятся при запуске
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8717"
+      DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:8717:8717"  # только localhost — наружу строго через nginx
+    volumes:
+      - airoom-data:/app/data  # персистентная sqlite-БД (переживает пересборку)
+    mem_limit: 1500m
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  airoom-data:

@@ -1,0 +1,2145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Мастер создания карточки — AIROOM</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <link href="https://unpkg.com/aos@2.3.4/dist/aos.css" rel="stylesheet">
+  <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #1c1c1c;
+      --bg-card: #242424;
+      --bg-card-hover: #2a2a2a;
+      --bg-input: #2e2e2e;
+      --accent: #F5C800;
+      --accent-hover: #e0b400;
+      --text: #ffffff;
+      --text-muted: rgba(255,255,255,0.55);
+      --text-dim: rgba(255,255,255,0.22);
+      --border: rgba(255,255,255,0.08);
+      --border-focus: rgba(245,200,0,0.5);
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      background-image: 
+        linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+      background-size: 50px 50px;
+      color: var(--text);
+      font-family: 'Onest', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding-bottom: 40px;
+    }
+
+    /* Фоновые свечения */
+    .glow-spot {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(245,200,0,0.04) 0%, rgba(245,200,0,0) 70%);
+      filter: blur(100px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .glow-spot-1 { width: 400px; height: 400px; top: 15%; left: -100px; }
+    .glow-spot-2 { width: 500px; height: 500px; top: 60%; right: -150px; }
+
+    /* Sticky Nav */
+    nav {
+      position: fixed;
+      top: 0; left: 0; width: 100%;
+      z-index: 1000;
+      background: transparent;
+      border-bottom: 1px solid transparent;
+      transition: all 0.4s ease;
+    }
+    nav.scrolled {
+      background: rgba(28,28,28,0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-container {
+      display: flex; align-items: center; justify-content: space-between;
+      max-width: 1200px; margin: 0 auto; padding: 20px 24px;
+      transition: padding 0.3s;
+    }
+    nav.scrolled .nav-container {
+      padding: 14px 24px;
+    }
+    .nav-left {
+      display: flex; align-items: center; gap: 20px;
+    }
+    .btn-back-nav {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 30px;
+      padding: 8px 16px;
+      color: var(--text-muted);
+      font-family: 'Onest';
+      font-size: 13px;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.25s;
+    }
+    .btn-back-nav:hover {
+      border-color: rgba(255,255,255,0.25);
+      color: var(--text);
+      background: rgba(255,255,255,0.08);
+    }
+    .logo {
+      font-family: 'Unbounded', sans-serif;
+      font-weight: 900;
+      font-size: 20px;
+      letter-spacing: -0.03em;
+      text-decoration: none;
+    }
+    .logo-ai { color: var(--accent); }
+    .logo-room { color: #ffffff; }
+
+    .nav-links {
+      display: flex; align-items: center; gap: 14px;
+    }
+    .btn-nav-trans {
+      background: transparent; border: none;
+      font-family: 'Onest'; font-size: 14px; color: var(--text-muted);
+      cursor: pointer; padding: 10px 16px; transition: color 0.2s;
+    }
+    .btn-nav-trans:hover { color: #fff; }
+    
+    .btn-nav-accent {
+      background: var(--accent); border: none;
+      border-radius: 30px; padding: 10px 20px;
+      font-family: 'Onest'; font-weight: 600; font-size: 13px; color: #111;
+      cursor: pointer; display: flex; align-items: center; gap: 6px;
+      transition: all 0.25s;
+    }
+    .btn-nav-accent:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    #burger {
+      display: none; background: transparent; border: none; color: var(--text);
+      cursor: pointer; padding: 4px;
+    }
+
+    /* Мобильное бургер меню */
+    .mobile-menu {
+      position: fixed; top: 64px; left: 0; width: 100%;
+      background: rgba(28,28,28,0.97);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; padding: 24px; gap: 16px;
+      z-index: 999; transform: translateY(-120%); transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .mobile-menu.open {
+      transform: translateY(0);
+    }
+    .mobile-menu .btn-nav-trans, .mobile-menu .btn-nav-accent {
+      width: 100%; justify-content: center;
+    }
+
+    /* Индикатор шагов */
+    .steps-container {
+      max-width: 820px; margin: 104px auto 32px;
+      position: relative; z-index: 10;
+    }
+    .steps-indicator {
+      display: flex; align-items: center; justify-content: center;
+      gap: 0; flex-wrap: nowrap; overflow-x: auto; padding: 0 16px;
+      scrollbar-width: none;
+    }
+    .steps-indicator::-webkit-scrollbar { display: none; }
+
+    .step { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 44px; }
+    .step-circle {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 2px solid var(--border); background: var(--bg-card);
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.4s ease; color: var(--text-muted);
+    }
+    .step-circle svg { width: 16px; height: 16px; }
+    
+    .step.active .step-circle {
+      border-color: var(--accent); background: rgba(245,200,0,0.12);
+      color: var(--accent); box-shadow: 0 0 0 4px rgba(245,200,0,0.1);
+    }
+    .step.completed .step-circle {
+      border-color: var(--accent); background: var(--accent); color: #111;
+    }
+    .step-label { font-family: 'Onest'; font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+    .step.active .step-label { color: var(--accent); font-weight: 600; }
+    .step.completed .step-label { color: var(--text-muted); }
+    
+    .step-line {
+      width: 48px; height: 2px; background: var(--border);
+      margin-bottom: 18px; position: relative; overflow: hidden; flex-shrink: 0;
+    }
+    .step-line::after {
+      content: ''; position: absolute; left: 0; top: 0;
+      height: 100%; width: 0%; background: var(--accent);
+      transition: width 0.5s ease;
+    }
+    .step-line.filled::after { width: 100%; }
+
+    /* Общие стили шагов */
+    .step-section {
+      width: 100%; position: relative; z-index: 10;
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid var(--border); border-radius: 50px;
+      padding: 8px 18px; font-size: 11px; font-family: 'Onest';
+      letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 16px;
+    }
+    .badge i, .badge svg {
+      width: 13px; height: 13px; color: var(--accent);
+    }
+    
+    h2 {
+      font-family: 'Unbounded', sans-serif;
+      font-weight: 700;
+      font-size: clamp(24px, 3.5vw, 36px);
+      line-height: 1.2;
+    }
+    .subtitle {
+      font-family: 'Onest', sans-serif;
+      font-size: 15px; color: var(--text-muted);
+      margin-top: 10px;
+    }
+
+    /* ШАГ 1: Загрузка */
+    #step-1 { max-width: 800px; margin: 0 auto; padding: 0 24px 80px; }
+    
+    /* Зона мульти-загрузки */
+    .upload-zone-wrapper { margin-top: 32px; }
+    
+    .upload-drop-area {
+      border: 2px dashed rgba(245,200,0,0.3);
+      border-radius: var(--radius);
+      background: rgba(245,200,0,0.03);
+      padding: 52px 40px;
+      cursor: pointer; text-align: center;
+      transition: all 0.3s;
+    }
+    .upload-drop-area:hover {
+      border-color: rgba(245,200,0,0.6);
+      background: rgba(245,200,0,0.06);
+    }
+    .upload-drop-area i {
+      color: var(--accent); opacity: 0.8; margin-bottom: 16px;
+    }
+    .upload-drop-area h4 {
+      font-family: 'Unbounded'; font-size: 15px; font-weight: 700; margin-bottom: 8px;
+    }
+    .upload-drop-area p {
+      font-size: 13px; color: var(--text-muted); line-height: 1.5;
+    }
+    .upload-drop-area .small-info {
+      font-size: 12px; color: var(--text-dim); margin-top: 4px;
+    }
+    .btn-select-files {
+      display: inline-block; background: var(--accent); color: #111;
+      border: none; border-radius: 10px; padding: 11px 26px;
+      font-family: 'Onest'; font-weight: 600; font-size: 14px; margin-top: 20px;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn-select-files:hover {
+      background: var(--accent-hover);
+    }
+
+    /* Ряд превью */
+    .images-preview-row {
+      display: none; gap: 12px; overflow-x: auto; padding: 4px 0 12px;
+      scrollbar-width: thin; scrollbar-color: rgba(245,200,0,0.3) transparent;
+      margin-top: 16px; align-items: center;
+    }
+    .photo-thumb {
+      flex-shrink: 0; width: 110px; height: 110px;
+      border-radius: 12px; overflow: hidden;
+      border: 2px solid var(--border); position: relative;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .photo-thumb.active {
+      border-color: var(--accent);
+    }
+    .photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .photo-thumb button {
+      position: absolute; top: 6px; right: 6px;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: rgba(0,0,0,0.85); border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: white; opacity: 0; transition: opacity 0.2s;
+      z-index: 5;
+    }
+    .photo-thumb:hover button { opacity: 1; }
+    .photo-thumb button:hover { background: #f00; }
+    
+    .add-more-card {
+      width: 110px; height: 110px; border: 2px dashed var(--border);
+      border-radius: 12px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 6px;
+      cursor: pointer; flex-shrink: 0; color: var(--text-muted);
+      transition: all 0.2s; background: var(--bg-card);
+    }
+    .add-more-card:hover {
+      border-color: rgba(245,200,0,0.3); color: var(--text);
+    }
+    .add-more-card span { font-size: 11px; font-weight: 500; }
+
+    .upload-counter {
+      margin-top: 12px; font-size: 12px; color: rgba(255,100,100,0.9);
+      display: flex; align-items: center; gap: 6px; font-weight: 500;
+    }
+    .upload-counter.valid {
+      color: var(--accent);
+    }
+
+    /* Референс */
+    .reference-zone { margin-top: 28px; }
+    .ref-label {
+      font-size: 13px; font-weight: 600; display: inline-flex;
+      align-items: center; gap: 8px; cursor: pointer; position: relative;
+    }
+    .tooltip-icon { color: var(--text-dim); transition: color 0.2s; }
+    .tooltip-icon:hover { color: var(--accent); }
+    .tooltip-box {
+      position: absolute; bottom: 120%; left: 0; width: 260px;
+      background: #111; border: 1px solid var(--border);
+      padding: 10px 12px; border-radius: 8px; font-size: 11px;
+      color: var(--text-muted); line-height: 1.4; pointer-events: none;
+      opacity: 0; transform: translateY(4px); transition: all 0.2s;
+      z-index: 100;
+    }
+    .ref-label:hover .tooltip-box { opacity: 1; transform: translateY(0); }
+
+    .ref-empty {
+      border: 2px dashed var(--border); border-radius: var(--radius);
+      background: var(--bg-card); padding: 32px; margin-top: 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      cursor: pointer; transition: all 0.3s;
+    }
+    .ref-empty:hover {
+      border-color: rgba(245,200,0,0.3); background: var(--bg-card-hover);
+    }
+    .ref-empty i { color: var(--text-dim); }
+    
+    .ref-filled {
+      display: none; margin-top: 12px; background: var(--bg-card);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px; align-items: center; gap: 16px;
+    }
+    .ref-filled img { width: 80px; height: 80px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); }
+    .ref-info { flex: 1; }
+    .ref-info h5 { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .ref-info button {
+       background: transparent; border: none; color: var(--text-muted);
+       font-size: 12px; text-decoration: underline; cursor: pointer;
+    }
+    .ref-info button:hover { color: var(--accent); }
+
+    .reference-modes {
+      display: none; gap: 12px; margin-top: 14px;
+    }
+    .btn-mode {
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 11px 20px; color: var(--text-muted); background: transparent;
+      font-family: 'Onest'; font-size: 14px; cursor: pointer; flex: 1;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: all 0.2s;
+    }
+    .btn-mode:hover { border-color: rgba(255,255,255,0.25); color: var(--text); }
+    .btn-mode.active {
+      border-color: var(--accent); color: var(--accent);
+      background: rgba(245,200,0,0.07);
+    }
+
+    /* Блок определения категории */
+    .category-analysis-block {
+      display: none; margin-top: 28px;
+    }
+    .separator { border-top: 1px solid var(--border); margin: 28px 0; }
+    .ai-analysis-header {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; font-family: 'Onest'; font-weight: 500;
+      text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted);
+    }
+    .spinner-small {
+      width: 14px; height: 14px; border: 2px solid rgba(245,200,0,0.15);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .category-fields {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted);
+    }
+    .form-group input, .form-group textarea, .form-group select {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 12px 14px; color: var(--text);
+      font-family: 'Onest'; font-size: 14px; outline: none; transition: border-color 0.25s;
+    }
+    .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+      border-color: var(--border-focus);
+    }
+    .ai-disclaimer {
+      font-size: 11px; color: var(--text-dim); text-align: center; margin-top: 10px;
+    }
+
+    /* Навигация мастера */
+    .wizard-footer {
+      margin-top: 40px; display: flex; justify-content: flex-end; align-items: center; gap: 14px;
+    }
+    .btn-wizard-next {
+      background: var(--accent); color: #111; border-radius: 14px;
+      padding: 15px 36px; font-family: 'Unbounded'; font-size: 14px;
+      font-weight: 700; border: none; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 10px;
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .btn-wizard-next:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(245,200,0,0.4);
+    }
+    .btn-wizard-next:disabled {
+      opacity: 0.35; cursor: not-allowed; pointer-events: none;
+    }
+
+    .btn-wizard-prev {
+      background: transparent; color: var(--text-muted);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 28px; font-family: 'Onest'; font-size: 14px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 10px;
+      transition: all 0.25s;
+    }
+    .btn-wizard-prev:hover {
+      border-color: rgba(255,255,255,0.25); color: var(--text);
+      background: rgba(255,255,255,0.02);
+    }
+
+    /* ШАГ 2: Параметры */
+    #step-2 { max-width: 800px; margin: 0 auto; padding: 0 24px 80px; display: none; }
+    .params-grid {
+      display: grid; gap: 14px; margin-top: 28px;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    /* ШАГ 3: SEO Текст */
+    #step-3 { max-width: 800px; margin: 0 auto; padding: 0 24px 80px; display: none; }
+    .seo-field-card {
+      margin-top: 24px; position: relative;
+    }
+    .seo-header-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .seo-lbl-group h4 { font-size: 14px; font-weight: 600; }
+    .seo-lbl-group p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    
+    .btn-ai-idea {
+      background: rgba(245,200,0,0.1); border: 1px solid rgba(245,200,0,0.22);
+      border-radius: 50px; padding: 6px 14px; font-size: 12px; color: var(--accent);
+      cursor: pointer; font-family: 'Onest'; display: inline-flex; align-items: center; gap: 6px;
+      transition: all 0.2s; white-space: nowrap;
+    }
+    .btn-ai-idea:hover {
+      background: rgba(245,200,0,0.18);
+    }
+    .seo-char-counter {
+      text-align: right; font-size: 11px; color: var(--text-dim); margin-top: 6px;
+    }
+    .seo-char-counter.critical { color: var(--accent); }
+
+    /* ШАГ 4: Параметры Фотографий */
+    #step-4 { max-width: 680px; margin: 0 auto; padding: 0 24px 80px; display: none; }
+    .settings-block { margin-top: 28px; }
+    .settings-lbl {
+      font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted);
+      margin-bottom: 12px; display: block;
+    }
+    .toggle-row {
+      display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 6px;
+    }
+    .toggle-btn {
+      min-width: 56px; height: 52px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--bg-input);
+      color: var(--text-muted); font-family: 'Unbounded'; font-size: 14px; font-weight: 700;
+      cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; position: relative; gap: 2px;
+    }
+    .toggle-btn:hover {
+      border-color: rgba(245,200,0,0.3); color: var(--text);
+    }
+    .toggle-btn.active {
+      border-color: var(--accent); background: rgba(245,200,0,0.1); color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(245,200,0,0.12);
+    }
+    .toggle-btn .badge-rec {
+      font-size: 8px; font-family: 'Onest'; color: var(--accent); font-weight: 500;
+      text-transform: uppercase;
+    }
+
+    /* ШАГ 5: Параметры Обложек */
+    #step-5 { max-width: 680px; margin: 0 auto; padding: 0 24px 80px; display: none; }
+    .info-banner {
+      background: rgba(245,200,0,0.05); border: 1px solid rgba(245,200,0,0.15);
+      border-radius: var(--radius); padding: 16px 20px; margin-top: 20px;
+      display: flex; align-items: flex-start; gap: 12px;
+    }
+    .info-banner i { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+    .info-banner p { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+
+    /* Логика экранов ожидания */
+    .loading-screen {
+      position: fixed; inset: 0; z-index: 2000;
+      background: var(--bg); display: none; flex-direction: column;
+      align-items: center; justify-content: center; gap: 24px;
+      padding: 32px;
+    }
+    .pulse-glow-icon {
+      width: 64px; height: 64px; color: var(--accent);
+      animation: pulse-glow 1.8s ease-in-out infinite;
+    }
+    @keyframes pulse-glow {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px rgba(245,200,0,0.3)); }
+      50% { transform: scale(1.15); filter: drop-shadow(0 0 22px rgba(245,200,0,0.7)); }
+    }
+    .loading-screen h3 { font-family: 'Unbounded'; font-size: 20px; text-align: center; }
+    .progress-track {
+      width: 280px; height: 4px; background: var(--border); border-radius: 4px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; width: 0%; background: var(--accent);
+      transition: width 0.1s linear;
+    }
+    .loading-status-text {
+      font-size: 13px; color: var(--text-muted); height: 20px; text-align: center;
+    }
+
+    /* ШАГ 6: Результаты */
+    #step-6 { max-width: 900px; margin: 0 auto; padding: 0 24px 100px; display: none; }
+    
+    .section-border {
+      border-top: 1px solid var(--border); margin: 40px 0;
+    }
+    .results-section-header {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      margin-bottom: 18px;
+    }
+    .results-section-header h3 { font-size: 17px; font-weight: 600; }
+    .results-section-header span { font-size: 12px; color: var(--text-muted); }
+
+    /* Сетки результатов */
+    .result-photos-grid {
+      display: grid; gap: 12px;
+    }
+    .result-photo {
+      border-radius: var(--radius); overflow: hidden;
+      background: var(--bg-card); border: 1px solid var(--border);
+      position: relative; transition: border-color 0.25s;
+    }
+    .result-photo:hover {
+      border-color: rgba(245,200,0,0.3);
+    }
+    /* Градиентные плейсхолдеры */
+    .shimmer-gradient-placeholder {
+      width: 100%; height: 100%; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 10px;
+      background: linear-gradient(135deg, #252525, #1f1f1f, #2a2a2a);
+      background-size: 300% 300%;
+      animation: gradientShift 5s ease infinite;
+    }
+    .shimmer-gradient-placeholder img {
+      width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0;
+    }
+    @keyframes gradientShift {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+    .shimmer-gradient-placeholder i {
+      color: var(--text-dim); opacity: 0.6; font-size: 32px; z-index: 1;
+    }
+    .shimmer-gradient-placeholder span {
+      font-size: 11px; color: var(--text-dim); z-index: 1; text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    
+    .ai-studio-badge {
+      position: absolute; top: 10px; left: 10px;
+      background: rgba(245,200,0,0.15); border: 1px solid rgba(245,200,0,0.4);
+      border-radius: 6px; padding: 3px 8px; font-size: 9px;
+      color: var(--accent); font-family: 'Unbounded'; font-weight: 700; z-index: 2;
+    }
+
+    /* Оверлеи */
+    .photo-hover-overlay {
+      position: absolute; inset: 0; background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(2px); display: flex; align-items: center;
+      justify-content: center; gap: 10px; opacity: 0;
+      transition: opacity 0.25s; z-index: 3;
+    }
+    .result-photo:hover .photo-hover-overlay {
+      opacity: 1;
+    }
+    
+    .btn-circle-action {
+      width: 38px; height: 38px; border-radius: 50%; border: none;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn-circle-action.primary {
+      background: var(--accent); color: #111;
+    }
+    .btn-circle-action.primary:hover {
+      background: var(--accent-hover); transform: scale(1.1);
+    }
+    .btn-circle-action.secondary {
+      background: rgba(255,255,255,0.1); color: #fff;
+    }
+    .btn-circle-action.secondary:hover {
+      background: rgba(255,255,255,0.2); transform: scale(1.1);
+    }
+
+    /* Кнопки под сеткой */
+    .action-row {
+      display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap;
+    }
+    .btn-action-main {
+      background: var(--accent); color: #111; border: none;
+      border-radius: 12px; padding: 12px 24px; font-weight: 600;
+      font-size: 13px; font-family: 'Onest'; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;
+    }
+    .btn-action-main:hover { background: var(--accent-hover); }
+    
+    .btn-action-outline {
+      background: transparent; color: var(--text); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 24px; font-weight: 500;
+      font-size: 13px; font-family: 'Onest'; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;
+    }
+    .btn-action-outline:hover {
+      border-color: rgba(255,255,255,0.25); background: rgba(255,255,255,0.02);
+    }
+
+    /* Рейтинг */
+    .rating-container {
+      display: flex; align-items: center; gap: 12px; margin-top: 14px;
+    }
+    .rating-label { font-size: 12px; color: var(--text-muted); }
+    .btn-rate {
+      background: transparent; border: 1px solid var(--border);
+      border-radius: 30px; padding: 6px 14px; font-size: 12px;
+      color: var(--text-muted); cursor: pointer; display: inline-flex;
+      align-items: center; gap: 6px; transition: all 0.2s;
+    }
+    .btn-rate:hover { border-color: rgba(255,255,255,0.25); color: var(--text); }
+    .btn-rate.active {
+      border-color: var(--accent); color: var(--accent); background: rgba(245,200,0,0.06);
+    }
+
+    /* Ряд обложек */
+    .covers-scroll-row {
+      display: flex; gap: 14px; overflow-x: auto; padding-bottom: 12px;
+      scrollbar-width: thin; scrollbar-color: rgba(245,200,0,0.3) transparent;
+    }
+    .cover-thumb-result {
+      flex-shrink: 0; width: 140px; border-radius: var(--radius);
+      border: 1px solid var(--border); cursor: pointer; position: relative;
+      overflow: hidden; transition: all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+    }
+    .cover-thumb-result:hover {
+      border-color: rgba(245,200,0,0.4); transform: scale(1.02);
+    }
+    .cover-bottom-tag {
+      position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.65); border-radius: 6px; padding: 3px 8px;
+      font-size: 9px; font-weight: 500; color: white; white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* SEO Карточки результатов */
+    .seo-result-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 24px; margin-top: 14px;
+      position: relative;
+    }
+    .seo-result-lbl {
+      font-size: 9px; font-weight: 600; letter-spacing: 0.1em; color: var(--text-muted);
+    }
+    .seo-result-txt {
+      font-size: 14px; line-height: 1.6; color: var(--text); margin-top: 10px;
+    }
+    .seo-result-txt.bold {
+      font-weight: 600; line-height: 1.5; font-size: 15px;
+    }
+    .btn-copy-result {
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 8px 16px; background: transparent; color: var(--text-muted);
+      font-family: 'Onest'; font-size: 12px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: all 0.2s; margin-top: 14px;
+    }
+    .btn-copy-result:hover {
+      border-color: rgba(255,255,255,0.22); color: var(--text);
+    }
+    .btn-copy-result i, .btn-copy-result svg { width: 13px; height: 13px; }
+    
+    .btn-copy-all-giant {
+      display: flex; margin: 24px auto 0;
+      border: 1px solid rgba(245,200,0,0.3); border-radius: 14px;
+      padding: 14px 32px; color: var(--accent); background: transparent;
+      font-family: 'Onest'; font-size: 14px; font-weight: 600; cursor: pointer;
+      align-items: center; gap: 8px; transition: all 0.2s;
+    }
+    .btn-copy-all-giant:hover {
+      background: rgba(245,200,0,0.08);
+    }
+
+    .final-navigation-block {
+      margin-top: 56px; display: flex; justify-content: center; gap: 14px;
+    }
+
+    /* Модальное окно просмотра обложки */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 3000;
+      background: rgba(0,0,0,0.88); backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; transition: opacity 0.3s; pointer-events: none;
+      padding: 24px;
+    }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    
+    .modal-content {
+      max-width: 90vw; max-height: 90vh; width: 420px;
+      border-radius: var(--radius); overflow: hidden; position: relative;
+      background: #252525; border: 1px solid var(--border);
+    }
+    .modal-top-bar {
+      position: absolute; top: 12px; right: 12px; z-index: 10;
+    }
+    .modal-close-btn {
+      width: 32px; height: 32px; border-radius: 50%; background: var(--accent);
+      color: #111; border: none; cursor: pointer; display: flex;
+      align-items: center; justify-content: center; transition: transform 0.2s;
+    }
+    .modal-close-btn:hover { transform: scale(1.1); }
+    
+    .modal-preview-box {
+      width: 100%; aspect-ratio: 9/16; background: #1a1a1a;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+    }
+    .modal-preview-box img {
+      width: 100%; height: 100%; object-fit: cover;
+    }
+    .modal-preview-box i { color: var(--text-dim); font-size: 40px; margin-bottom: 8px; }
+
+    /* Тосты */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 24px; display: flex; align-items: center; gap: 10px;
+      font-family: 'Onest'; font-size: 14px; color: var(--text);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4); opacity: 0; transition: all 0.35s;
+      pointer-events: none; z-index: 5000;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast i { color: var(--accent); }
+
+    /* Бутафорская таблица скелетонов */
+    .skeleton {
+      background: linear-gradient(90deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.04) 100%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s ease infinite;
+      border-radius: 8px;
+    }
+    .skeleton-label { height: 12px; width: 60px; margin-bottom: 8px; }
+    .skeleton-input { height: 44px; width: 100%; }
+    .skeleton-text { height: 14px; width: 100%; margin-bottom: 8px; border-radius: 4px; }
+    .skeleton-text.short { width: 50%; }
+    @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+
+    /* Адаптивность */
+    @media (max-width: 768px) {
+      .nav-links { display: none; }
+      #burger { display: flex; }
+      .params-grid { grid-template-columns: 1fr !important; }
+      .category-fields { grid-template-columns: 1fr !important; }
+      .final-navigation-block { flex-direction: column; align-items: stretch; }
+      .final-navigation-block button, .final-navigation-block a { width: 100%; justify-content: center; }
+    }
+    @media (max-width: 600px) {
+      .step-label { display: none; }
+      .step-line { width: 28px; }
+      .step-circle { width: 34px; height: 34px; }
+    }
+    @media (max-width: 480px) {
+      .step-line { width: 18px; }
+      .step-circle { width: 30px; height: 30px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Фоновые лучи -->
+  <div class="glow-spot glow-spot-1"></div>
+  <div class="glow-spot glow-spot-2"></div>
+
+  <!-- Навигация -->
+  <nav id="navbar">
+    <div class="nav-container">
+      <div class="nav-left">
+        <a class="btn-back-nav" href="/select.html">
+          <i data-lucide="arrow-left"></i> Назад
+        </a>
+        <a class="logo" href="/">
+          <span class="logo-ai">AI</span><span class="logo-room">ROOM</span>
+        </a>
+      </div>
+      <div class="nav-links">
+        <button class="btn-nav-trans" onclick="showToast('Вход в демо-режиме выполнен')">Войти</button>
+        <button class="btn-nav-accent" onclick="startResetFlow()">
+          <i data-lucide="sparkles"></i> Начать проект
+        </button>
+      </div>
+      <button id="burger">
+        <i data-lucide="menu"></i>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Мобильное меню -->
+  <div class="mobile-menu" id="mobile-menu">
+    <button class="btn-nav-trans" onclick="toggleMenu(); showToast('Вход в демо-режиме')">Войти</button>
+    <button class="btn-nav-accent" onclick="toggleMenu(); startResetFlow()">
+      <i data-lucide="sparkles"></i> Начать проект
+    </button>
+  </div>
+
+  <!-- Контейнер шагов -->
+  <div class="steps-container">
+    <div class="steps-indicator">
+      <!-- Шаг 1 -->
+      <div class="step active" id="indicator-step-1">
+        <div class="step-circle"><i data-lucide="upload"></i></div>
+        <span class="step-label">Фото</span>
+      </div>
+      <div class="step-line" id="line-step-1"></div>
+      
+      <!-- Шаг 2 -->
+      <div class="step" id="indicator-step-2">
+        <div class="step-circle"><i data-lucide="sliders"></i></div>
+        <span class="step-label">Параметры</span>
+      </div>
+      <div class="step-line" id="line-step-2"></div>
+
+      <!-- Шаг 3 -->
+      <div class="step" id="indicator-step-3">
+        <div class="step-circle"><i data-lucide="file-text"></i></div>
+        <span class="step-label">SEO текст</span>
+      </div>
+      <div class="step-line" id="line-step-3"></div>
+
+      <!-- Шаг 4 -->
+      <div class="step" id="indicator-step-4">
+        <div class="step-circle"><i data-lucide="camera"></i></div>
+        <span class="step-label">Настройки фото</span>
+      </div>
+      <div class="step-line" id="line-step-4"></div>
+
+      <!-- Шаг 5 -->
+      <div class="step" id="indicator-step-5">
+        <div class="step-circle"><i data-lucide="layout"></i></div>
+        <span class="step-label">Обложки</span>
+      </div>
+      <div class="step-line" id="line-step-5"></div>
+
+      <!-- Шаг 6 -->
+      <div class="step" id="indicator-step-6">
+        <div class="step-circle"><i data-lucide="check-circle"></i></div>
+        <span class="step-label">Результат</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ШАГ 1: Загрузка фото -->
+  <section class="step-section" id="step-1">
+    <div class="badge">
+      <i data-lucide="upload-cloud"></i> ЗАГРУЗКА ФОТО
+    </div>
+    <h2>Загрузите фото товара</h2>
+    <p class="subtitle">Минимум 3 ракурса — нейросеть соберёт полную карточку</p>
+
+    <!-- Зона загрузки -->
+    <div class="upload-zone-wrapper">
+      <div class="upload-drop-area" id="drop-zone" onclick="document.getElementById('upload-product').click()">
+        <i data-lucide="images" style="width: 52px; height: 52px;"></i>
+        <h4>Загрузите 3 и более фото товара</h4>
+        <p>Разные ракурсы: спереди, сзади, сбоку, детали</p>
+        <p class="small-info">JPG, PNG, WEBP · до 20 МБ каждое</p>
+        <button class="btn-select-files">Выбрать файлы</button>
+        <input type="file" accept="image/*" multiple id="upload-product" style="display:none" onchange="handleProductUpload(event)">
+      </div>
+
+      <!-- Ряд превью -->
+      <div class="images-preview-row" id="photo-preview-row">
+        <!-- Будет заполняться из JS -->
+      </div>
+
+      <div class="upload-counter" id="photo-counter">
+        Нужно загрузить еще минимум 3 фотографии
+      </div>
+    </div>
+
+    <!-- Референс -->
+    <div class="reference-zone">
+      <label class="ref-label">
+        Референс (необязательно)
+        <i data-lucide="help-circle" class="tooltip-icon"></i>
+        <div class="tooltip-box">Фото карточки которая вам нравится — стиль съёмки, фон, модель</div>
+      </label>
+
+      <!-- Пустая зона референса -->
+      <div class="ref-empty" id="ref-drop-zone" onclick="document.getElementById('upload-ref').click()">
+        <i data-lucide="image-plus" style="width: 36px; height: 36px;"></i>
+        <p>Добавить референс</p>
+        <input type="file" accept="image/*" id="upload-ref" style="display:none" onchange="handleRefUpload(event)">
+      </div>
+
+      <!-- Заполненный референс -->
+      <div class="ref-filled" id="ref-preview-box">
+        <img id="ref-img-tag" src="" alt="Референс">
+        <div class="ref-info">
+          <h5 id="ref-filename">reference.jpg</h5>
+          <button onclick="resetRef()">Сбросить</button>
+        </div>
+      </div>
+
+      <!-- Кнопки режимов референса -->
+      <div class="reference-modes" id="ref-modes-row">
+        <button class="btn-mode" id="btn-mode-model" onclick="setRefMode('model')">
+          <i data-lucide="user-round-check"></i> Копия модели
+        </button>
+        <button class="btn-mode active" id="btn-mode-inspire" onclick="setRefMode('inspire')">
+          <i data-lucide="sparkles"></i> Вдохновиться
+        </button>
+      </div>
+    </div>
+
+    <!-- AI Определение категории -->
+    <div class="category-analysis-block" id="category-analysis-block">
+      <div class="separator"></div>
+      <div class="ai-analysis-header">
+        <span id="ai-status-text">AI определяет товар</span>
+        <div class="spinner-small" id="ai-spinner"></div>
+        <i data-lucide="check-circle" id="ai-check-icon" style="display: none; color: var(--accent); width: 14px; height: 14px;"></i>
+      </div>
+
+      <div class="category-fields">
+        <div class="form-group">
+          <label>Категория товара</label>
+          <input type="text" id="ai-category" oninput="state.category = this.value">
+        </div>
+        <div class="form-group">
+          <label>Тип товара</label>
+          <input type="text" id="ai-type" oninput="state.categoryType = this.value">
+        </div>
+      </div>
+      <div class="ai-disclaimer">AI определил автоматически — отредактируйте при необходимости</div>
+    </div>
+
+    <!-- Футер первого шага -->
+    <div class="wizard-footer">
+      <button class="btn-wizard-next" id="btn-step1-next" disabled onclick="goToStep(2)">
+        Далее — Параметры <i data-lucide="arrow-right"></i>
+      </button>
+    </div>
+  </section>
+
+  <!-- ШАГ 2: Характеристики товара -->
+  <section class="step-section" id="step-2">
+    <div class="badge">
+      <i data-lucide="cpu"></i> AI АНАЛИЗИРУЕТ
+    </div>
+    <h2>Параметры товара</h2>
+    <p class="subtitle">AI извлёк характеристики — проверьте и дополните</p>
+
+    <!-- Сетка параметров -->
+    <div id="params-container">
+      <!-- Скелетоны или поля будут рендериться динамически -->
+    </div>
+
+    <div class="wizard-footer" style="justify-content: space-between;">
+      <button class="btn-wizard-prev" onclick="goToStep(1)">
+        <i data-lucide="arrow-left"></i> Назад
+      </button>
+      <button class="btn-wizard-next" onclick="goToStep(3)">
+        Далее — SEO текст <i data-lucide="arrow-right"></i>
+      </button>
+    </div>
+  </section>
+
+  <!-- ШАГ 3: SEO Описание -->
+  <section class="step-section" id="step-3">
+    <div class="badge">
+      <i data-lucide="file-text"></i> SEO ОПТИМИЗАЦИЯ
+    </div>
+    <h2>SEO-описание товара</h2>
+    <p class="subtitle">AI проанализировал конкурентов на WB и Ozon и подготовил текст</p>
+
+    <div id="seo-container">
+      <!-- Скелетоны или поля -->
+    </div>
+
+    <div class="wizard-footer" style="justify-content: space-between;">
+      <button class="btn-wizard-prev" onclick="goToStep(2)">
+        <i data-lucide="arrow-left"></i> Назад
+      </button>
+      <button class="btn-wizard-next" onclick="goToStep(4)">
+        Далее — Фотографии <i data-lucide="arrow-right"></i>
+      </button>
+    </div>
+  </section>
+
+  <!-- ШАГ 4: Настройки Фотографии -->
+  <section class="step-section" id="step-4">
+    <div class="badge">
+      <i data-lucide="camera"></i> НАСТРОЙКИ ФОТО
+    </div>
+    <h2>Параметры фотографий</h2>
+    <p class="subtitle">Выберите количество, формат и качество</p>
+
+    <!-- Количества -->
+    <div class="settings-block">
+      <span class="settings-lbl">Количество фотографий</span>
+      <div class="toggle-row" id="photo-count-row">
+        <!-- Рендерится из JS -->
+      </div>
+    </div>
+
+    <!-- Формат кадра -->
+    <div class="settings-block">
+      <span class="settings-lbl">Формат кадра</span>
+      <div class="toggle-row" id="photo-ratio-row">
+        <!-- Рендерится из JS -->
+      </div>
+    </div>
+
+    <!-- Разрешение -->
+    <div class="settings-block">
+      <span class="settings-lbl">Разрешение</span>
+      <div class="toggle-row" id="photo-quality-row">
+        <!-- Рендерится из JS -->
+      </div>
+    </div>
+
+    <div class="wizard-footer" style="justify-content: space-between;">
+      <button class="btn-wizard-prev" onclick="goToStep(3)">
+        <i data-lucide="arrow-left"></i> Назад
+      </button>
+      <button class="btn-wizard-next" onclick="goToStep(5)">
+        Далее — Обложки <i data-lucide="arrow-right"></i>
+      </button>
+    </div>
+  </section>
+
+  <!-- ШАГ 5: Параметры Обложек -->
+  <section class="step-section" id="step-5">
+    <div class="badge">
+      <i data-lucide="layout"></i> НАСТРОЙКИ ОБЛОЖЕК
+    </div>
+    <h2>Параметры обложек</h2>
+    <p class="subtitle">Обложки создаются на основе данных товара и SEO-описания</p>
+
+    <div class="info-banner">
+      <i data-lucide="info"></i>
+      <p>AI создаст обложки на основе описания товара, SEO-названия и характеристик, которые вы указали ранее</p>
+    </div>
+
+    <!-- Количество обложек -->
+    <div class="settings-block">
+      <span class="settings-lbl">Количество обложек</span>
+      <div class="toggle-row" id="cover-count-row">
+        <!-- JS -->
+      </div>
+    </div>
+
+    <!-- Формат обложки -->
+    <div class="settings-block">
+      <span class="settings-lbl">Формат обложки</span>
+      <div class="toggle-row" id="cover-ratio-row">
+        <!-- JS -->
+      </div>
+    </div>
+
+    <!-- Разрешение -->
+    <div class="settings-block">
+      <span class="settings-lbl">Разрешение</span>
+      <div class="toggle-row" id="cover-quality-row">
+        <!-- JS -->
+      </div>
+    </div>
+
+    <div class="wizard-footer" style="justify-content: space-between; margin-top: 48px;">
+      <button class="btn-wizard-prev" onclick="goToStep(4)">
+        <i data-lucide="arrow-left"></i> Назад
+      </button>
+      <button class="btn-wizard-next" id="btn-generate" onclick="triggerCompilation()" style="background: var(--accent); color: #111;">
+        Сгенерировать карточку <i data-lucide="sparkles"></i>
+      </button>
+    </div>
+  </section>
+
+  <!-- ЛОАДЕР СТУДИИ -->
+  <div class="loading-screen" id="loading-screen">
+    <i data-lucide="sparkles" class="pulse-glow-icon"></i>
+    <h3 id="loading-title">Создаём вашу карточку...</h3>
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    <div class="loading-status-text" id="loading-status-text">Инициализация генерации...</div>
+  </div>
+
+  <!-- ШАГ 6: Результаты -->
+  <section class="step-section" id="step-6">
+    <div style="text-align: center; margin-bottom: 32px;">
+      <div class="badge" style="margin: 0 auto 16px;">
+        <i data-lucide="check-circle"></i> КАРТОЧКА ГОТОВА
+      </div>
+      <h2>Ваша карточка готова</h2>
+    </div>
+
+    <!-- СЕКЦИЯ: Фотографии товара -->
+    <div class="results-section-header">
+      <h3>Фотографии товара</h3>
+      <span id="result-photo-meta">3 фото · 2К</span>
+    </div>
+
+    <!-- Сетка фотографий -->
+    <div class="result-photos-grid" id="result-photos-grid">
+      <!-- Рендерится динамически -->
+    </div>
+
+    <div class="action-row">
+      <button class="btn-action-main" onclick="showToast('Все фотографии сохранены в загрузки!', 'download')">
+        <i data-lucide="download"></i> Скачать все фото
+      </button>
+      <button class="btn-action-outline" onclick="showToast('Ссылка на полноразмерные оригиналы скопирована!', 'share-2')">
+        <i data-lucide="share-2"></i> Поделиться
+      </button>
+    </div>
+
+    <div class="rating-container">
+      <span class="rating-label">Качество фото:</span>
+      <button class="btn-rate" id="rate-photo-up" onclick="rateResult('photo', true)">
+        <i data-lucide="thumbs-up"></i> Отлично
+      </button>
+      <button class="btn-rate" id="rate-photo-down" onclick="rateResult('photo', false)">
+        <i data-lucide="thumbs-down"></i> Переделать
+      </button>
+    </div>
+
+    <div class="section-border"></div>
+
+    <!-- СЕКЦИЯ: Обложки -->
+    <div class="results-section-header">
+      <h3>Обложки карточки</h3>
+      <span id="result-cover-meta">2 обложки · 9:16</span>
+    </div>
+
+    <!-- Карусель/Ряд обложек -->
+    <div class="covers-scroll-row" id="result-covers-row">
+      <!-- Рендерится динамически из JS -->
+    </div>
+
+    <div class="action-row">
+      <button class="btn-action-main" onclick="showToast('Пакет обложек маркетплейса успешно скачан!', 'download')">
+        <i data-lucide="download"></i> Скачать обложки
+      </button>
+      <button class="btn-action-outline" onclick="showToast('Ссылка на макеты обложек получена!', 'share-2')">
+        <i data-lucide="share-2"></i> Поделиться
+      </button>
+    </div>
+
+    <div class="rating-container">
+      <span class="rating-label">Дизайн обложек:</span>
+      <button class="btn-rate" id="rate-cover-up" onclick="rateResult('cover', true)">
+        <i data-lucide="thumbs-up"></i> Отлично
+      </button>
+      <button class="btn-rate" id="rate-cover-down" onclick="rateResult('cover', false)">
+        <i data-lucide="thumbs-down"></i> Переделать
+      </button>
+    </div>
+
+    <div class="section-border"></div>
+
+    <!-- СЕКЦИЯ: SEO Тексты -->
+    <div class="results-section-header">
+      <h3>SEO-описание</h3>
+      <span>Оптимизировано под Wildberries, Ozon и Яндекс Маркет</span>
+    </div>
+
+    <!-- Название -->
+    <div class="seo-result-card">
+      <span class="seo-result-lbl">SEO Название</span>
+      <p class="seo-result-txt bold" id="result-seo-title">—</p>
+      <button class="btn-copy-result" onclick="copyIndividualText('result-seo-title', this)">
+        <i data-lucide="copy"></i> Копировать название
+      </button>
+    </div>
+
+    <!-- Короткое описание -->
+    <div class="seo-result-card">
+      <span class="seo-result-lbl">Короткое описание</span>
+      <p class="seo-result-txt" id="result-seo-short">—</p>
+      <button class="btn-copy-result" onclick="copyIndividualText('result-seo-short', this)">
+        <i data-lucide="copy"></i> Копировать
+      </button>
+    </div>
+
+    <!-- Полное описание -->
+    <div class="seo-result-card">
+      <span class="seo-result-lbl">Полное SEO описание</span>
+      <p class="seo-result-txt" id="result-seo-full">—</p>
+      <button class="btn-copy-result" onclick="copyIndividualText('result-seo-full', this)">
+        <i data-lucide="copy"></i> Копировать всё описание
+      </button>
+    </div>
+
+    <p style="font-size: 11px; color: var(--text-dim); text-align: center; margin-top: 16px;">
+      Текст оптимизирован по ключевым запросам Wildberries и Ozon
+    </p>
+
+    <!-- Огромная кнопка "Скопировать всё" -->
+    <button class="btn-copy-all-giant" onclick="copyAllSEOPackage(this)">
+      <i data-lucide="clipboard-copy"></i> Скопировать весь SEO пакет в буфер
+    </button>
+
+    <!-- Финальные опции -->
+    <div class="final-navigation-block">
+      <a class="btn-wizard-prev" style="text-decoration: none;" href="/">
+        <i data-lucide="home"></i> Вернуться на главную
+      </a>
+      <button class="btn-wizard-next" onclick="startResetFlow()">
+        <i data-lucide="plus"></i> Создать ещё
+      </button>
+    </div>
+  </section>
+
+  <!-- Модальное превью -->
+  <div class="modal-overlay" id="modal-viewer">
+    <div class="modal-content">
+      <div class="modal-top-bar">
+        <button class="modal-close-btn" onclick="closeModalViewer()">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-preview-box">
+        <img id="modal-img-tag" src="" alt="Детальное превью" style="display: none;">
+        <div id="modal-placeholder-el">
+          <i data-lucide="image"></i>
+          <span>Оригинальное изображение</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Всплывающий тост -->
+  <div class="toast" id="system-toast">
+    <i data-lucide="check" id="toast-icon"></i>
+    <span id="toast-message">Действие успешно!</span>
+  </div>
+
+  <!-- JavaScript Скрипты -->
+  <script>
+    // Инициализации библиотек
+    lucide.createIcons();
+    AOS.init({ duration: 680, once: true, offset: 40 });
+
+    // Состояние приложения
+    const state = {
+      currentStep: 1,
+      productPhotos: [], // Массив { url, id }
+      refPhoto: null,    // Ссылка на референс
+      refMode: 'inspire',
+      category: '',
+      categoryType: '',
+      detectedCategoryKey: 'clothing',
+      params: {},
+      seoTitle: '',
+      seoShort: '',
+      seoFull: '',
+      photoCount: 3,
+      photoFormat: '3:4',
+      photoQuality: '2К',
+      coverCount: 2,
+      coverFormat: '9:16',
+      coverQuality: '2К'
+    };
+
+    // Наборы характеристик по умолчанию
+    const paramSets = {
+      clothing: [
+        { label: "Тип кроя", value: "Приталенный" },
+        { label: "Длина", value: "Миди" },
+        { label: "Тип рукава", value: "Длинный" },
+        { label: "Длина рукава", value: "До запястья" },
+        { label: "Тип выреза", value: "V-образный" },
+        { label: "Посадка", value: "Высокая" },
+        { label: "Материал", value: "100% полиэстер" },
+        { label: "Застёжка", value: "Молния сзади" },
+        { label: "Сезон", value: "Демисезон" },
+        { label: "Цвет", value: "Чёрный" },
+        { label: "Уход", value: "Машинная стирка 30°" },
+        { label: "Страна", value: "Китай" }
+      ],
+      electronics: [
+        { label: "Тип", value: "Смартфон" },
+        { label: "Диагональ экрана", value: "6.7\"" },
+        { label: "ОС", value: "Android 14" },
+        { label: "Процессор", value: "Snapdragon 8 Gen 3" },
+        { label: "ОЗУ", value: "12 ГБ" },
+        { label: "Память", value: "256 ГБ" },
+        { label: "Камера", value: "200 МП" },
+        { label: "АКБ", value: "5000 мАч" },
+        { label: "Цвет", value: "Чёрный титан" },
+        { label: "Вес", value: "228 г" },
+        { label: "Материал корпуса", value: "Алюминий + стекло" },
+        { label: "5G", value: "Да" }
+      ],
+      toys: [
+        { label: "Тип", value: "Конструктор" },
+        { label: "Кол-во деталей", value: "1024" },
+        { label: "Возраст", value: "6+" },
+        { label: "Материал", value: "ABS пластик" },
+        { label: "Тема", value: "Космос" },
+        { label: "Размер сборки", value: "32×28×18 см" },
+        { label: "Вес", value: "0.8 кг" },
+        { label: "Страна", value: "Дания" },
+        { label: "Сертификат", value: "CE / ГОСТ" },
+        { label: "Цвет", value: "Разноцветный" },
+        { label: "Сложность", value: "Средняя" },
+        { label: "В комплекте", value: "Инструкция RU" }
+      ],
+      home: [
+        { label: "Материал", value: "МДФ + шпон дуба" },
+        { label: "Размеры", value: "120×60×75 см" },
+        { label: "Цвет", value: "Натуральный дуб" },
+        { label: "Стиль", value: "Скандинавский" },
+        { label: "Вес", value: "18 кг" },
+        { label: "Покрытие", value: "Лаковое" },
+        { label: "Нагрузка", value: "80 кг" },
+        { label: "Сборка", value: "Требуется" },
+        { label: "Комплектация", value: "Фурнитура в комплекте" }
+      ],
+      sport: [
+        { label: "Тип", value: "Беговые кроссовки" },
+        { label: "Материал верха", value: "Сетчатый текстиль" },
+        { label: "Подошва", value: "EVA" },
+        { label: "Сезон", value: "Всесезонные" },
+        { label: "Пол", value: "Унисекс" },
+        { label: "Размерный ряд", value: "36-46" },
+        { label: "Вес пары", value: "480 г" },
+        { label: "Цвет", value: "Чёрный/белый" },
+        { label: "Технология", value: "AirCushion" }
+      ]
+    };
+
+    // SEO Заготовки по умолчанию
+    const seoData = {
+      clothing: {
+        title: "Платье женское летнее миди с V-образным вырезом приталенное нарядное вечернее",
+        short: "Стильное платье миди с V-образным вырезом. Приталенный крой подчёркивает фигуру. Подходит для офиса и вечерних выходов.",
+        full: "Элегантное платье миди создано для современной женщины, которая ценит стиль и комфорт.\n\n✦ Приталенный крой акцентирует талию и подчёркивает женственность силуэта.\n✦ Качественный полиэстер сохраняет форму после многократных стирок.\n✦ V-образный вырез добавляет утончённости образу.\n✦ Молния сзади обеспечивает удобное надевание.\n✦ Подходит для офиса, выходов в ресторан и вечерних мероприятий.\n\nСтирка при 30°C, не отжимать."
+      },
+      electronics: {
+        title: "Смартфон Android 256 ГБ 12 ГБ ОЗУ 5G камера 200МП быстрая зарядка",
+        short: "Флагманский смартфон с камерой 200 МП и процессором Snapdragon 8 Gen 3. До 2 суток без зарядки.",
+        full: "Флагманский смартфон нового поколения для тех, кто не идёт на компромисс.\n\n✦ Процессор Snapdragon 8 Gen 3 — скорость без нагрева.\n✦ Камера 200 МП с ночным режимом и оптической стабилизацией.\n✦ 12 ГБ ОЗУ — плавная работа с любыми приложениями.\n✦ АКБ 5000 мАч с зарядкой 120 Вт — от 0 до 100% за 15 минут.\n✦ Дисплей 6.7\" AMOLED 144 Гц — кинематографичная картинка.\n\nВ комплекте: зарядное устройство, кабель USB-C, защитное стекло."
+      },
+      toys: {
+        title: "Конструктор детский развивающий космос 1024 детали 6+ подарок мальчику",
+        short: "Развивающий конструктор с 1024 деталями. Тренирует моторику и логику. Сертифицирован по стандарту CE.",
+        full: "Конструктор «Космос» — лучший подарок для юного исследователя.\n\n✦ 1024 детали высокой точности из безопасного ABS-пластика.\n✦ Развивает моторику, пространственное мышление и усердие.\n✦ Сертифицирован по стандартам CE и ГОСТ — безопасен для детей от 6 лет.\n✦ Инструкция на русском языке с пошаговыми иллюстрациями.\n✦ Готовая модель украсит детскую комнату или рабочий стол.\n\nПодходит для совместной сборки всей семьёй."
+      },
+      home: {
+        title: "Стол обеденный деревянный МДФ шпон дуба скандинавский стиль 120х60",
+        short: "Обеденный стол из натурального шпона дуба. Скандинавский стиль, нагрузка до 80 кг. Простая сборка.",
+        full: "Обеденный стол в скандинавском стиле — центр вашей столовой.\n\n✦ Массив МДФ со шпоном натурального дуба — тепло и естественность.\n✦ Лаковое покрытие защищает от царапин и влаги.\n✦ Нагрузка до 80 кг — надёжная конструкция на годы.\n✦ Размер 120×60 см — идеален для кухни или гостиной.\n✦ Лаконичный дизайн вписывается в любой интерьер.\n\nПростая сборка за 20 минут. Вся фурнитура включена."
+      },
+      sport: {
+        title: "Кроссовки беговые унисекс амортизация EVA лёгкие дышащие 36-46 размер",
+        short: "Беговые кроссовки с технологией AirCushion. Дышащий верх из сетчатого текстиля. Для асфальта и треков.",
+        full: "Беговые кроссовки для ежедневных тренировок и активного отдыха.\n\n✦ Технология AirCushion гасит ударную нагрузку на суставы.\n✦ Сетчатый верх обеспечивает вентиляцию и лёгкость (480 г пара).\n✦ Подошва EVA не скользит на мокром асфальте и грунте.\n✦ Широкий размерный ряд 36–46 — для всей семьи.\n✦ Подходит для бега, фитнеса и повседневной носки.\n\nУход: протирать влажной тканью."
+      }
+    };
+
+    // Скролл-эффект для Navbar
+    window.addEventListener('scroll', () => {
+      document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 50);
+    });
+
+    // Бургер-меню
+    document.getElementById('burger').addEventListener('click', () => {
+      toggleMenu();
+    });
+
+    function toggleMenu() {
+      const menu = document.getElementById('mobile-menu');
+      menu.classList.toggle('open');
+    }
+
+    // Первоначальные анимации на Шаге 1
+    gsap.from("#step-1 .badge", { y: -12, opacity: 0, duration: 0.5, delay: 0.1 });
+    gsap.from("#step-1 h2", { y: 20, opacity: 0, duration: 0.6, delay: 0.3 });
+    gsap.from("#step-1 .subtitle", { y: 16, opacity: 0, duration: 0.5, delay: 0.45 });
+
+    // === ШАГ 1: Upload фото ===
+    function handleProductUpload(event) {
+      const files = event.target.files;
+      if (!files.length) return;
+      
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const url = URL.createObjectURL(file);
+        state.productPhotos.push({
+          id: Date.now() + Math.random().toString(36).substr(2, 5),
+          url: url
+        });
+      }
+      
+      renderPreviews();
+      checkPhotosLimit();
+
+      // Запустить AI Определение при первой загрузке
+      if (state.productPhotos.length > 0 && !state.category) {
+        setTimeout(() => {
+          startAIAnalysis();
+        }, 1200);
+      }
+    }
+
+    function renderPreviews() {
+      const row = document.getElementById('photo-preview-row');
+      row.style.display = 'flex';
+      
+      row.innerHTML = '';
+      state.productPhotos.forEach((photo, idx) => {
+        const parsedClass = idx === 0 ? 'photo-thumb active' : 'photo-thumb';
+        const div = document.createElement('div');
+        div.className = parsedClass;
+        div.innerHTML = `
+          <img src="${photo.url}" alt="Превью">
+          <button onclick="removePhoto('${photo.id}', event)"><i data-lucide="x"></i></button>
+        `;
+        row.appendChild(div);
+      });
+
+      // Карточка "Добавить ещё"
+      const addMore = document.createElement('div');
+      addMore.className = 'add-more-card';
+      addMore.onclick = () => document.getElementById('upload-product').click();
+      addMore.innerHTML = `
+        <i data-lucide="plus"></i>
+        <span>Ещё фото</span>
+      `;
+      row.appendChild(addMore);
+      lucide.createIcons();
+    }
+
+    function removePhoto(id, e) {
+      e.stopPropagation();
+      state.productPhotos = state.productPhotos.filter(p => p.id !== id);
+      if (state.productPhotos.length === 0) {
+        document.getElementById('photo-preview-row').style.display = 'none';
+      } else {
+        renderPreviews();
+      }
+      checkPhotosLimit();
+    }
+
+    function checkPhotosLimit() {
+      const counter = document.getElementById('photo-counter');
+      const nextBtn = document.getElementById('btn-step1-next');
+      const count = state.productPhotos.length;
+      
+      if (count >= 3) {
+        counter.className = 'upload-counter valid';
+        counter.innerHTML = `<i data-lucide="check"></i> Загружено ${count} фото — достаточно для создания карточки`;
+        nextBtn.removeAttribute('disabled');
+      } else {
+        counter.className = 'upload-counter';
+        counter.innerHTML = `Загружено: ${count} фото. Нужно загрузить еще минимум ${3 - count}`;
+        nextBtn.setAttribute('disabled', 'true');
+      }
+      lucide.createIcons();
+    }
+
+    // === РЕФЕРЕНС ===
+    function handleRefUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      state.refPhoto = URL.createObjectURL(file);
+      
+      document.getElementById('ref-drop-zone').style.display = 'none';
+      const refBox = document.getElementById('ref-preview-box');
+      refBox.style.display = 'flex';
+      document.getElementById('ref-img-tag').src = state.refPhoto;
+      document.getElementById('ref-filename').innerText = file.name;
+      document.getElementById('ref-modes-row').style.display = 'flex';
+    }
+
+    function resetRef() {
+      state.refPhoto = null;
+      document.getElementById('ref-drop-zone').style.display = 'flex';
+      document.getElementById('ref-preview-box').style.display = 'none';
+      document.getElementById('ref-modes-row').style.display = 'none';
+      document.getElementById('upload-ref').value = '';
+    }
+
+    function setRefMode(mode) {
+      state.refMode = mode;
+      document.getElementById('btn-mode-model').classList.toggle('active', mode === 'model');
+      document.getElementById('btn-mode-inspire').classList.toggle('active', mode === 'inspire');
+    }
+
+    // === AI АНАЛИЗ ГРУППЫ ===
+    function startAIAnalysis() {
+      const block = document.getElementById('category-analysis-block');
+      block.style.display = 'block';
+      gsap.from(block, { y: 16, opacity: 0, duration: 0.5 });
+
+      const categoriesList = ['clothing', 'electronics', 'toys', 'home', 'sport'];
+      const currentLabelMap = {
+        clothing: ["Женская одежда", "Платье"],
+        electronics: ["Электроника", "Смартфон"],
+        toys: ["Игрушки и хобби", "Конструктор LEGO"],
+        home: ["Товары для дома", "Настольная лампа"],
+        sport: ["Спортивные товары", "Беговые кроссовки"]
+      };
+
+      const randomCat = categoriesList[Math.floor(Math.random() * categoriesList.length)];
+      state.detectedCategoryKey = randomCat;
+
+      // Симулируем думание AI
+      setTimeout(() => {
+        document.getElementById('ai-spinner').style.display = 'none';
+        document.getElementById('ai-check-icon').style.display = 'inline-block';
+        document.getElementById('ai-status-text').innerText = 'AI определил товар';
+
+        const catInput = document.getElementById('ai-category');
+        const typeInput = document.getElementById('ai-type');
+
+        catInput.value = currentLabelMap[randomCat][0];
+        typeInput.value = currentLabelMap[randomCat][1];
+        
+        state.category = currentLabelMap[randomCat][0];
+        state.categoryType = currentLabelMap[randomCat][1];
+      }, 1400);
+    }
+
+    // === ПЕРЕКЛЮЧЕНИЯ ШАГОВ ===
+    function goToStep(n) {
+      const currentSelector = `#step-${state.currentStep}`;
+      const nextSelector = `#step-${n}`;
+
+      // Скрываем текущий шаг
+      gsap.to(currentSelector, {
+        x: -40, opacity: 0, duration: 0.35, onComplete: () => {
+          document.querySelector(currentSelector).style.display = 'none';
+          
+          // Показываем следующий шаг
+          const nextEl = document.querySelector(nextSelector);
+          nextEl.style.display = 'block';
+          gsap.fromTo(nextSelector, 
+            { x: 40, opacity: 0 },
+            { x: 0, opacity: 1, duration: 0.4 }
+          );
+
+          state.currentStep = n;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+
+      updateStepIndicator(n);
+
+      if (n === 2) {
+        triggerStep2Structure();
+      } else if (n === 3) {
+        triggerStep3Structure();
+      } else if (n === 4) {
+        renderStep4Controls();
+      } else if (n === 5) {
+        renderStep5Controls();
+      }
+    }
+
+    function updateStepIndicator(n) {
+      for (let i = 1; i <= 6; i++) {
+        const stepInd = document.getElementById(`indicator-step-${i}`);
+        const stepLine = document.getElementById(`line-step-${i}`);
+
+        if (i < n) {
+          stepInd.className = 'step completed';
+          if (stepLine) stepLine.className = 'step-line filled';
+        } else if (i === n) {
+          stepInd.className = 'step active';
+          if (stepLine) stepLine.className = 'step-line';
+        } else {
+          stepInd.className = 'step';
+          if (stepLine) stepLine.className = 'step-line';
+        }
+      }
+    }
+
+    // === ШАГ 2: Рендеринг параметров ===
+    function triggerStep2Structure() {
+      const container = document.getElementById('params-container');
+      container.innerHTML = `
+        <div class="params-grid">
+          ${Array(6).fill().map(() => `
+            <div class="param-field">
+              <div class="skeleton skeleton-label"></div>
+              <div class="skeleton skeleton-input"></div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      // Ставим таймер 1.0s скелетона, а потом рендерим реальные поля
+      setTimeout(() => {
+        const key = state.detectedCategoryKey || 'clothing';
+        const list = paramSets[key];
+        
+        let html = '<div class="params-grid">';
+        list.forEach((param, id) => {
+          html += `
+            <div class="param-field" data-aos="fade-up" data-aos-delay="${id * 50}">
+              <label class="param-label">${param.label}</label>
+              <input class="param-input" type="text" value="${param.value}" onchange="updateParamValue('${param.label}', this.value)">
+            </div>
+          `;
+          state.params[param.label] = param.value;
+        });
+        html += '</div>';
+        container.innerHTML = html;
+        AOS.refresh();
+      }, 1000);
+    }
+
+    function updateParamValue(label, val) {
+      state.params[label] = val;
+    }
+
+    // === ШАГ 3: Рендеринг SEO ===
+    function triggerStep3Structure() {
+      const container = document.getElementById('seo-container');
+      container.innerHTML = `
+        <div style="margin-top:28px;">
+          <div class="skeleton skeleton-label" style="width: 140px;"></div>
+          <div class="skeleton skeleton-input"></div>
+        </div>
+        <div style="margin-top:28px;">
+          <div class="skeleton skeleton-label" style="width: 110px;"></div>
+          <div class="skeleton skeleton-text"></div>
+          <div class="skeleton skeleton-text short"></div>
+        </div>
+      `;
+
+      setTimeout(() => {
+        const key = state.detectedCategoryKey || 'clothing';
+        const defaults = seoData[key];
+
+        state.seoTitle = state.seoTitle || defaults.title;
+        state.seoShort = state.seoShort || defaults.short;
+        state.seoFull = state.seoFull || defaults.full;
+
+        renderSeoInputs();
+      }, 1200);
+    }
+
+    function renderSeoInputs() {
+      const container = document.getElementById('seo-container');
+      container.innerHTML = `
+        <!-- Поле 1 -->
+        <div class="seo-field-card" data-aos="fade-up">
+          <div class="seo-header-row">
+            <div class="seo-lbl-group">
+              <h4>SEO Название товара</h4>
+              <p>Оптимизировано для поиска на маркетплейсах</p>
+            </div>
+          </div>
+          <input type="text" id="seo-input-title" class="form-group" style="padding: 13px 16px; width:100%; margin-top: 10px;" value="${state.seoTitle}" oninput="state.seoTitle = this.value; checkCharCounts()">
+          <div class="seo-char-counter" id="count-title">0/200 символов</div>
+        </div>
+
+        <!-- Поле 2 -->
+        <div class="seo-field-card" data-aos="fade-up" data-aos-delay="60">
+          <div class="seo-header-row">
+            <div class="seo-lbl-group">
+              <h4>Короткое описание</h4>
+              <p>Выводится в карточке товара над характеристиками</p>
+            </div>
+          </div>
+          <textarea id="seo-input-short" class="form-group" style="width:100%; min-height: 90px; margin-top: 10px; resize: vertical;" oninput="state.seoShort = this.value; checkCharCounts()">${state.seoShort}</textarea>
+          <div class="seo-char-counter" id="count-short">0/300 символов</div>
+        </div>
+
+        <!-- Поле 3 -->
+        <div class="seo-field-card" data-aos="fade-up" data-aos-delay="120">
+          <div class="seo-header-row">
+            <div class="seo-lbl-group">
+              <h4>Полное описание</h4>
+              <p>С преимуществами и ключевыми словами</p>
+            </div>
+            <button class="btn-ai-idea" onclick="triggerAiIdeaText()">
+              ✦ AI идея
+            </button>
+          </div>
+          <textarea id="seo-input-full" class="form-group" style="width:100%; min-height: 200px; margin-top: 10px; line-height: 1.7; resize: vertical;" oninput="state.seoFull = this.value; checkCharCounts()">${state.seoFull}</textarea>
+          <div class="seo-char-counter" id="count-full">0/2000 символов</div>
+        </div>
+      `;
+      checkCharCounts();
+      AOS.refresh();
+    }
+
+    function checkCharCounts() {
+      const vT = state.seoTitle.length;
+      const vS = state.seoShort.length;
+      const vF = state.seoFull.length;
+
+      const ct = document.getElementById('count-title');
+      const cs = document.getElementById('count-short');
+      const cf = document.getElementById('count-full');
+
+      if (ct) {
+        ct.innerText = `${vT} / 200 символов`;
+        ct.classList.toggle('critical', vT > 180);
+      }
+      if (cs) {
+        cs.innerText = `${vS} / 300 символов`;
+        cs.classList.toggle('critical', vS > 270);
+      }
+      if (cf) {
+        cf.innerText = `${vF} / 2000 символов`;
+        cf.classList.toggle('critical', vF > 1850);
+      }
+    }
+
+    function triggerAiIdeaText() {
+      const key = state.detectedCategoryKey;
+      const originalText = seoData[key].full;
+      
+      // Симулируем вставку с плавной заменой
+      state.seoFull = originalText;
+      const tf = document.getElementById('seo-input-full');
+      if (tf) {
+        tf.value = originalText;
+        gsap.fromTo(tf, { backgroundColor: 'rgba(245,200,0,0.1)' }, { backgroundColor: 'var(--bg-input)', duration: 0.8 });
+      }
+      checkCharCounts();
+      showToast('Добавлен новый вариант описания от ИИ!');
+    }
+
+    // === ШАГ 4: Настройки фото ===
+    const photoCounts = ["1", "2", "3", "4", "5"];
+    const photoRatios = ["9:16", "3:4", "1:1", "4:5", "4:3", "16:9"];
+    const photoResolutions = ["1К", "2К", "4К"];
+
+    function renderStep4Controls() {
+      renderPills('photo-count-row', photoCounts, state.photoCount, 'photoCount');
+      renderPills('photo-ratio-row', photoRatios, state.photoFormat, 'photoFormat');
+      renderPills('photo-quality-row', photoResolutions, state.photoQuality, 'photoQuality', '2К');
+    }
+
+    function renderPills(containerId, values, currentVal, stateProperty, recommendationVal = null) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      values.forEach(v => {
+        const isActive = v === currentVal;
+        const btn = document.createElement('button');
+        btn.className = isActive ? 'toggle-btn active' : 'toggle-btn';
+        btn.onclick = () => {
+          state[stateProperty] = isNaN(v) ? v : parseInt(v);
+          if (containerId.startsWith('photo')) {
+            renderStep4Controls();
+          } else {
+            renderStep5Controls();
+          }
+        };
+        btn.innerHTML = `<span>${v}</span>`;
+        if (v === recommendationVal) {
+          const recBadge = document.createElement('span');
+          recBadge.className = 'badge-rec';
+          recBadge.innerText = 'Рекомендуется';
+          btn.appendChild(recBadge);
+        }
+        container.appendChild(btn);
+      });
+    }
+
+    // === ШАГ 5: Обложки ===
+    const coverCounts = ["1", "2", "3", "4"];
+    const coverRatios = ["9:16", "3:4", "1:1", "4:5", "4:3", "16:9"];
+    const coverResolutions = ["1К", "2К", "4К"];
+
+    function renderStep5Controls() {
+      renderPills('cover-count-row', coverCounts, state.coverCount, 'coverCount');
+      renderPills('cover-ratio-row', coverRatios, state.coverFormat, 'coverFormat');
+      renderPills('cover-quality-row', coverResolutions, state.coverQuality, 'coverQuality', '2К');
+    }
+
+    // === КОМПИЛЯЦИЯ/ГЕНЕРАЦИЯ (ЛОАДЕР) ===
+    function triggerCompilation() {
+      // Скрываем шаг 5
+      document.getElementById('step-5').style.display = 'none';
+
+      // Показываем экран загрузки
+      const loader = document.getElementById('loading-screen');
+      loader.style.display = 'flex';
+
+      const messages = [
+        "Анализируем параметры...",
+        "Изучаем конкурентов на WB...",
+        "Подбираем стиль съёмки...",
+        "Генерируем фотографии...",
+        "Создаём обложки...",
+        "Формируем SEO-описание...",
+        "Финальная обработка..."
+      ];
+
+      let msgIndex = 0;
+      const statusText = document.getElementById('loading-status-text');
+      
+      const interval = setInterval(() => {
+        if (msgIndex < messages.length - 1) {
+          msgIndex++;
+          statusText.innerText = messages[msgIndex];
+        }
+      }, 700);
+
+      // Заполнение прогресс-бара
+      const progressFill = document.getElementById('progress-fill');
+      let progress = 0;
+      const progressInterval = setInterval(() => {
+        progress += 1.5;
+        if (progress > 100) progress = 100;
+        progressFill.style.width = `${progress}%`;
+        
+        if (progress >= 100) {
+          clearInterval(progressInterval);
+          clearInterval(interval);
+          finishCompilation();
+        }
+      }, 60);
+    }
+
+    function finishCompilation() {
+      document.getElementById('loading-screen').style.display = 'none';
+      
+      // Показываем Шаг 6
+      const step6 = document.getElementById('step-6');
+      step6.style.display = 'block';
+      updateStepIndicator(6);
+      state.currentStep = 6;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // Рендерим результаты
+      renderFinalResults();
+    }
+
+    function renderFinalResults() {
+      // 1. Метаданные фото
+      document.getElementById('result-photo-meta').innerText = `${state.photoCount} фото · ${state.photoQuality}`;
+      
+      // 2. Сетка фото
+      const ratioMap = {
+        "9:16": "9/16",
+        "3:4": "3/4",
+        "1:1": "1/1",
+        "4:5": "4/5",
+        "4:3": "4/3",
+        "16:9": "16/9"
+      };
+      const aspectValue = ratioMap[state.photoFormat] || "3/4";
+
+      const photoGrid = document.getElementById('result-photos-grid');
+      photoGrid.innerHTML = '';
+      
+      // Подбор колонок в сетке
+      const count = state.photoCount;
+      let gridCols = "1fr";
+      if (count === 2) gridCols = "repeat(2, 1fr)";
+      else if (count === 3) gridCols = "repeat(3, 1fr)";
+      else if (count === 4) gridCols = "repeat(2, 1fr)";
+      else if (count === 5) gridCols = "repeat(3, 1fr)";
+      
+      photoGrid.style.gridTemplateColumns = gridCols;
+
+      // Получаем загруженный оригинальный юзерский файл для подстановки
+      const userImage = state.productPhotos[0] ? state.productPhotos[0].url : "";
+
+      for (let i = 1; i <= count; i++) {
+        // Выбираем фото по очереди из загруженных, если есть
+        const cycleImage = state.productPhotos[(i - 1) % state.productPhotos.length].url;
+
+        const photoCard = document.createElement('div');
+        photoCard.className = 'result-photo';
+        photoCard.style.aspectRatio = aspectValue;
+        photoCard.innerHTML = `
+          <div class="shimmer-gradient-placeholder" style="aspect-ratio: ${aspectValue};">
+            <img src="${cycleImage}" alt="Результат" onError="this.style.display='none';">
+            <i data-lucide="image"></i>
+            <span>AI результат ${i}</span>
+          </div>
+          <div class="ai-studio-badge">AI STUDIO</div>
+          <div class="photo-hover-overlay">
+            <button class="btn-circle-action primary" onclick="showToast('Изображение успешно скачано на устройство!', 'download')">
+              <i data-lucide="download"></i>
+            </button>
+            <button class="btn-circle-action secondary" onclick="openModalViewer('${cycleImage}')">
+              <i data-lucide="expand"></i>
+            </button>
+            <button class="btn-circle-action secondary" onclick="showToast('Понравилось! AI учтёт это предпочтение')">
+              <i data-lucide="thumbs-up"></i>
+            </button>
+          </div>
+        `;
+        photoGrid.appendChild(photoCard);
+      }
+
+      // 3. Дизайн обложек
+      document.getElementById('result-cover-meta').innerText = `${state.coverCount} обложек · ${state.coverFormat}`;
+      const coversRow = document.getElementById('result-covers-row');
+      coversRow.innerHTML = '';
+
+      const coverAspect = ratioMap[state.coverFormat] || "9/16";
+
+      for (let i = 1; i <= state.coverCount; i++) {
+        // Мы берем ту же картинку, имитируя, что поверх наложена инфографика
+        const imageSrc = state.productPhotos[(i - 1) % state.productPhotos.length].url;
+        const col = document.createElement('div');
+        col.className = 'cover-thumb-result';
+        col.style.aspectRatio = coverAspect;
+        col.onclick = () => openModalViewer(imageSrc);
+        col.innerHTML = `
+          <div class="shimmer-gradient-placeholder" style="aspect-ratio: ${coverAspect}; pointer-events: none;">
+            <img src="${imageSrc}" alt="Обложка" onError="this.style.display='none';">
+            <i data-lucide="layout-template"></i>
+            <span>Обложка ${i}</span>
+          </div>
+          <div class="cover-bottom-tag">Обложка ${i}</div>
+        `;
+        coversRow.appendChild(col);
+      }
+
+      // 4. SEO Блоки ценностей
+      document.getElementById('result-seo-title').innerText = state.seoTitle || "—";
+      document.getElementById('result-seo-short').innerText = state.seoShort || "—";
+      document.getElementById('result-seo-full').innerText = state.seoFull || "—";
+
+      lucide.createIcons();
+    }
+
+    // === ДЕЙСТВИЯ С РЕЗУЛЬТАТАМИ ===
+    function rateResult(type, positive) {
+      const upBtn = document.getElementById(`rate-${type}-up`);
+      const downBtn = document.getElementById(`rate-${type}-down`);
+
+      if (positive) {
+        upBtn.classList.add('active');
+        downBtn.classList.remove('active');
+        showToast('Спасибо за положительную оценку качества!');
+      } else {
+        upBtn.classList.remove('active');
+        downBtn.classList.add('active');
+        showToast('Повторный рендер. Улучшаем детализацию...');
+        
+        // Повторный запуск на 2.5s
+        setTimeout(() => {
+          triggerCompilationRebuild();
+        }, 800);
+      }
+    }
+
+    // Сокращенный лоадер на переделку
+    function triggerCompilationRebuild() {
+      const loader = document.getElementById('loading-screen');
+      loader.style.display = 'flex';
+      document.getElementById('loading-title').innerText = "Переделываем элементы карточки...";
+      document.getElementById('loading-status-text').innerText = "Изменение стиля съёмки и наложения слоёв...";
+      
+      const progressFill = document.getElementById('progress-fill');
+      progressFill.style.width = '0%';
+      let progress = 0;
+      
+      const interval = setInterval(() => {
+        progress += 3;
+        if (progress > 100) progress = 100;
+        progressFill.style.width = `${progress}%`;
+        
+        if (progress >= 100) {
+          clearInterval(interval);
+          loader.style.display = 'none';
+          showToast('Карточка успешно обновлена с улучшенной резкостью!');
+          renderFinalResults();
+        }
+      }, 50);
+    }
+
+    function openModalViewer(imgUrl) {
+      const overlay = document.getElementById('modal-viewer');
+      overlay.classList.add('open');
+      const img = document.getElementById('modal-img-tag');
+      const placeholder = document.getElementById('modal-placeholder-el');
+
+      if (imgUrl) {
+        img.src = imgUrl;
+        img.style.display = 'block';
+        placeholder.style.display = 'none';
+      } else {
+        img.style.display = 'none';
+        placeholder.style.display = 'flex';
+      }
+    }
+
+    function closeModalViewer() {
+      document.getElementById('modal-viewer').classList.remove('open');
+    }
+
+    // Копирование отдельных полей
+    function copyIndividualText(elementId, btn) {
+      const text = document.getElementById(elementId).innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('Текст скопирован!');
+        
+        const originalHTML = btn.innerHTML;
+        btn.innerHTML = `<i data-lucide="check" style="color: var(--accent);"></i> Готово!`;
+        btn.style.borderColor = 'var(--accent)';
+        btn.style.color = 'var(--accent)';
+        
+        setTimeout(() => {
+          btn.innerHTML = originalHTML;
+          btn.style.borderColor = '';
+          btn.style.color = '';
+          lucide.createIcons();
+        }, 1500);
+        lucide.createIcons();
+      }).catch(err => {
+        showToast('Не удалось скопировать', 'x');
+      });
+    }
+
+    function copyAllSEOPackage(btn) {
+      const fullPackage = `НАЗВАНИЕ:\n${state.seoTitle}\n\nКОРОТКОЕ ОПИСАНИЕ:\n${state.seoShort}\n\nПОЛНОЕ ОПИСАНИЕ:\n${state.seoFull}`;
+      navigator.clipboard.writeText(fullPackage).then(() => {
+        showToast('Весь продающий SEO-контент скопирован!');
+        
+        const originalText = btn.innerHTML;
+        btn.innerHTML = `<i data-lucide="check"></i> Весь пакет скопирован!`;
+        btn.style.color = '#111';
+        btn.style.background = 'var(--accent)';
+        
+        setTimeout(() => {
+          btn.innerHTML = originalText;
+          btn.style.color = '';
+          btn.style.background = '';
+          lucide.createIcons();
+        }, 2000);
+        lucide.createIcons();
+      });
+    }
+
+    // === СБРОС И НОВАЯ ГЕНЕРАЦИЯ ===
+    function startResetFlow() {
+      // Сброс состояния
+      state.currentStep = 1;
+      state.productPhotos = [];
+      state.refPhoto = null;
+      state.refMode = 'inspire';
+      state.category = '';
+      state.categoryType = '';
+      state.params = {};
+      state.seoTitle = '';
+      state.seoShort = '';
+      state.seoFull = '';
+
+      // Обновляем визуальные блоки
+      document.getElementById('photo-preview-row').style.display = 'none';
+      document.getElementById('photo-preview-row').innerHTML = '';
+      document.getElementById('upload-product').value = '';
+      checkPhotosLimit();
+      resetRef();
+
+      document.getElementById('category-analysis-block').style.display = 'none';
+      document.getElementById('ai-spinner').style.display = 'inline-block';
+      document.getElementById('ai-check-icon').style.display = 'none';
+      document.getElementById('ai-status-text').innerText = 'AI определяет товар';
+      document.getElementById('ai-category').value = '';
+      document.getElementById('ai-type').value = '';
+
+      // Сбросы оценок
+      document.getElementById('rate-photo-up').classList.remove('active');
+      document.getElementById('rate-photo-down').classList.remove('active');
+      document.getElementById('rate-cover-up').classList.remove('active');
+      document.getElementById('rate-cover-down').classList.remove('active');
+
+      // Показываем шаг 1
+      document.getElementById('step-1').style.display = 'block';
+      document.getElementById('step-2').style.display = 'none';
+      document.getElementById('step-3').style.display = 'none';
+      document.getElementById('step-4').style.display = 'none';
+      document.getElementById('step-5').style.display = 'none';
+      document.getElementById('step-6').style.display = 'none';
+
+      updateStepIndicator(1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('Параметры сброшены. Готово к новой сессии!');
+    }
+
+    // === TOAST УВЕДОМЛЕНИЯ ===
+    let toastTimeout;
+    function showToast(text, icon = 'check') {
+      const toast = document.getElementById('system-toast');
+      const toastMsg = document.getElementById('toast-message');
+      const toastIcon = document.getElementById('toast-icon');
+
+      toastMsg.innerText = text;
+      toastIcon.setAttribute('data-lucide', icon);
+      lucide.createIcons();
+
+      toast.classList.add('show');
+      
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2500);
+    }
+  </script>
+</body>
+</html>
