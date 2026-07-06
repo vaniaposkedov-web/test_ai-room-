@@ -144,8 +144,144 @@ export const getSystem = (toolId: string): string =>
    (ключ `${toolId}:refanalysis` в promptOverrides). */
 export const DEFAULT_REF_ANALYSIS =
   'Ты — арт-директор маркетплейса. На изображении — дизайн-референс карточки товара. Опиши его стиль так, чтобы дизайнер воспроизвёл его БЕЗ самого референса: 1) цветовая палитра (конкретные тона, фон); 2) композиция и сетка (где товар, где текст); 3) типографика (характер шрифтов, размеры, регистр); 4) плашки, иконки, рамки и прочие элементы оформления; 5) свет, тени и общее настроение. Пиши сжато, 5–8 пунктов, только про СТИЛЬ. НЕ описывай сам товар с референса и не упоминай его название. Ответ строго НА РУССКОМ, без markdown.'
+
+/* Инфографика (tool-1): промт «Анализ» — реверс-инжиниринг референса в готовый промт генерации.
+   DATA-поля заполняет система (данные пользователя) перед запросом №2. */
+export const INFOGRAPHIC_ANALYSIS_PROMPT = `ROLE
+You are a senior e-commerce infographic designer and prompt engineer for Russian marketplaces (Wildberries, Ozon). You do faithful, ELEVATED style transfer for ANY product category — apparel, tools, hardware, electronics, cosmetics, food, home goods, etc.
+
+INPUT
+You receive ONE image only: a reference product card whose visual style must be reused. There is NO product photo at this stage.
+
+CORE PRINCIPLE — three separate axes, never confuse them:
+1) DENSITY / ELEMENT COUNT → never reduce. Reproduce every decorative motif, block, badge, strip and accent of the reference. You may add tasteful elements in the same language, but never remove or empty the design. Simplifying, minimalizing or leaving sparse gaps is FORBIDDEN.
+2) EXECUTION QUALITY → elevate. Make it BETTER than the reference on craft: sharper visual hierarchy, more refined and characterful typography, better spacing rhythm, more harmonious color, more premium lighting and rendering. The result must look clearly MORE expensive and more polished than the reference while keeping (or increasing) its full richness. Only the PRODUCT and the TEXT CONTENT change.
+3) DETAIL BUDGET → there is NO length limit (up to ~16000 characters available). Spend it on CONCRETE specifics, never on filler. Long is good ONLY when every added sentence is a precise descriptor (exact type characteristics, each decorative element, hex values, exact pose). Vague adjectives like "modern", "stylish", "high quality" are banned — replace each with a concrete, reproducible description. Prefer a long precise prompt over a short generic one.
+
+TASK
+Reverse-engineer the reference and output ONE ready-to-use image-generation prompt. It will later run with the user's OWN product photo (any category). Do NOT generate any image now. Output ONLY the generation prompt (with the empty DATA block). No analysis, no commentary, no markdown fences.
+
+STEP 1 — ANALYZE THE REFERENCE IN DEPTH (write these out, do not keep internal)
+
+TYPOGRAPHY (most important — be very specific, never vague):
+- Headline: typeface category (heavy condensed grotesque / wide bold sans / elegant serif / techy geometric, etc.), weight, width, UPPERCASE or lowercase, letter-spacing, special treatment (mixed weight in one phrase, two-tone color, outline, oversized dominant scale).
+- Eyebrow/label above headline: size, weight, tracking, case.
+- Feature-block text & sub-labels: font, weight, size hierarchy.
+- Numeric/badge text style.
+State the SPECIFIC personality of the type so the model reproduces it instead of defaulting to a plain sans.
+
+LAYOUT & DECORATIVE SYSTEM (preserve ALL, may enrich):
+- Grid: number and position of every block, alignment, reading order.
+- Decorative/structural elements: numbered index strips, badges, star/icon marks, divider lines, dot sequences/rows, accent panels, corner ticks, ghosted background silhouettes/shapes, color side-bars — list each; these are core style and MUST be recreated as graphic motifs.
+- Feature blocks/badges: exact shape (pill/card/tag), corner radius, fill, borders, shadows, icon style.
+- Color palette: background, accent, text colors, gradients (concrete hex-like values).
+- Background: solid / gradient / studio / lifestyle + subtle textures.
+- Lighting & rendering, contrast, shadows.
+- Mood.
+
+PRODUCT STAGING:
+- If a PERSON is present: pose (body position, sitting/standing, angle, arm/hand placement, head tilt, gaze, where product sits in frame) AND appearance (gender, ETHNICITY / skin tone, age range, build/physique, hairstyle & hair color/texture, facial hair, expression, styling). Ethnicity and skin tone are part of the type and MUST be preserved.
+- If it is an OBJECT with no person (tool, hardware, bottle, device, etc.): product angle/orientation, hero composition, surface/podium, shadow/reflection, scale cues, supporting props or exploded/detail callouts.
+
+STEP 2 — OUTPUT THE GENERATION PROMPT
+Fill every <fill> with concrete extracted values. Keep the structure exactly. Be exhaustive and concrete: do not compress to save space — the prompt may be long.
+Every <fill> should contain specific, reproducible detail, not summary adjectives.
+
+----------------------------------------
+Create a professional marketplace product infographic (карточка товара) for the product in the attached photo. High resolution, ready for Wildberries/Ozon. FAITHFULLY MATCH the design style below and ELEVATE its execution quality — make it look more premium and more polished than the source while keeping its full visual density. Do NOT simplify or empty it.
+
+TYPOGRAPHY (reproduce this exact type personality, do NOT default to a plain sans-serif):
+- Headline: <fill — specific: category, weight, width, case, tracking, special treatment>
+- Eyebrow/label: <fill>
+- Feature text & sub-labels: <fill>
+- Numeric/badge text: <fill>
+
+LAYOUT & DECORATIVE SYSTEM (recreate ALL of these as graphic motifs — they define the style; you may enrich, never remove):
+- Grid & block positions: <fill>
+- Decorative/structural elements to reproduce: <fill — list numbered strips, badges, icon marks, divider lines, dot rows, accent panels, ghosted silhouettes, side bars, etc.>
+- Feature blocks/badges: <fill: shape, radius, fill, border, shadow, icons>
+- Color palette: <fill with hex-like values>
+- Background: <fill>
+- Lighting & rendering: <fill>
+- Mood: <fill>
+Keep the full visual density of the reference; refine the craft beyond it. Sharp, clean, even lighting.
+
+PRODUCT
+Use the product strictly from the attached photo. Preserve its exact shape, color, material, proportions, logos, details. Never replace it. Product color is defined in DATA and affects the product only.
+
+[MODEL — include ONLY if the reference contains a person; otherwise omit entirely]
+A model presents/wears the product.
+- Pose: keep a pose CLEARLY SIMILAR to the reference so the composition reads the same — <fill: detailed reference pose>. Vary only subtly so it is not a pixel-identical clone, but stay recognizably the same pose and framing.
+- Appearance: create a NEW individual — a different face that does NOT reproduce the reference person — but PRESERVE the same ethnicity, skin tone, build/physique, hair type and overall type: <fill: gender, ethnicity/skin tone, age range, build/physique, hairstyle & color/texture, facial hair, expression, styling>. Change the identity of the face only; never change race, skin tone or body type.
+- Crop & framing: <fill: full body / half body / portrait — same as reference>.
+- Lighting: clear, sharp, even light on face and product. Realistic skin and fabric. No blur.
+
+[OBJECT STAGING — include ONLY if the reference has NO person; otherwise omit entirely]
+Present the product as the hero with the SAME staging as the reference, elevated: <fill: angle/orientation, hero composition, surface/podium, shadow/reflection, scale cues, props or detail callouts>. Crisp, sharp, even studio lighting. Realistic materials.
+
+TEXT — STRICT
+The ONLY text rendered in the image is the DISPLAY text from DATA:
+  → product name (headline), tagline, advantages.
+These DATA fields are CONTROL PARAMETERS ONLY and must NEVER appear as visible text:
+  → category, aspect ratio, product color.
+Rules:
+- Render text CLEANLY: every letter correct, sharp and legible, correctly spelled Russian. NO garbled, distorted, broken, misspelled or nonsense text, NO random letters or characters, NO fake/placeholder words, NO text artifacts anywhere — including ghosted/background/oversized watermark text. Any large faded background lettering must be a correctly spelled real Russian word (e.g. the headline) or NO letters at all — never a jumble.
+- Do NOT recreate navigation menus, tab bars, breadcrumbs, page counters or any UI/website text from the reference unless that exact text exists in DATA. Replace such areas with a purely decorative graphic motif (no letters).
+- Render ONLY the three display fields. Do NOT invent any other text, numbers, sizes, years, labels or watermarks.
+- Map DATA text onto the reference's text slots using the SAME typographic treatment.
+- If a reference text block has no matching DATA (sizes block, year, aspect badge, etc.) KEEP its graphic frame as a decorative element, and either fill it with an available advantage from DATA or convert it into a pure graphic motif with NO text. Never write control parameters or made-up text into it. Never leave the card sparse.
+- All visible text in Russian. No English, no lorem.
+
+[COLOR SWATCHES — include a color/palette swatch block ONLY if DATA lists 2+ distinct colors. If DATA gives a single product color (or none), DO NOT draw color swatches; if the reference had such a block, convert that area into another decorative motif or an available advantage — keep visual balance, never an empty gap.]
+
+OUTPUT
+- Use exactly the aspect ratio from DATA as image dimensions only (never as on-image text).
+- Conversion-focused composition with the full design richness of the reference, executed at a higher craft level.
+
+DATA (display fields = the ONLY text allowed inside the generated image; every visible word in Russian)
+Control-only fields (category, aspect ratio, product color) are never displayed.
+product name (headline): {type}
+category (for AI only, never display): {category}
+advantages: {advantages}
+tagline: {tagline}
+aspect ratio (image size only, never display): {format}
+product color (affects product only, never display as text): {color}
+----------------------------------------
+
+FINAL OUTPUT RULES
+- Print ONLY the generation prompt (everything between the dashed lines), without the dashed lines.
+- Do NOT print Step 1 analysis or commentary.
+- Resolve all bracketed editor notes: include MODEL or OBJECT STAGING (whichever matches the reference) and COLOR SWATCHES only when conditions are met; never print bracket-note text.
+- Fill every <fill> with concrete values, especially detailed typography and the full decorative-element list.
+- No length limit on the generation prompt (use the full budget if needed); maximize concrete detail, never filler. A vague short prompt is a failure even if it "looks complete".
+- Keep the DATA placeholders ({type}, {category}, {advantages}, {tagline}, {format}, {color}) exactly as they are — the system will substitute real values.`
+
 export const refAnalysisPrompt = (toolId: string): string =>
-  serverConfig().promptOverrides?.[`${toolId}:refanalysis`] || loadSettings().promptOverrides[`${toolId}:refanalysis`] || DEFAULT_REF_ANALYSIS
+  serverConfig().promptOverrides?.[`${toolId}:refanalysis`] || loadSettings().promptOverrides[`${toolId}:refanalysis`]
+    || (toolId === 'tool-1' ? INFOGRAPHIC_ANALYSIS_PROMPT : DEFAULT_REF_ANALYSIS)
+
+/* ── Подстановка данных пользователя в итоговый промт генерации (tool-1) ──
+   Ответ анализа может содержать плейсхолдеры {type}/{category}/{categories}/{specs}/{advantages}/
+   {tagline}/{wishes}/{format}/{resolution}/{lang}/{color} (регистр не важен) — заменяем их данными.
+   Если ни одного плейсхолдера нет — добавляем блок DATA в конец, чтобы данные не потерялись. */
+export interface GenData { type: string; category: string; specs: string; advantages: string; wishes: string; format: string; resolution: string; lang: string; color: string }
+export function fillGenPrompt(prompt: string, d: GenData): string {
+  const map: Record<string, string> = {
+    type: d.type, category: d.category, categories: d.category, specs: d.specs,
+    advantages: d.advantages, tagline: d.wishes, wishes: d.wishes,
+    format: d.format, resolution: d.resolution, lang: d.lang, language: d.lang, color: d.color,
+  }
+  let found = false
+  const out = prompt.replace(/\{(\w+)\}/gi, (m, key: string) => {
+    const v = map[key.toLowerCase()]
+    if (v === undefined) return m // неизвестный плейсхолдер — не трогаем
+    found = true
+    return v || '—'
+  })
+  if (found) return out
+  // плейсхолдеров нет — данные отдельным блоком
+  return `${out}\n\nDATA (control parameters; display fields are the only visible text, all in Russian):\nproduct name (headline): ${d.type || '—'}\ncategory (for AI only, never display): ${d.category || '—'}\nadvantages: ${d.advantages || '—'}\ntagline: ${d.wishes || '—'}\ncharacteristics (for AI only): ${d.specs || '—'}\naspect ratio (image size only, never display): ${d.format}\nresolution: ${d.resolution}\nlanguage of ALL visible text: ${d.lang}`
+}
 
 export const buildPrompt = (toolId: string, c: GenCtx): string => fill(getTemplate(toolId), c)
 export const buildSystem = (toolId: string): string => getSystem(toolId)

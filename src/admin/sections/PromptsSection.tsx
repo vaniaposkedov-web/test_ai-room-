@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { RotateCcw, Wand2, Eye, FileText, Star, Image as ImageIcon, CloudUpload, CloudDownload, Loader2, Plug, Check, ChevronLeft, ChevronRight, ChevronDown, Braces, ArrowRight, Coins, Gauge, BookOpen } from 'lucide-react'
 import { SectionTitle, Field, input, Pill, Card } from '../ui'
-import { TOOLS, type ToolDef, defaultCost as defCost, TOOL_STAGES, DEFAULT_REF_ANALYSIS } from '@/workspace/tools'
+import { TOOLS, type ToolDef, defaultCost as defCost, TOOL_STAGES, DEFAULT_REF_ANALYSIS, INFOGRAPHIC_ANALYSIS_PROMPT } from '@/workspace/tools'
 import { modelsForKind, ZVENO_MODELS } from '../models'
 import { TOOL_SURFACE, stageById, type PromptSurface } from '../stages'
 import { adminZveno, type ZvenoSummary } from '../api'
@@ -242,7 +242,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                       {surface.promptFromAnalysis ? (
                         <>
                           <Field label="Модель анализа (запрос №1)"><ModelSelect kind="vision" value={settings.stages['refanalysis']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('refanalysis', { model: v })} /></Field>
-                          <Field label="Промт «Анализ»"><textarea value={settings.promptOverrides[`${t.id}:refanalysis`] ?? DEFAULT_REF_ANALYSIS} onChange={(e) => set({ promptOverrides: { ...settings.promptOverrides, [`${t.id}:refanalysis`]: e.target.value } })} rows={7} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
+                          <Field label="Промт «Анализ»"><textarea value={settings.promptOverrides[`${t.id}:refanalysis`] || INFOGRAPHIC_ANALYSIS_PROMPT} onChange={(e) => set({ promptOverrides: { ...settings.promptOverrides, [`${t.id}:refanalysis`]: e.target.value } })} rows={10} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
                           <Field label="Модель генерации (запрос №2)"><ModelSelect kind={genKind} value={settings.toolModels[t.id] || ''} fallback={fallbackModel} onChange={(v) => set({ toolModels: { ...settings.toolModels, [t.id]: v } })} /></Field>
                         </>
                       ) : (
@@ -301,15 +301,17 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                 const phs = usedPlaceholders(tpl)
                 const refAsImage = !!surface.directRefs   // референс уходит прямым изображением (Photo 2…N)
                 const refAsText = !!surface.refAnalysis    // референс описывается текстом (в генерацию фото НЕ уходит)
-                // данные, которые система сама добавляет в итоговый промт tool-1 (плейсхолдеры не нужны)
-                const AUTO_DATA: [string, string][] = [
-                  ['Категория и тип', 'из этапа «Анализ» (с правками пользователя)'],
-                  ['Характеристики', 'из этапа 2 (с правками пользователя)'],
-                  ['О чём рассказать', 'текст инфографики — преимущества'],
-                  ['Дополнить или уточнить', 'пожелания пользователя'],
-                  ['Формат кадра', 'соотношение сторон словами'],
-                  ['Разрешение', '1K / 2K / 4K'],
-                  ['Язык текста', 'язык надписей на карточке'],
+                // плейсхолдеры итогового промта tool-1: система заменяет их данными пользователя
+                const T1_PH: [string, string][] = [
+                  ['{type}', 'тип / название товара (этап «Анализ», с правками)'],
+                  ['{category}', 'категория товара (тоже {categories})'],
+                  ['{specs}', 'характеристики «параметр: значение, …» (этап 2)'],
+                  ['{advantages}', '«О чём рассказать» — преимущества через «; »'],
+                  ['{tagline}', 'поле «Дополнить или уточнить» (тоже {wishes})'],
+                  ['{format}', 'соотношение сторон, напр. «3:4 (строго вертикальный кадр)»'],
+                  ['{resolution}', 'разрешение 1K / 2K / 4K'],
+                  ['{lang}', 'язык надписей на карточке'],
+                  ['{color}', 'цвет товара из характеристик (если есть)'],
                 ]
                 return (
                   <div className="mt-3 space-y-4 text-[12.5px]">
@@ -318,22 +320,22 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                         <div>
                           <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Как ходят данные</div>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <Pill tone="neutral">Запрос №1: промт «Анализ» + фото референса</Pill><ArrowRight size={12} className="text-white/30" />
+                            <Pill tone="neutral">Запрос №1: промт «Анализ» + Photo 1 (референс)</Pill><ArrowRight size={12} className="text-white/30" />
                             <Pill tone="neutral">ответ = промт генерации</Pill><ArrowRight size={12} className="text-white/30" />
-                            <Pill tone="yellow">Запрос №2: промт + фото товара + данные</Pill>
+                            <Pill tone="yellow">Запрос №2: промт + Photo 1 (товар)</Pill>
                           </div>
-                          <p className="text-[11.5px] text-white/40 mt-2">Фото референса в генерацию не уходит. Если референс не загружен — запрос №1 выполняется без него (промт «Анализ» должен предусмотреть этот случай).</p>
+                          <p className="text-[11.5px] text-white/40 mt-2">В каждом запросе одно фото — Photo 1: в запросе №1 это референс, в запросе №2 это фото товара. Фото референса в генерацию не уходит. Если референс не загружен — запрос №1 выполняется без него (промт «Анализ» должен предусмотреть этот случай).</p>
                         </div>
                         <div>
-                          <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Данные, которые система сама добавит к промту генерации</div>
+                          <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Плейсхолдеры — система заменит их данными пользователя</div>
                           <div className="rounded-lg border border-white/10 overflow-hidden">
-                            {AUTO_DATA.map(([k, v]) => (
-                              <div key={k} className="grid grid-cols-[150px_1fr] gap-2 px-3 py-1.5 border-b border-white/[0.06] last:border-0">
-                                <span className="text-[#F5C800]">{k}</span><span className="text-white/65">{v}</span>
+                            {T1_PH.map(([k, v]) => (
+                              <div key={k} className="grid grid-cols-[110px_1fr] gap-2 px-3 py-1.5 border-b border-white/[0.06] last:border-0">
+                                <span className="font-mono text-[#F5C800]">{k}</span><span className="text-white/65">{v}</span>
                               </div>
                             ))}
                           </div>
-                          <p className="text-[11px] text-white/40 mt-2">Плейсхолдеры в промте «Анализ» не нужны — все данные добавляются автоматически после него.</p>
+                          <p className="text-[11px] text-white/40 mt-2">Плейсхолдеры вставляются в итоговый промт (ответ запроса №1) — промт «Анализ» должен сохранить их в DATA-блоке как есть. Если в итоговом промте плейсхолдеров нет, система добавит DATA-блок с данными в конец автоматически. Работают только слова из списка.</p>
                         </div>
                       </>
                     ) : (
@@ -401,7 +403,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                         <li>Задача промта — заставить нейросеть вернуть ГОТОВЫЙ промт генерации одним текстом, без пояснений и списков «вот варианты».</li>
                         <li>Опишите, что взять с референса: палитру, композицию, типографику, плашки, свет.</li>
                         <li>Предусмотрите случай «референс не загружен»: например, «если референса нет — предложи современный чистый стиль сам».</li>
-                        <li>Данные о товаре (категория, характеристики, текст карточки, формат, язык) система добавит к ответу автоматически — не дублируйте их.</li>
+                        <li>Данные о товаре подставляются в плейсхолдеры <span className="font-mono">{'{type}'}</span>, <span className="font-mono">{'{category}'}</span>, <span className="font-mono">{'{advantages}'}</span> и др. — промт «Анализ» должен велеть сохранить их как есть (см. DATA-блок дефолтного промта). Если плейсхолдеров в ответе нет — система добавит DATA-блок в конец сама.</li>
                       </ul>
                     </div>
                   )}

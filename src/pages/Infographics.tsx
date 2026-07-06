@@ -8,9 +8,9 @@ import {
 } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
-import { getTool, buildPrompt, buildSystem, toolStages, formatPhrase } from '@/workspace/tools'
+import { getTool, buildPrompt, buildSystem, toolStages, formatPhrase, fillGenPrompt } from '@/workspace/tools'
 import { FormatPicker, QualityPicker, LangPicker, etaProgress } from '@/workspace/wizardKit'
-import { detectGeneral, analyzeDetailed, infographicIdea, generateImage, generateText, analyzeReference, hasAIKey, langClause, langLabel, type Lang } from '@/lib/ai'
+import { detectGeneral, analyzeDetailed, infographicIdea, generateImage, generateText, analyzeReference, hasAIKey, langClause, type Lang } from '@/lib/ai'
 import GenLoader from '@/workspace/GenLoader'
 import StudioToast from '@/workspace/StudioToast'
 import ImageZoom from '@/workspace/ImageZoom'
@@ -247,18 +247,22 @@ export default function Infographics() {
     try { basePrompt = await analyzeReference(s.refImage, s.tool, undefined, { guard: false }) }
     catch { /* анализ не удался — соберём промт по резервному шаблону */ }
     if (!basePrompt) basePrompt = buildPrompt(s.tool, ctx)
-    // данные этапов подтягиваются в итоговый промт: категория/тип, характеристики,
-    // «О чём рассказать», «Дополнить или уточнить», формат, разрешение, язык
+    // данные этапов подставляются в плейсхолдеры итогового промта ({type}, {category}, {advantages}…);
+    // если плейсхолдеров нет — добавляются DATA-блоком в конец
     const advList = s.infographicText.split('\n').map((l) => l.replace(/^[✦•\-\s]+/, '').trim()).filter(Boolean)
-    const dataClause = [
-      (s.type || s.category) && `Товар: ${s.type || s.category}${s.category ? ` (категория: ${s.category})` : ''}.`,
-      s.specs.length > 0 && `Характеристики товара: ${s.specs.filter((x) => x.label && x.value).map((x) => `${x.label}: ${x.value}`).join(', ')}.`,
-      advList.length > 0 && `Вынеси на карточку текстом: ${advList.join('; ')}.`,
-      s.wishes.trim() && `Пожелания пользователя: ${s.wishes.trim()}.`,
-      `Соотношение сторон кадра: ${formatPhrase(s.format)}.`,
-      `Разрешение: ${s.resolution.toUpperCase()}.`,
-      `Весь текст на изображении — строго на ${langLabel(lang)} языке.`,
-    ].filter(Boolean).join(' ')
+    const LANG_EN: Record<string, string> = { ru: 'Russian (русский)', en: 'English', zh: 'Chinese (中文)', fr: 'French (français)' }
+    const colorSpec = s.specs.find((x) => /цвет|color/i.test(x.label) && x.value)
+    const finalPrompt = fillGenPrompt(basePrompt, {
+      type: s.type || s.category,
+      category: s.category,
+      specs: s.specs.filter((x) => x.label && x.value).map((x) => `${x.label}: ${x.value}`).join(', '),
+      advantages: advList.join('; '),
+      wishes: s.wishes.trim(),
+      format: `${s.format} (${formatPhrase(s.format)})`,
+      resolution: s.resolution.toUpperCase(),
+      lang: LANG_EN[lang] || LANG_EN.ru,
+      color: colorSpec?.value || '',
+    }) + `\n\nLanguage of ALL visible text on the image: strictly ${LANG_EN[lang] || LANG_EN.ru}.`
     const fbClause = fb && (fb.aspects.length || fb.comment) ? ` ВАЖНО, исправь по замечаниям пользователя: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     let outImage: string | null = null
     let outText: string | null = null
@@ -266,7 +270,7 @@ export default function Infographics() {
       if (!hasAIKey()) throw new Error('NO_KEY')
       if (tool.kind === 'image') {
         const inputs = s.productImage ? [s.productImage] : [] // в генерацию уходит ТОЛЬКО фото товара
-        outImage = await generateImage(`${basePrompt}\n\n${dataClause}${fbClause}`, inputs, { toolId: s.tool, stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'image' }, { quality: s.resolution })
+        outImage = await generateImage(finalPrompt + fbClause, inputs, { toolId: s.tool, stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'image' }, { quality: s.resolution })
         s.setResultImage(outImage); setResultText(null)
       } else {
         const wishClause = s.wishes.trim() ? ` Учитывай пожелания пользователя: ${s.wishes.trim()}.` : ''
