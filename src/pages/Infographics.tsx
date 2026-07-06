@@ -3,12 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Images, SlidersHorizontal, Image as ImageIcon, Check, UploadCloud, ImagePlus, Copy, Sparkles,
-  ArrowRight, ArrowLeft, Download, Share2, Plus, ThumbsUp, ThumbsDown, HelpCircle, Loader2, FileText, Wand2, Lightbulb,
+  ArrowRight, ArrowLeft, Download, Share2, Plus, ThumbsUp, ThumbsDown, Loader2, FileText, Wand2, Lightbulb,
   RotateCw, AlertTriangle, Maximize2, X,
 } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
-import { getTool, buildPrompt, buildSystem, toolStages } from '@/workspace/tools'
+import { getTool, buildPrompt, buildSystem, toolStages, formatPhrase } from '@/workspace/tools'
 import { FormatPicker, QualityPicker, LangPicker, etaProgress } from '@/workspace/wizardKit'
 import { detectGeneral, analyzeDetailed, infographicIdea, generateImage, generateText, analyzeReference, hasAIKey, langClause, langLabel, type Lang } from '@/lib/ai'
 import GenLoader from '@/workspace/GenLoader'
@@ -171,8 +171,12 @@ export default function Infographics() {
     if (!hasAIKey()) { s.setToast({ text: 'AI-ключ не задан', icon: 'cpu' }); return }
     if (ideaUses >= AI_IDEA_LIMIT) { s.setToast({ text: `Лимит AI-идей исчерпан (${AI_IDEA_LIMIT} на сессию)`, icon: 'cpu' }); return }
     setIdeaLoading(true)
-    try { const t = await infographicIdea(s.category, s.type, undefined, lang); if (t) { s.setInfographicText(t); setIdeaUses((n) => n + 1) } s.setToast({ text: 'AI предложил текст', icon: 'sparkles' }) }
-    catch { s.setToast({ text: 'Не удалось сгенерировать', icon: 'cpu' }) } finally { setIdeaLoading(false) }
+    try {
+      const t = await infographicIdea(s.category, s.type, undefined, lang)
+      // пустой ответ (или отброшенный JSON-огрызок) — в поле не пишем, честно сообщаем
+      if (t) { s.setInfographicText(t); setIdeaUses((n) => n + 1); s.setToast({ text: 'AI предложил текст', icon: 'sparkles' }) }
+      else s.setToast({ text: 'Не удалось сгенерировать — попробуйте ещё раз', icon: 'cpu' })
+    } catch { s.setToast({ text: 'Не удалось сгенерировать', icon: 'cpu' }) } finally { setIdeaLoading(false) }
   }
 
   // запасная склейка на canvas, если image-генерация недоступна
@@ -234,29 +238,38 @@ export default function Infographics() {
     setStep(2.5); setLoading(true); setProgress(0); setFeedback(null); setResultText(null)
     const t0 = performance.now(); const pi = window.setInterval(() => setProgress(etaProgress((performance.now() - t0) / 1000, 24)), 150)
     let mi2 = 0; setLoaderMsg(LOADER_MSGS[0]); const mi = window.setInterval(() => { mi2 = Math.min(mi2 + 1, LOADER_MSGS.length - 1); setLoaderMsg(LOADER_MSGS[mi2]) }, 1300)
-    // Референс НЕ уходит в генерацию фото: сначала запрос №1 — анализ его стиля (текст),
-    // затем запрос №2 — генерация с фото товара + описание стиля текстом.
+    // Два запроса в нейросеть: №1 — промт «Анализ» из админки + фото референса (если загружен) →
+    // ответ нейросети становится ПРОМТОМ генерации; №2 — этот промт + данные всех этапов +
+    // фото товара → итоговое изображение. Референс в генерацию изображением не уходит.
     const hasRef = !!s.refImage
     const ctx = { type: s.type, category: s.category, specs: s.specs, text: s.infographicText, format: s.format, styleMode: s.styleMode, hasRef }
-    let styleClause = ''
-    if (hasRef && s.refImage) {
-      try {
-        const brief = await analyzeReference(s.refImage, s.tool)
-        if (brief) styleClause = ` Оформи карточку строго в стиле по этому описанию референса: ${brief}`
-      } catch { /* анализ не удался — генерируем в своём стиле */ }
-    }
-    const wishClause = (s.wishes.trim() ? ` Учитывай пожелания пользователя: ${s.wishes.trim()}.` : '') + styleClause
+    let basePrompt = ''
+    try { basePrompt = await analyzeReference(s.refImage, s.tool, undefined, { guard: false }) }
+    catch { /* анализ не удался — соберём промт по резервному шаблону */ }
+    if (!basePrompt) basePrompt = buildPrompt(s.tool, ctx)
+    // данные этапов подтягиваются в итоговый промт: категория/тип, характеристики,
+    // «О чём рассказать», «Дополнить или уточнить», формат, разрешение, язык
+    const advList = s.infographicText.split('\n').map((l) => l.replace(/^[✦•\-\s]+/, '').trim()).filter(Boolean)
+    const dataClause = [
+      (s.type || s.category) && `Товар: ${s.type || s.category}${s.category ? ` (категория: ${s.category})` : ''}.`,
+      s.specs.length > 0 && `Характеристики товара: ${s.specs.filter((x) => x.label && x.value).map((x) => `${x.label}: ${x.value}`).join(', ')}.`,
+      advList.length > 0 && `Вынеси на карточку текстом: ${advList.join('; ')}.`,
+      s.wishes.trim() && `Пожелания пользователя: ${s.wishes.trim()}.`,
+      `Соотношение сторон кадра: ${formatPhrase(s.format)}.`,
+      `Разрешение: ${s.resolution.toUpperCase()}.`,
+      `Весь текст на изображении — строго на ${langLabel(lang)} языке.`,
+    ].filter(Boolean).join(' ')
     const fbClause = fb && (fb.aspects.length || fb.comment) ? ` ВАЖНО, исправь по замечаниям пользователя: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     let outImage: string | null = null
     let outText: string | null = null
     try {
       if (!hasAIKey()) throw new Error('NO_KEY')
       if (tool.kind === 'image') {
-        const inputs = s.productImage ? [s.productImage] : [] // референс фото НЕ передаём — его стиль уже в промте текстом
-        const langImg = ` Весь текст на изображении — строго на ${langLabel(lang)} языке.`
-        outImage = await generateImage(buildPrompt(s.tool, ctx) + wishClause + fbClause + langImg, inputs, { toolId: s.tool, stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'image' }, { quality: s.resolution })
+        const inputs = s.productImage ? [s.productImage] : [] // в генерацию уходит ТОЛЬКО фото товара
+        outImage = await generateImage(`${basePrompt}\n\n${dataClause}${fbClause}`, inputs, { toolId: s.tool, stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'image' }, { quality: s.resolution })
         s.setResultImage(outImage); setResultText(null)
       } else {
+        const wishClause = s.wishes.trim() ? ` Учитывай пожелания пользователя: ${s.wishes.trim()}.` : ''
         outText = await generateText(buildSystem(s.tool) + langClause(lang), buildPrompt(s.tool, ctx) + wishClause + fbClause, { maxTokens: 600, bill: { toolId: s.tool, stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'text' } })
         setResultText(outText); s.setResultImage(null)
       }
@@ -322,7 +335,6 @@ export default function Infographics() {
                   </div>
                   {!s.refImage ? (
                     <div onClick={() => refInput.current?.click()} className="relative rounded-2xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/50 transition-colors p-3 flex flex-col items-center justify-center cursor-pointer">
-                      <div className="self-start text-[11px] text-white/45 flex items-center gap-1.5 mb-2">Дизайн-референс <HelpCircle size={13} className="text-white/30" /></div>
                       <ImagePlus size={28} className="text-[#F5C800] mt-2" />
                       <span className="text-sm mt-2">Добавить референс</span>
                       <span className="mt-2 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/[0.06] text-white/50">{tool.needsRef ? 'Рекомендуется' : 'По желанию'}</span>

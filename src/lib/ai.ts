@@ -114,6 +114,30 @@ function extractJson(raw: string): unknown {
   return JSON.parse(match ? match[0] : cleaned)
 }
 
+/* ── Страховка пользовательских полей ──
+   В поля интерфейса (характеристики, «О чём рассказать», AI-идея) НИКОГДА не должен попадать
+   сырой JSON — обрыв ответа или непослушная модель (замечено на телефонах). Правила:
+   markdown-заборы вырезаются; текст, похожий на JSON, парсится и из него достаются строковые
+   значения; непарсящийся JSON-огрызок отбрасывается целиком (лучше пусто, чем каша). */
+export function plainText(raw: unknown): string {
+  let t = String(raw ?? '').replace(/```[a-z]*/gi, '').trim()
+  if (/^[{[]/.test(t)) {
+    try {
+      const strings: string[] = []
+      const walk = (x: unknown): void => {
+        if (typeof x === 'string' || typeof x === 'number') { const s = String(x).trim(); if (s) strings.push(s) }
+        else if (Array.isArray(x)) x.forEach(walk)
+        else if (x && typeof x === 'object') Object.values(x).forEach(walk)
+      }
+      walk(JSON.parse(t))
+      t = strings.join('\n')
+    } catch { return '' }
+  }
+  return t.trim()
+}
+/* короткое значение поля: одна строка, без огрызков разметки и кавычек по краям */
+const plainField = (v: unknown): string => plainText(v).replace(/\s+/g, ' ').replace(/^["'«{[]+|["'»}\]]+$/g, '').trim()
+
 /* ── Генерация текста ── */
 export async function generateText(system: string, user: string, opts: { maxTokens?: number; temperature?: number; stageId?: string; bill?: AIBill } = {}): Promise<string> {
   const out = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], { kind: 'text', maxTokens: opts.maxTokens, temperature: opts.temperature, stageId: opts.stageId, bill: opts.bill })
@@ -130,19 +154,23 @@ export async function generateImage(prompt: string, inputImages: string[] = [], 
   return r.image
 }
 
-/* ── Анализ дизайн-референса (запрос №1 из двух): референс + промт «Анализ» → текстовое
-   описание стиля. Затем генерация идёт с фото товара БЕЗ фото референса (запрос №2),
-   а описание подмешивается в промт текстом. Бесплатный этап (cost 0, антифрод серверный). */
-export async function analyzeReference(refImage: string, toolId: string, bill?: AIBill): Promise<string> {
-  guardFree('refanalysis', bill)
+/* ── Анализ референса (запрос №1 из двух): промт «Анализ» из админки + фото референса
+   (если загружен) → текстовый ответ. У tool-1 ответ — ГОТОВЫЙ промт генерации (запрос №2
+   уходит с ним и фото товара); у остальных инструментов — описание стиля, подмешиваемое
+   в шаблон. Бесплатный этап (cost 0, антифрод серверный). guard:false — пропустить клиентский
+   лимит бесплатных вызовов, когда анализ является обязательной частью платной генерации. */
+export async function analyzeReference(refImage: string | null, toolId: string, bill?: AIBill, opts: { guard?: boolean } = {}): Promise<string> {
+  if (opts.guard !== false) guardFree('refanalysis', bill)
+  const parts: Part[] = [{ type: 'text', text: refImage ? 'Дизайн-референс приложен изображением. Выполни инструкцию системного промта.' : 'Референс не загружен. Выполни инструкцию системного промта без референса.' }]
+  if (refImage) parts.push({ type: 'image_url', image_url: { url: refImage } })
   const out = await chat(
     [
       { role: 'system', content: refAnalysisPrompt(toolId) },
-      { role: 'user', content: [{ type: 'text', text: 'Опиши стиль этого дизайн-референса.' }, { type: 'image_url', image_url: { url: refImage } }] },
+      { role: 'user', content: parts },
     ],
-    { kind: 'vision', stageId: 'refanalysis', maxTokens: 900, bill: bill ?? { toolId, stageId: 'refanalysis', cost: 0, toolName: 'Анализ референса', kind: 'text' } },
+    { kind: 'vision', stageId: 'refanalysis', maxTokens: 1500, bill: bill ?? { toolId, stageId: 'refanalysis', cost: 0, toolName: 'Анализ референса', kind: 'text' } },
   )
-  return out.trim()
+  return plainText(out)
 }
 
 /* ── Видео-генерация (tool-5): асинхронные задачи Zveno через наш сервер ── */
@@ -200,7 +228,7 @@ export async function detectGeneral(images: string[], bill?: AIBill): Promise<{ 
       { kind: 'vision', stageId: 'detect', maxTokens: 1500, bill }, // запас под reasoning-модели (3.5-flash и т.п.)
     )
     const p = extractJson(content) as { category?: string; type?: string }
-    const r = { category: String(p.category ?? ''), type: String(p.type ?? '') }
+    const r = { category: plainField(p.category ?? ''), type: plainField(p.type ?? '') }
     if (!r.category && !r.type) logClientError(bill?.toolId || '-', 'detect', 'vision', 'Определение вернуло пустой результат', content.slice(0, 200))
     return r
   } catch (e) {
@@ -236,10 +264,10 @@ export async function analyzeDetailed(images: string[], ctx: { category: string;
     )
     const p = extractJson(content) as { specs?: unknown; advantages?: unknown; description?: unknown }
     const specs = Array.isArray(p.specs)
-      ? (p.specs as Array<{ label?: unknown; value?: unknown }>).slice(0, 12).map((x) => ({ label: String(x.label ?? ''), value: String(x.value ?? '') })).filter((x) => x.label)
+      ? (p.specs as Array<{ label?: unknown; value?: unknown }>).slice(0, 12).map((x) => ({ label: plainField(x.label), value: plainField(x.value) })).filter((x) => x.label)
       : []
-    const advantages = Array.isArray(p.advantages) ? (p.advantages as unknown[]).slice(0, 6).map((a) => String(a)) : []
-    return { specs, advantages, description: String(p.description ?? '').trim() }
+    const advantages = Array.isArray(p.advantages) ? (p.advantages as unknown[]).slice(0, 6).map(plainField).filter(Boolean) : []
+    return { specs, advantages, description: plainText(p.description) }
   } catch (e) {
     logClientError(bill?.toolId || '-', 'detail', 'vision', `Анализ не удался: ${(e as Error)?.message || 'ошибка'}`, content.slice(0, 200))
     throw e
@@ -303,7 +331,8 @@ export const SYSTEM_INFO =
 
 export async function infographicIdea(category: string, type: string, bill?: AIBill, lang: Lang = 'ru'): Promise<string> {
   guardFree('idea', bill)
-  return generateText(stagePrompt('info', SYSTEM_INFO) + langClause(lang), `Товар: ${type || category || 'товар'} (категория: ${category}). Дай 4 преимущества.`, { maxTokens: 1200, temperature: 0.85, stageId: 'info', bill })
+  const out = await generateText(stagePrompt('info', SYSTEM_INFO) + langClause(lang), `Товар: ${type || category || 'товар'} (категория: ${category}). Дай 4 преимущества.`, { maxTokens: 1200, temperature: 0.85, stageId: 'info', bill })
+  return plainText(out) // в поле пользователя — только чистый текст, никогда JSON
 }
 
 /* ── SEO-пакет для полной карточки товара ── */

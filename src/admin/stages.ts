@@ -29,13 +29,15 @@ export interface PromptSurface {
   gen: 'image' | 'text' | 'video' | 'none'  // финальная генерация (none — финал = последний stage)
   refAnalysis?: boolean                     // поле «Анализ» референса (стиль → текст в генерацию): tool-1/2/8
   directRefs?: boolean                      // референсы уходят прямыми изображениями (tool-7/10)
+  promptFromAnalysis?: boolean              // tool-1: ответ промта «Анализ» = ГОТОВЫЙ промт генерации
+                                            // (2 запроса: анализ+референс → промт; промт+фото товара → картинка); шаблон генерации не используется
 }
 
 /* Число полей = число реальных этапов инструмента:
    tool-4 GPT-описание — ДВА этапа: «данные» (detect: фото→категория) + «описание» (seo: итоговый текст).
      Кнопка «AI-идея» переген описания работает на дефолтном промте, отдельным полем НЕ выносится. */
 export const TOOL_SURFACE: Record<string, PromptSurface> = {
-  'tool-1': { stages: ['detect', 'detail', 'info'], gen: 'image', refAnalysis: true },
+  'tool-1': { stages: ['detect', 'detail'], gen: 'image', refAnalysis: true, promptFromAnalysis: true }, // 3 этапа: анализ → характеристики+текст → генерация (промт из анализа)
   'tool-2': { stages: ['card', 'detail', 'seo', 'idea'], gen: 'image', refAnalysis: true },
   'tool-3': { stages: ['detect', 'detail'], gen: 'image', refAnalysis: true },
   'tool-4': { stages: ['detect', 'seo'], gen: 'none' },   // 2 этапа: данные + описание
