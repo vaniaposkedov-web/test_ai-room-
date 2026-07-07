@@ -575,7 +575,7 @@ function GenDetails({ g }: { g: GenItem }) {
                   <div className="rounded-lg border border-white/[0.06] overflow-hidden">
                     {stages.map((st, i) => (
                       <div key={i} className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.05] last:border-0 bg-[#242424]">
-                        <span className="flex items-center gap-2 text-[12.5px] text-white/75"><span className="w-4.5 h-4.5 w-[18px] h-[18px] rounded-full bg-[#F5C800]/12 border border-[#F5C800]/30 text-[#F5C800] text-[9.5px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>{st.label}</span>
+                        <span className="flex items-center gap-2 text-[12.5px] text-white/75"><span className="w-[18px] h-[18px] rounded-full bg-[#F5C800]/12 border border-[#F5C800]/30 text-[#F5C800] text-[9.5px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>{st.label}</span>
                         <span className={`text-[12px] font-semibold tabular-nums ${st.cost > 0 ? 'text-[#F5C800]' : 'text-white/35'}`}>{st.cost > 0 ? `${st.cost} ★` : 'бесплатно'}</span>
                       </div>
                     ))}

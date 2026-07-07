@@ -4,13 +4,13 @@ import { Sparkles, Image as ImageIcon, Wand2, X, Plus, Camera, Building2, Leaf, 
 import type { LucideIcon } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
-import { getTool, buildPrompt, toolTotalCost } from '@/workspace/tools'
-import { generateImage, hasAIKey, maxVariantsForTool } from '@/lib/ai'
+import { getTool, buildPrompt, toolTotalCost, fillGenPrompt, formatPhrase } from '@/workspace/tools'
+import { generateImage, analyzeReference, hasAIKey, maxVariantsForTool } from '@/lib/ai'
 import StudioToast from '@/workspace/StudioToast'
 import ImageZoom from '@/workspace/ImageZoom'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, QualityPicker, SettingsGroup, GenerateButton, ResetButton,
-  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, fileToDataUrl, downloadUrl,
+  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, fileToDataUrl, downloadImageAtRes,
   RATIO_CSS, FeedbackModal, variantCounts, CountPicker, type Res, type Feedback,
 } from '@/workspace/wizardKit'
 
@@ -49,12 +49,22 @@ export default function Generation() {
 
   const run = async (fb?: Feedback) => {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
+    if (!refs.length) { s.setToast({ text: 'Добавьте хотя бы один референс', icon: 'cpu' }); return }
     loader.start(`Создаём ${count > 1 ? count + ' варианта' : 'изображение'}…`, 14 * count)
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
-    const base = buildPrompt('tool-7', { type: '', category: '', specs: [], text: prompt || 'красивая премиальная сцена', format, styleMode: 'inspire', hasRef: refs.length > 0 }) + fbc
+    // Два запроса, как у Инфографики: №1 — промт «Анализ» + референсы → готовый промт генерации;
+    // №2 — этот промт (с подставленными данными) БЕЗ изображений — фото создаётся с нуля.
+    let basePrompt = ''
+    try { basePrompt = await analyzeReference(refs, 'tool-7', undefined, { guard: false }) }
+    catch { /* анализ не удался — резервный шаблон с прямыми референсами */ }
+    const scene = prompt.trim() || 'красивая премиальная сцена'
+    const base = basePrompt
+      ? fillGenPrompt(basePrompt, { type: '', category: '', specs: '', advantages: '', wishes: scene, format: `${format} (${formatPhrase(format)})`, resolution: quality.toUpperCase(), lang: 'Russian (русский)', color: '' }) + fbc
+      : buildPrompt('tool-7', { type: '', category: '', specs: [], text: scene, format, styleMode: 'inspire', hasRef: refs.length > 0 }) + fbc
+    const genImages = basePrompt ? [] : refs // при готовом промте фото не прикладываются
     const out: string[] = []
     for (let i = 0; i < count; i++) {
-      try { if (!hasAIKey()) throw new Error('NO'); out.push(await generateImage(base + (count > 1 ? ` Вариант ${i + 1}, отличается ракурсом и деталями.` : ''), refs, { toolId: 'tool-7', stageId: 'generate', cost: toolTotalCost('tool-7'), toolName: tool.name, kind: 'image' })) }
+      try { if (!hasAIKey()) throw new Error('NO'); out.push(await generateImage(base + (count > 1 ? ` Вариант ${i + 1}, отличается ракурсом и деталями.` : ''), genImages, { toolId: 'tool-7', stageId: 'generate', cost: toolTotalCost('tool-7'), toolName: tool.name, kind: 'image' }, { quality })) }
       catch { if (refs[0]) out.push(refs[0]) }
     }
     loader.stop()
@@ -78,13 +88,14 @@ export default function Generation() {
             <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }}>
               <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Создайте фото с нуля</h2><p className="text-white/50 text-sm mt-2 max-w-md mx-auto">Опишите сцену, добавьте референсы — нейросеть сгенерирует фото товара</p></div>
               <div className="rounded-2xl border border-white/[0.08] bg-[#242424] p-4">
-                <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={4} placeholder="Например: премиальные часы на мраморной поверхности, мягкий студийный свет, золотые блики…" className="w-full bg-transparent resize-none outline-none text-[15px] placeholder:text-white/30" />
+                <textarea value={prompt} onChange={(e) => setPrompt(e.target.value.slice(0, 1000))} rows={4} maxLength={1000} placeholder="Например: премиальные часы на мраморной поверхности, мягкий студийный свет, золотые блики…" className="w-full bg-transparent resize-none outline-none text-[15px] placeholder:text-white/30" />
+                <div className={`text-right text-[11px] ${prompt.length >= 1000 ? 'text-[#F5C800]' : 'text-white/30'}`}>{prompt.length} / 1000</div>
               </div>
               <SettingsGroup label="Быстрые пресеты сцены">
                 <div className="flex flex-wrap gap-2.5">{PRESETS.map((p) => <button key={p.label} onClick={() => togglePreset(p.text)} className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#242424] hover:border-[#F5C800]/40 px-4 py-2 text-[13px] text-white/75 transition-colors"><p.icon size={15} className="text-[#F5C800]" /> {p.label}</button>)}</div>
               </SettingsGroup>
-              <SettingsGroup label="Референсы — до 5 (необязательно)">
-                <p className="text-[12px] text-white/40 -mt-1.5 mb-2.5">Фото для стиля, настроения или композиции</p>
+              <SettingsGroup label="Референсы — минимум 1, до 5">
+                <p className="text-[12px] text-white/40 -mt-1.5 mb-2.5">Фото для стиля, настроения или композиции — нейросеть проанализирует их и соберёт промт генерации</p>
                 <div className="flex flex-wrap gap-3 sm:items-start">
                   {refs.map((r, i) => (
                     <div key={i} className="w-20 sm:w-32">
@@ -103,9 +114,8 @@ export default function Generation() {
               <SettingsGroup label="Качество"><QualityPicker value={quality} onChange={setQuality} /></SettingsGroup>
               <SettingsGroup label="Количество вариантов">
                 <CountPicker value={count} onChange={setCount} counts={COUNTS} />
-                <p className="text-[12px] text-white/40 mt-2.5 text-center">До {maxV} вариантов — зависит от модели, выбранной в админке</p>
               </SettingsGroup>
-              <div className="flex justify-end mt-9"><GenerateButton onClick={() => run()} disabled={!prompt.trim() && refs.length === 0} icon={Sparkles}>Сгенерировать · {cost} ★</GenerateButton></div>
+              <div className="flex justify-end mt-9"><GenerateButton onClick={() => run()} disabled={refs.length === 0} icon={Sparkles}>Сгенерировать · {cost} ★</GenerateButton></div>
             </motion.div>
           )}
 
@@ -121,7 +131,7 @@ export default function Generation() {
                 ))}
               </div>
               <RateRow rate={fbFlow.rate} onLike={fbFlow.like} onDislike={fbFlow.dislike} />
-              <ResultActions onDownload={() => results[0] && downloadUrl(results[0], 'airoom-generation.png')} onShare={() => { navigator.clipboard?.writeText(location.href); s.setToast({ text: 'Ссылка скопирована', icon: 'link-2' }) }} onRetry={startOver} />
+              <ResultActions onDownload={() => results[0] && downloadImageAtRes(results[0], quality, `airoom-generation-${quality}.png`)} onShare={() => { navigator.clipboard?.writeText(location.href); s.setToast({ text: 'Ссылка скопирована', icon: 'link-2' }) }} onRetry={startOver} />
             </motion.div>
           )}
         </div>

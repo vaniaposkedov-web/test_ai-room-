@@ -159,10 +159,11 @@ export async function generateImage(prompt: string, inputImages: string[] = [], 
    уходит с ним и фото товара); у остальных инструментов — описание стиля, подмешиваемое
    в шаблон. Бесплатный этап (cost 0, антифрод серверный). guard:false — пропустить клиентский
    лимит бесплатных вызовов, когда анализ является обязательной частью платной генерации. */
-export async function analyzeReference(refImage: string | null, toolId: string, bill?: AIBill, opts: { guard?: boolean } = {}): Promise<string> {
+export async function analyzeReference(refImage: string | string[] | null, toolId: string, bill?: AIBill, opts: { guard?: boolean } = {}): Promise<string> {
   if (opts.guard !== false) guardFree('refanalysis', bill)
-  const parts: Part[] = [{ type: 'text', text: refImage ? 'Дизайн-референс приложен изображением. Выполни инструкцию системного промта.' : 'Референс не загружен. Выполни инструкцию системного промта без референса.' }]
-  if (refImage) parts.push({ type: 'image_url', image_url: { url: refImage } })
+  const refs = (Array.isArray(refImage) ? refImage : [refImage]).filter(Boolean).slice(0, 5) as string[]
+  const parts: Part[] = [{ type: 'text', text: refs.length ? `Референс${refs.length > 1 ? 'ы' : ''} приложен${refs.length > 1 ? 'ы' : ''} изображени${refs.length > 1 ? 'ями' : 'ем'}. Выполни инструкцию системного промта.` : 'Референс не загружен. Выполни инструкцию системного промта без референса.' }]
+  refs.forEach((u) => parts.push({ type: 'image_url', image_url: { url: u } }))
   const out = await chat(
     [
       { role: 'system', content: refAnalysisPrompt(toolId) },

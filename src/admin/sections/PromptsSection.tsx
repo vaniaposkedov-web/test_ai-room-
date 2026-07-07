@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { RotateCcw, Wand2, Eye, FileText, Star, Image as ImageIcon, CloudUpload, CloudDownload, Loader2, Plug, Check, ChevronLeft, ChevronRight, ChevronDown, Braces, ArrowRight, Coins, Gauge, BookOpen } from 'lucide-react'
 import { SectionTitle, Field, input, Pill, Card } from '../ui'
-import { TOOLS, type ToolDef, defaultCost as defCost, TOOL_STAGES, DEFAULT_REF_ANALYSIS, INFOGRAPHIC_ANALYSIS_PROMPT } from '@/workspace/tools'
+import { TOOLS, type ToolDef, defaultCost as defCost, TOOL_STAGES, DEFAULT_REF_ANALYSIS, analysisPromptDefault } from '@/workspace/tools'
 import { modelsForKind, ZVENO_MODELS } from '../models'
 import { TOOL_SURFACE, stageById, type PromptSurface } from '../stages'
 import { adminZveno, type ZvenoSummary } from '../api'
@@ -440,7 +440,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                       {surface.promptFromAnalysis ? (
                         <>
                           <Field label="Модель анализа (запрос №1)"><ModelSelect kind="vision" value={settings.stages['refanalysis']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('refanalysis', { model: v })} /></Field>
-                          <Field label="Промт «Анализ»"><textarea value={settings.promptOverrides[`${t.id}:refanalysis`] || INFOGRAPHIC_ANALYSIS_PROMPT} onChange={(e) => set({ promptOverrides: { ...settings.promptOverrides, [`${t.id}:refanalysis`]: e.target.value } })} rows={10} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
+                          <Field label="Промт «Анализ»"><textarea value={settings.promptOverrides[`${t.id}:refanalysis`] || analysisPromptDefault(t.id)} onChange={(e) => set({ promptOverrides: { ...settings.promptOverrides, [`${t.id}:refanalysis`]: e.target.value } })} rows={10} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
                           <Field label="Модель генерации (запрос №2)"><ModelSelect kind={genKind} value={settings.toolModels[t.id] || ''} fallback={fallbackModel} onChange={(v) => set({ toolModels: { ...settings.toolModels, [t.id]: v } })} /></Field>
                         </>
                       ) : (
@@ -511,6 +511,12 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                   ['{lang}', 'язык надписей на карточке — из селектора языка'],
                   ['{color}', 'цвет товара, если он есть среди характеристик (иначе «—»)'],
                 ]
+                // плейсхолдеры «Обычной генерации» (tool-7): товара и анализа нет — только сцена и настройки
+                const T7_PH: [string, string][] = [
+                  ['{text}', 'описание сцены из поля пользователя (до 1000 символов). {tagline} и {wishes} — синонимы, работают все'],
+                  ['{format}', 'формат кадра словами, например «1:1 (строго квадратный кадр)» — из селектора «Формат»'],
+                  ['{resolution}', 'качество из селектора: 1K / 2K / 4K'],
+                ]
                 return (
                   <div className="mt-3 space-y-4 text-[12.5px]">
                     {surface.promptFromAnalysis ? (
@@ -518,17 +524,19 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                         <div>
                           <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Как ходят данные</div>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <Pill tone="neutral">Запрос №1: промт «Анализ» + Photo 1 (референс)</Pill><ArrowRight size={12} className="text-white/30" />
+                            <Pill tone="neutral">Запрос №1: промт «Анализ» + {t.id === 'tool-7' ? 'Photo 1…5 (референсы)' : 'Photo 1 (референс)'}</Pill><ArrowRight size={12} className="text-white/30" />
                             <Pill tone="neutral">ответ = промт генерации</Pill><ArrowRight size={12} className="text-white/30" />
-                            <Pill tone="yellow">Запрос №2: промт + Photo 1 (товар)</Pill>
+                            <Pill tone="yellow">{t.id === 'tool-7' ? 'Запрос №2: готовый промт (без фото)' : 'Запрос №2: промт + Photo 1 (товар)'}</Pill>
                           </div>
-                          <p className="text-[11.5px] text-white/40 mt-2">В каждом запросе одно фото — Photo 1: в запросе №1 это референс, в запросе №2 это фото товара. Фото референса в генерацию не уходит. Если референс не загружен — запрос №1 выполняется без него (промт «Анализ» должен предусмотреть этот случай).</p>
+                          <p className="text-[11.5px] text-white/40 mt-2">{t.id === 'tool-7'
+                            ? 'Референсы уходят только в запрос №1 (первый — главный по стилю). Генерация идёт с нуля по готовому промту — изображения к запросу №2 не прикладываются.'
+                            : 'В каждом запросе одно фото — Photo 1: в запросе №1 это референс, в запросе №2 это фото товара. Фото референса в генерацию не уходит. Если референс не загружен — запрос №1 выполняется без него (промт «Анализ» должен предусмотреть этот случай).'}</p>
                         </div>
                         <div>
                           <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Плейсхолдеры — что это и что подставится</div>
-                          <p className="text-[12px] text-white/55 mb-2">Плейсхолдер — слово в фигурных скобках внутри промта. Перед отправкой нейросети система заменяет его реальными данными пользователя. Пример: «Сделай карточку для {'{type}'}» превратится в «Сделай карточку для крем для рук».</p>
+                          <p className="text-[12px] text-white/55 mb-2">Плейсхолдер — слово в фигурных скобках внутри промта. Перед отправкой нейросети система заменяет его реальными данными пользователя. Пример: {t.id === 'tool-7' ? <>«сцена: {'{text}'}» превратится в «сцена: часы на мраморе с золотыми бликами»</> : <>«Сделай карточку для {'{type}'}» превратится в «Сделай карточку для крем для рук»</>}.</p>
                           <div className="rounded-lg border border-white/10 overflow-hidden">
-                            {T1_PH.map(([k, v]) => (
+                            {(t.id === 'tool-7' ? T7_PH : T1_PH).map(([k, v]) => (
                               <div key={k} className="grid grid-cols-[110px_1fr] gap-2 px-3 py-1.5 border-b border-white/[0.06] last:border-0">
                                 <span className="font-mono text-[#F5C800]">{k}</span><span className="text-white/65">{v}</span>
                               </div>

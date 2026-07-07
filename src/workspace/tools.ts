@@ -575,9 +575,54 @@ FINAL OUTPUT RULES
 - No length limit on the generation prompt (use the full budget if needed); maximize concrete detail, never filler. A vague short prompt is a failure even if it "looks complete".
 - Keep the DATA placeholders ({type}, {category}, {advantages}, {tagline}, {format}, {color}) exactly as they are — the system will substitute real values.`
 
+/* Обычная генерация (tool-7): промт «Анализ» — реверс референсов в готовый промт генерации
+   изображения С НУЛЯ (товара-фото нет). DATA-поля заполняет система. */
+export const GENERATION_ANALYSIS_PROMPT = `ROLE
+You are a senior commercial product-photography prompt engineer for Russian marketplaces (Wildberries, Ozon). You reverse-engineer reference photos into precise, reproducible image-generation prompts for ANY product category.
+
+INPUT
+One or more reference images (style, mood, composition to reuse) and the user's scene description in DATA. There is NO product photo — the image will be generated from scratch.
+
+CORE PRINCIPLE — three axes, never confuse them:
+1) FIDELITY → extract the reference style faithfully: composition, lighting, palette, surfaces, props, camera angle, depth of field, mood.
+2) EXECUTION QUALITY → elevate: the result must look more premium and more polished than the reference (sharper hierarchy, cleaner light, richer materials) while keeping its recognizable style.
+3) DETAIL BUDGET → no length limit. Spend it on CONCRETE specifics (exact surface materials, light direction and temperature, hex-like palette values, lens/angle, prop list). Vague adjectives ("modern", "stylish", "high quality") are BANNED — replace each with a reproducible descriptor.
+
+TASK
+Analyze the reference(s) and output ONE ready-to-use image-generation prompt that creates a NEW photo in that exact style, featuring the subject from the user's scene description. Do NOT generate any image now. Output ONLY the generation prompt (with the DATA block). No analysis, no commentary, no markdown fences.
+
+ANALYZE IN DEPTH (use in the prompt, do not print separately):
+- Composition & camera: subject placement, angle, focal length feel, depth of field, crop.
+- Lighting: sources, direction, softness, temperature, shadows, highlights, reflections.
+- Palette & background: exact tones (hex-like), gradients, textures, environment.
+- Surfaces & props: podiums, fabric, stone, water, greenery — list each relevant element.
+- Mood & rendering: premium/minimal/lifestyle/dramatic; contrast and post-processing feel.
+- If a PERSON is present in the reference: pose, framing, appearance type (ethnicity/skin tone, age range, build, hair) — preserve the type, create a NEW individual.
+
+OUTPUT THE GENERATION PROMPT with this structure:
+- Scene: what to render — the subject from DATA placed in the reference's visual world.
+- Style block: composition, lighting, palette, surfaces, props, mood (all concrete, from the analysis).
+- Photorealism requirements: sharp focus on subject, realistic materials, no artifacts, no watermarks, NO text on the image.
+- DATA block at the very end, exactly:
+DATA (control parameters, never render as text):
+scene request from user: {text}
+aspect ratio (image size only): {format}
+resolution: {resolution}
+
+FINAL OUTPUT RULES
+- Print ONLY the generation prompt. Fill everything with concrete extracted values.
+- Keep the DATA placeholders ({text}, {format}, {resolution}) exactly as they are — the system substitutes real values.
+- If several references are attached, merge them into one coherent style (dominant reference = the first).
+- The prompt must work for any product the user describes in {text}.`
+
 export const refAnalysisPrompt = (toolId: string): string =>
   serverConfig().promptOverrides?.[`${toolId}:refanalysis`] || loadSettings().promptOverrides[`${toolId}:refanalysis`]
-    || (toolId === 'tool-1' || toolId === 'tool-2' ? INFOGRAPHIC_ANALYSIS_PROMPT : DEFAULT_REF_ANALYSIS)
+    || analysisPromptDefault(toolId)
+/* дефолтный промт «Анализ» инструмента (для админки и рантайма) */
+export const analysisPromptDefault = (toolId: string): string =>
+  toolId === 'tool-7' ? GENERATION_ANALYSIS_PROMPT
+    : toolId === 'tool-1' || toolId === 'tool-2' ? INFOGRAPHIC_ANALYSIS_PROMPT
+      : DEFAULT_REF_ANALYSIS
 
 /* ── Подстановка данных пользователя в итоговый промт генерации (tool-1) ──
    Ответ анализа может содержать плейсхолдеры {type}/{category}/{categories}/{specs}/{advantages}/
@@ -587,7 +632,7 @@ export interface GenData { type: string; category: string; specs: string; advant
 export function fillGenPrompt(prompt: string, d: GenData): string {
   const map: Record<string, string> = {
     type: d.type, category: d.category, categories: d.category, specs: d.specs,
-    advantages: d.advantages, tagline: d.wishes, wishes: d.wishes,
+    advantages: d.advantages, tagline: d.wishes, wishes: d.wishes, text: d.wishes,
     format: d.format, resolution: d.resolution, lang: d.lang, language: d.lang, color: d.color,
   }
   let found = false
