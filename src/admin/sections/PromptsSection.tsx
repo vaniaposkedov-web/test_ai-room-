@@ -593,11 +593,20 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                           </div>
                           </>
                         ) : (
+                        <>
+                        <div>
+                          <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Как ходят данные</div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Pill tone="neutral">Один запрос: шаблон промта</Pill><ArrowRight size={12} className="text-white/30" />
+                            <Pill tone="neutral">+ Photo 1{refAsImage ? ' (+ Photo 2…N референсы)' : ''}</Pill><ArrowRight size={12} className="text-white/30" />
+                            <Pill tone="yellow">{surface.gen === 'video' ? 'результат — видео' : 'результат — изображение'}</Pill>
+                          </div>
+                        </div>
                         <div>
                           <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Плейсхолдеры шаблона генерации</div>
-                          <p className="text-[12px] text-white/55 mb-2">Плейсхолдер — слово в фигурных скобках внутри промта. Перед отправкой нейросети система заменяет его данными пользователя: «фото товара {'{type}'} на фоне {'{text}'}» превратится в «фото товара кроссовки на фоне мраморной столешницы».</p>
+                          <p className="text-[12px] text-white/55 mb-2">Плейсхолдер — слово в фигурных скобках внутри промта. Перед отправкой нейросети система заменяет его данными пользователя{surface.ph ? '. У этого инструмента доступны только перечисленные ниже' : ': «фото товара {type} на фоне {text}» превратится в «фото товара кроссовки на фоне мраморной столешницы»'}.</p>
                           <div className="rounded-lg border border-white/10 overflow-hidden">
-                            {Object.keys(PH_DESC).map((k) => {
+                            {Object.keys(PH_DESC).filter((k) => !surface.ph || surface.ph.includes(k)).map((k) => {
                               const inTpl = phs.includes(k)
                               return (
                                 <div key={k} className="grid grid-cols-[92px_1fr] sm:grid-cols-[112px_1.2fr_1.1fr] gap-2 px-3 py-2 border-b border-white/[0.06] last:border-0 items-baseline">
@@ -610,6 +619,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                           </div>
                           <p className="text-[11px] text-white/40 mt-2">Зелёная метка — плейсхолдер уже есть в текущем шаблоне. Работают только слова из списка: своё (например <span className="font-mono">{'{цвет}'}</span>) не подставится.</p>
                         </div>
+                        </>
                         )}
                       </>
                     )}

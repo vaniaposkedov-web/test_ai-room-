@@ -31,6 +31,7 @@ export interface PromptSurface {
   directRefs?: boolean                      // референсы уходят прямыми изображениями (tool-7/10)
   promptFromAnalysis?: boolean              // tool-1: ответ промта «Анализ» = ГОТОВЫЙ промт генерации
                                             // (2 запроса: анализ+референс → промт; промт+фото товара → картинка); шаблон генерации не используется
+  ph?: string[]                             // плейсхолдеры, реально доступные шаблону этого инструмента (пусто = все из справочника)
 }
 
 /* Число полей = число реальных этапов инструмента:
@@ -42,7 +43,7 @@ export const TOOL_SURFACE: Record<string, PromptSurface> = {
   'tool-3': { stages: ['detect', 'modelspecs'], gen: 'image' }, // фотомодель: 1 запрос — шаблон промта + Photo 1 (модель) + Photo 2 (товар)
   'tool-4': { stages: ['detect', 'seo'], gen: 'none' },   // 2 этапа: данные + описание
   'tool-5': { stages: [], gen: 'video' },                 // 1 этап: генерация видео
-  'tool-6': { stages: [], gen: 'image' },                 // 1 этап: генерация
+  'tool-6': { stages: [], gen: 'image', ph: ['type', 'format'] }, // 1 этап: генерация по шаблону (анализа нет — {type} = «товар»)
   'tool-7': { stages: [], gen: 'image', directRefs: true }, // 1 этап: генерация (референсы — прямыми фото)
   'tool-8': { stages: [], gen: 'image', refAnalysis: true }, // генерация + «Анализ» референса
   'tool-9': { stages: ['detect'], gen: 'image' },         // 2 этапа: анализ + генерация

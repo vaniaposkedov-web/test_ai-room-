@@ -9,7 +9,7 @@ import StudioToast from '@/workspace/StudioToast'
 import ImageZoom from '@/workspace/ImageZoom'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, QualityPicker, SettingsGroup, GenerateButton, ResetButton,
-  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, fileToDataUrl, downloadUrl,
+  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, fileToDataUrl, downloadImageAtRes,
   RATIO_CSS, FeedbackModal, type Res, type Feedback,
 } from '@/workspace/wizardKit'
 
@@ -40,7 +40,7 @@ export default function WhiteBg() {
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     const prompt = buildPrompt('tool-6', { type: '', category: '', specs: [], text: '', format, styleMode: 'inspire', hasRef: false }) + fbc
     let out: string | null = null
-    try { if (!hasAIKey() || !photo) throw new Error('NO'); out = await generateImage(prompt, [photo], { toolId: 'tool-6', stageId: 'generate', cost, toolName: tool.name, kind: 'image' }) }
+    try { if (!hasAIKey() || !photo) throw new Error('NO'); out = await generateImage(prompt, [photo], { toolId: 'tool-6', stageId: 'generate', cost, toolName: tool.name, kind: 'image' }, { quality }) }
     catch { out = photo }
     finally {
       loader.stop(); setResult(out); setSlide(50)
@@ -75,8 +75,16 @@ export default function WhiteBg() {
                     <ResetButton onClick={() => setPhoto(null)} />
                   </div>
                   <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-7">
-                    <p className="text-[14px] font-semibold mb-3">Нейросеть выполнит</p>
-                    <div className="flex flex-wrap gap-2.5">{CHIPS.map(([t, Icon]) => <span key={t} className="rounded-full border border-white/[0.08] bg-[#242424] px-4 py-2 flex items-center gap-2 text-[13px] text-white/70"><Icon size={15} className="text-[#F5C800]" /> {t}</span>)}</div>
+                    <SettingsGroup label="Нейросеть выполнит">
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {CHIPS.map(([t, Icon]) => (
+                          <div key={t} className="rounded-xl border border-white/[0.08] bg-[#242424] px-3.5 py-3 flex items-center gap-2.5">
+                            <span className="w-8 h-8 rounded-full bg-[#F5C800]/12 border border-[#F5C800]/30 flex items-center justify-center shrink-0"><Icon size={15} className="text-[#F5C800]" /></span>
+                            <span className="text-[13px] font-medium text-white/80 leading-tight">{t}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </SettingsGroup>
                     <SettingsGroup label="Формат результата"><FormatPicker value={format} onChange={setFormat} /></SettingsGroup>
                     <SettingsGroup label="Качество"><QualityPicker value={quality} onChange={setQuality} /></SettingsGroup>
                   </motion.div>
@@ -99,7 +107,7 @@ export default function WhiteBg() {
                 {result && <button type="button" onClick={(e) => { e.stopPropagation(); setZoom(result) }} title="Открыть результат в полном размере" className="absolute bottom-3 right-3 z-30 flex items-center gap-1.5 bg-black/55 backdrop-blur-md text-white/85 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg hover:bg-black/70 transition-colors"><Maximize2 size={13} /> Открыть</button>}
               </div>
               <RateRow rate={fbFlow.rate} onLike={fbFlow.like} onDislike={fbFlow.dislike} />
-              <ResultActions onDownload={() => result && downloadUrl(result, 'airoom-whitebg.png')} onShare={() => { navigator.clipboard?.writeText(location.href); s.setToast({ text: 'Ссылка скопирована', icon: 'link-2' }) }} onRetry={startOver} retryLabel="Обработать ещё" />
+              <ResultActions onDownload={() => result && downloadImageAtRes(result, quality, `airoom-whitebg-${quality}.png`)} onShare={() => { navigator.clipboard?.writeText(location.href); s.setToast({ text: 'Ссылка скопирована', icon: 'link-2' }) }} onRetry={startOver} retryLabel="Обработать ещё" />
             </motion.div>
           )}
         </div>
