@@ -27,21 +27,32 @@ function TraceBlock({ label, icon: Icon, text, tone }: { label: string; icon: ty
   )
 }
 
+const POLL_MS = 7000 // авто-обновление витрины
+
 export default function PromptTraceSection({ token }: { token: string }) {
   const [tool, setTool] = useState('')
   const [rows, setRows] = useState<PromptTraceRow[]>([])
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')
   const [open, setOpen] = useState<number | null>(null)
+  const [auto, setAuto] = useState(true)
 
-  const load = async (t = tool) => {
+  const load = async (t = tool, silent = false) => {
     if (!token) { setErr('Нет админ-токена — войдите заново'); return }
-    setLoading(true); setErr('')
+    if (!silent) setLoading(true)
+    setErr('')
     try { setRows((await adminPromptTrace(token, t || undefined)).rows) }
     catch (e) { setErr((e as Error).message) }
-    finally { setLoading(false) }
+    finally { if (!silent) setLoading(false) }
   }
   useEffect(() => { load() }, [token]) // eslint-disable-line
+  /* авто-обновление: тихий опрос каждые 7 с (без спиннера, раскрытая запись не сбрасывается);
+     пауза, когда вкладка браузера неактивна */
+  useEffect(() => {
+    if (!auto || !token) return
+    const iv = window.setInterval(() => { if (!document.hidden) load(tool, true) }, POLL_MS)
+    return () => window.clearInterval(iv)
+  }, [auto, tool, token]) // eslint-disable-line
 
   return (
     <div>
@@ -55,6 +66,11 @@ export default function PromptTraceSection({ token }: { token: string }) {
           </select>
           <button onClick={() => load()} className="flex items-center gap-1.5 rounded-lg border border-white/10 text-white/60 px-3 py-2.5 text-[12.5px] hover:border-white/25 transition-colors">
             {loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} Обновить
+          </button>
+          <button onClick={() => setAuto((v) => !v)} title="Автообновление каждые 7 секунд"
+            className="flex items-center gap-1.5 rounded-lg border px-3 py-2.5 text-[12.5px] transition-colors"
+            style={{ borderColor: auto ? 'rgba(245,200,0,0.4)' : 'rgba(255,255,255,0.1)', color: auto ? '#F5C800' : 'rgba(255,255,255,0.6)', background: auto ? 'rgba(245,200,0,0.07)' : 'transparent' }}>
+            <span className={`w-1.5 h-1.5 rounded-full ${auto ? 'bg-[#22C55E] animate-pulse' : 'bg-white/30'}`} /> Авто
           </button>
           <span className="text-[12px] text-white/40">{rows.length} запросов</span>
           {err && <span className="text-[12px] text-[#EF4444]">{err}</span>}
