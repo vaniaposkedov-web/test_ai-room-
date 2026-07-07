@@ -4,12 +4,12 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   UserRound, Package, SlidersHorizontal, Image as ImageIcon, CheckCircle2, Check,
   Sparkles, Cpu, Loader2, ArrowRight, ArrowLeft, Download,
-  Share2, ThumbsUp, ThumbsDown, Home, Wand2, Plus, Info, Camera, ChevronDown, RotateCw, X,
+  Share2, ThumbsUp, ThumbsDown, Home, Wand2, Plus, Camera, RotateCw, X,
 } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
-import { getTool, toolStages } from '@/workspace/tools'
-import { detectGeneral, generateImage, hasAIKey, analyzeModelSpecs, suggestVariantOptions, type ProductSpec, type VariantSpec } from '@/lib/ai'
+import { getTool, toolStages, buildPrompt } from '@/workspace/tools'
+import { detectGeneral, generateImage, hasAIKey, analyzeModelSpecs, suggestVariantOptions, type ProductSpec } from '@/lib/ai'
 import GenLoader from '@/workspace/GenLoader'
 import StudioToast from '@/workspace/StudioToast'
 import { ZoomableImage } from '@/workspace/ImageZoom'
@@ -80,7 +80,7 @@ function Badge({ icon: Icon, children }: { icon: typeof UserRound; children: Rea
 }
 
 /* ───────── зона загрузки одного фото ───────── */
-function UploadZone({ icon: Icon, chip, title, subtitle, value, hint, onPick, onReset }: { icon: typeof UserRound; chip: string; title: string; subtitle: string; value: string | null; hint?: string; onPick: () => void; onReset: () => void }) {
+function UploadZone({ icon: Icon, chip, subtitle, value, onPick, onReset }: { icon: typeof UserRound; chip: string; subtitle: string; value: string | null; onPick: () => void; onReset: () => void }) {
   return (
     <div className="flex flex-col">
       {value ? (
@@ -94,18 +94,11 @@ function UploadZone({ icon: Icon, chip, title, subtitle, value, hint, onPick, on
         </motion.div>
       ) : (
         <div onClick={onPick} className="group h-[300px] rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] hover:bg-[#F5C800]/[0.06] transition-colors flex flex-col items-center justify-center gap-3 text-center px-5 cursor-pointer">
-          <Icon size={46} className="text-[#F5C800]/75" />
-          <span className="text-[10px] tracking-wider text-white/55 bg-white/[0.05] border border-white/10 rounded-full px-3 py-1">{chip}</span>
-          <h3 className="font-['Unbounded'] text-sm">{title}</h3>
-          <p className="text-sm text-white/55">{subtitle}</p>
-          <p className="text-[11px] text-white/25">JPG, PNG · до 20 МБ</p>
-          <span className="mt-1 bg-[#F5C800] text-[#111] font-semibold text-[13px] px-5 py-2 rounded-lg">Выбрать фото</span>
+          <Icon size={56} className="text-[#F5C800]" />
+          <h3 className="font-['Unbounded'] font-bold text-lg">{chip}</h3>
+          <p className="text-[15px] text-white/55">{subtitle}</p>
+          <span className="mt-1 bg-[#F5C800] text-[#111] font-semibold text-[15px] px-6 py-2.5 rounded-lg">Выбрать фото</span>
         </div>
-      )}
-      {hint && (
-        <p className="mt-2 flex items-start gap-1.5 text-[11px] text-white/45 leading-relaxed">
-          <Info size={13} className="text-[#F5C800]/70 shrink-0 mt-0.5" /> {hint}
-        </p>
       )}
     </div>
   )
@@ -125,12 +118,25 @@ export default function PhotoModel() {
   const [analyzed, setAnalyzed] = useState(false) // этап 1 пройден → «Далее» доступна
   const [category, setCategory] = useState('')
   const [type, setType] = useState('')
-  const [params, setParams] = useState<ProductSpec[]>([])           // обычные характеристики
-  const [variants, setVariants] = useState<VariantSpec[]>([])       // характеристики с развёртыванием
-  const [openVar, setOpenVar] = useState<Record<number, boolean>>({})
-  const [newVar, setNewVar] = useState('')
-  const [varBusy, setVarBusy] = useState(false)
+  const [params, setParams] = useState<ProductSpec[]>([])           // характеристики (редактируемые)
   const [paramsLoading, setParamsLoading] = useState(false)
+  /* AI-варианты значения характеристики — как в Инфографике: клик по полю «Значение» →
+     3 предложения от нейросети, кэш по названию. Антифрод: клиентский лимит 15/сессия
+     (guardFree) + серверный дневной лимит стадии options. */
+  const [suggestIdx, setSuggestIdx] = useState<number | null>(null)
+  const [suggestCache, setSuggestCache] = useState<Record<string, string[]>>({})
+  const [suggestLoading, setSuggestLoading] = useState(false)
+  const openSuggest = async (i: number) => {
+    setSuggestIdx(i)
+    const label = params[i]?.label.trim()
+    if (!label || suggestCache[label] || !hasAIKey()) return
+    setSuggestLoading(true)
+    try {
+      const opts = await suggestVariantOptions(label, { type: type || category }, { toolId: 'tool-3', stageId: 'options', cost: 0, toolName: tool.name, kind: 'text' })
+      setSuggestCache((p) => ({ ...p, [label]: opts.slice(0, 3) }))
+    } catch { /* сбой/лимит — кэш не пишем, следующий клик попробует снова */ }
+    finally { setSuggestLoading(false) }
+  }
   const [format, setFormat] = useState<Format>('3:4')
   const [quality, setQuality] = useState<Res>('2k')
   const [loading, setLoading] = useState(false)
@@ -164,39 +170,23 @@ export default function PhotoModel() {
   const onModel = (f?: File | null) => { if (f) readFile(f, setModelPhoto) }
   const onProduct = (f?: File | null) => { if (!f) return; readFile(f, (url) => { setProductPhoto(url); setAnalyzed(false) }) }
 
-  // этап 2: подробные характеристики — обычные (текст) + с вариантами (раскрываются)
+  // этап 2: подробные характеристики товара (редактируемые, как в Инфографике)
   const ensureParams = async () => {
-    if (params.length || variants.length || paramsLoading) return
+    if (params.length || paramsLoading) return
     setParamsLoading(true)
     try {
       if (hasAIKey() && productPhoto) {
         const d = await analyzeModelSpecs([productPhoto], { category, type })
         if (d.specs.length) setParams(d.specs)
-        if (d.variants.length) setVariants(d.variants)
       }
     } catch { /* ignore */ }
     finally {
       setParams((prev) => prev.length ? prev : [{ label: 'Материал', value: '' }, { label: 'Цвет', value: '' }, { label: 'Особенности', value: '' }])
-      setVariants((prev) => prev.length ? prev : [{ label: 'Тип рукавов', value: 'Длинный', options: ['Короткий', 'Длинный', '3/4', 'Без рукавов'] }, { label: 'Посадка', value: 'Стандартная', options: ['Облегающая', 'Стандартная', 'Свободная', 'Оверсайз'] }])
       setParamsLoading(false)
     }
   }
 
   const goStep = (n: number) => { setStep(n); if (n === 2) ensureParams() }
-
-  // пользователь добавляет характеристику с развёртыванием — нейросеть подбирает варианты
-  const addVariant = async () => {
-    const label = newVar.trim(); if (!label) return
-    setVarBusy(true)
-    let options: string[] = []
-    try { if (hasAIKey()) options = await suggestVariantOptions(label, { type }) } catch { /* ignore */ }
-    if (!options.length) options = ['Вариант 1', 'Вариант 2', 'Вариант 3']
-    const idx = variants.length
-    setVariants((prev) => [...prev, { label, value: options[0], options }])
-    setOpenVar((o) => ({ ...o, [idx]: true })); setNewVar(''); setVarBusy(false)
-  }
-  const setVarValue = (i: number, val: string) => setVariants((prev) => prev.map((v, idx) => idx === i ? { ...v, value: val } : v))
-  const removeVariant = (i: number) => setVariants((prev) => prev.filter((_, idx) => idx !== i))
 
   const runGeneration = async (rebuild = false, fb?: Feedback) => {
     if (generateCost > 0 && s.balance + s.subLeft < generateCost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
@@ -204,20 +194,23 @@ export default function PhotoModel() {
     const t0 = performance.now(); const pi = window.setInterval(() => setProgress(etaProgress((performance.now() - t0) / 1000, 24)), 150)
     let mi2 = 0; const mi = window.setInterval(() => { mi2 = Math.min(mi2 + 1, LOADER_MSGS.length - 1); setLoaderMsg(LOADER_MSGS[mi2]) }, 1400)
 
-    const subj = type || category || 'товар'
-    const specClause = params.filter((p) => p.value.trim()).length ? ` Характеристики: ${params.filter((p) => p.value.trim()).map((p) => `${p.label}: ${p.value}`).join(', ')}.` : ''
-    const variantClause = variants.length ? ` Параметры изделия: ${variants.map((v) => `${v.label}: ${v.value}`).join('; ')}.` : ''
-    // единый режим (кнопки «Копия/Вдохновиться» убраны): точная примерка на этого человека
-    const modeClause = 'Аккуратно и реалистично надень изделие со второго фото на человека с первого фото: точная посадка, естественные складки ткани, без эффекта грубой вставки. Остальную одежду, позу, лицо и фон человека НЕ меняй.'
     const fbClause = fb && (fb.aspects.length || fb.comment)
-      ? ` ВАЖНО, исправь по замечаниям пользователя: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.`
+      ? `\n\nВАЖНО, исправь по замечаниям пользователя: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.`
       : ''
-    const prompt = `Первое изображение — фото человека (модель). Второе изображение — фото товара (${subj}). ${modeClause}${specClause}${variantClause} Профессиональная студийная фотосессия, мягкий свет, фотореализм, корректные пропорции и цвет, без артефактов и текста. Соотношение сторон ${format}.${fbClause}`
+
+    /* Один запрос: промт-шаблон tool-3 (правится в админке, боевой try-on промт дефолтом)
+       + Photo 1 (человек) + Photo 2 (товар). Геометрию изделия задают характеристики {specs}. */
+    const prompt = buildPrompt('tool-3', {
+      type: type || category || 'товар', category,
+      specs: params.filter((x) => x.label && x.value.trim()),
+      text: '', format, styleMode: 'inspire', hasRef: false,
+    }) + fbClause
+    const genPhotos = [modelPhoto!, productPhoto!] // Photo 1 — человек, Photo 2 — товар
 
     let out: string | null = null
     try {
       if (!hasAIKey() || !modelPhoto || !productPhoto) throw new Error('NO_KEY')
-      out = await generateImage(prompt, [modelPhoto, productPhoto], { toolId: 'tool-3', stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'image' }, { quality })
+      out = await generateImage(prompt, genPhotos, { toolId: 'tool-3', stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'image' }, { quality })
       if (generateCost > 0) setSpent((v) => v + generateCost)
     } catch {
       out = modelPhoto || productPhoto
@@ -225,7 +218,7 @@ export default function PhotoModel() {
     } finally {
       window.clearInterval(pi); window.clearInterval(mi); setProgress(100)
       setResult(out)
-      if (out) { const id = s.addGeneration({ toolId: 'tool-3', toolName: tool.name, kind: 'image', image: out }); setGenId(id) }
+      if (out) { const id = s.addGeneration({ toolId: 'tool-3', toolName: tool.name, kind: 'image', image: out, meta: { format, quality } }); setGenId(id) }
       setTimeout(() => { setLoading(false); setStep(3); s.setToast({ text: rebuild ? 'Готов новый вариант!' : 'Фотосессия готова!', icon: 'sparkles' }) }, 350)
     }
   }
@@ -241,7 +234,7 @@ export default function PhotoModel() {
   const download = () => { if (!result) return; const a = document.createElement('a'); a.href = result; a.download = 'airoom-model.png'; a.click() }
   const startOver = () => {
     setStep(1); setSpent(0); setModelPhoto(null); setProductPhoto(null); setDetecting(false); setAnalyzed(false)
-    setCategory(''); setType(''); setParams([]); setVariants([]); setOpenVar({}); setNewVar(''); setFormat('3:4'); setQuality('2k'); setResult(null); setRateVal(null); setGenId(null)
+    setCategory(''); setType(''); setParams([]); setSuggestIdx(null); setFormat('3:4'); setQuality('2k'); setResult(null); setRateVal(null); setGenId(null)
     if (modelInput.current) modelInput.current.value = ''
     if (productInput.current) productInput.current.value = ''
     s.setToast({ text: 'Готово к новой фотосессии!', icon: 'refresh-cw' })
@@ -270,8 +263,8 @@ export default function PhotoModel() {
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4 items-start">
-                  <UploadZone icon={UserRound} chip="ФОТО МОДЕЛИ" title="Загрузите фото человека" subtitle="На кого хотите «одеть» товар" value={modelPhoto} onPick={() => modelInput.current?.click()} onReset={() => setModelPhoto(null)} />
-                  <UploadZone icon={Package} chip="ФОТО ТОВАРА" title="Загрузите фото вашего товара" subtitle="Одежда, обувь или аксессуар" hint="Предоставляйте фото в оригинальном качестве, не на модели — например, на вешалке." value={productPhoto} onPick={() => productInput.current?.click()} onReset={() => { setProductPhoto(null); setAnalyzed(false); setCategory(''); setType(''); setParams([]); setVariants([]) }} />
+                  <UploadZone icon={UserRound} chip="Модель" subtitle="На кого хотите «одеть» товар" value={modelPhoto} onPick={() => modelInput.current?.click()} onReset={() => setModelPhoto(null)} />
+                  <UploadZone icon={Package} chip="Товар" subtitle="Одежда, обувь или аксессуар" value={productPhoto} onPick={() => productInput.current?.click()} onReset={() => { setProductPhoto(null); setAnalyzed(false); setCategory(''); setType(''); setParams([]) }} />
                 </div>
                 <input ref={modelInput} type="file" accept="image/*" className="hidden" onChange={(e) => { onModel(e.target.files?.[0]); e.target.value = '' }} />
                 <input ref={productInput} type="file" accept="image/*" className="hidden" onChange={(e) => { onProduct(e.target.files?.[0]); e.target.value = '' }} />
@@ -286,8 +279,8 @@ export default function PhotoModel() {
                         {detecting ? <><Loader2 size={14} className="text-[#F5C800] animate-spin" /> AI определяет товар</> : <><CheckCircle2 size={14} className="text-[#F5C800]" /> AI определил товар</>}
                       </div>
                       <div className="grid grid-cols-2 gap-3 mt-4">
-                        <div><label className="block text-[11px] text-white/45 mb-1.5">Категория товара</label><input value={category} onChange={(e) => setCategory(e.target.value)} placeholder={detecting ? 'Анализируем…' : 'Категория'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50" /></div>
-                        <div><label className="block text-[11px] text-white/45 mb-1.5">Тип изделия</label><input value={type} onChange={(e) => setType(e.target.value)} placeholder={detecting ? 'Анализируем…' : 'Тип'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50" /></div>
+                        <div><label className="block text-[13px] font-semibold text-white/85 mb-1.5">Категория товара</label><input value={category} onChange={(e) => setCategory(e.target.value)} placeholder={detecting ? 'Анализируем…' : 'Категория'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3.5 py-2.5 text-[15px] outline-none focus:border-[#F5C800]/50" /></div>
+                        <div><label className="block text-[13px] font-semibold text-white/85 mb-1.5">Тип изделия</label><input value={type} onChange={(e) => setType(e.target.value)} placeholder={detecting ? 'Анализируем…' : 'Тип'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3.5 py-2.5 text-[15px] outline-none focus:border-[#F5C800]/50" /></div>
                       </div>
                       <p className="text-[11px] text-white/25 text-center mt-3">Определено автоматически — отредактируйте при необходимости</p>
                     </motion.div>
@@ -322,58 +315,44 @@ export default function PhotoModel() {
                   <p className="text-white/50 text-sm mt-2 max-w-lg mx-auto">AI извлёк все детали — чем точнее данные, тем реалистичнее результат</p>
                 </div>
 
-                <h3 className="text-sm font-semibold">Обычные характеристики</h3>
-                <p className="text-xs text-white/50 mt-1 mb-4">AI определил ключевые параметры для точной примерки</p>
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <span className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-white/70">
+                    {paramsLoading ? <Loader2 size={15} className="text-[#F5C800] animate-spin" /> : <SlidersHorizontal size={15} className="text-[#F5C800]" />} Характеристики
+                  </span>
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
                   {(paramsLoading || detecting) && params.length === 0
-                    ? Array.from({ length: 6 }).map((_, i) => <div key={i} className="rounded-xl bg-white/[0.04] h-[72px] animate-pulse" />)
+                    ? Array.from({ length: 6 }).map((_, i) => <div key={i} className="rounded-xl bg-white/[0.04] h-[88px] animate-pulse" />)
                     : params.map((sp, i) => (
-                      <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} className="rounded-xl border border-white/[0.08] bg-[#242424] p-3">
-                        <label className="block text-[11px] uppercase tracking-wider text-white/45 mb-1.5">{sp.label}</label>
-                        <input value={sp.value} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: e.target.value } : x))} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#F5C800]/50" />
+                      <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} className="group relative rounded-xl border border-white/[0.08] bg-[#242424] p-3 pr-9">
+                        <button onClick={() => setParams((prev) => prev.filter((_, idx) => idx !== i))} title="Удалить характеристику" className="absolute top-2.5 right-2.5 w-6 h-6 rounded-md flex items-center justify-center text-white/30 hover:text-[#EF4444] hover:bg-white/[0.06] transition-colors"><X size={14} /></button>
+                        <input value={sp.label} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder="Название характеристики" className="w-full bg-transparent text-[13.5px] font-semibold text-white/90 mb-2 outline-none placeholder:text-white/30 focus:text-white" />
+                        <input value={sp.value} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: e.target.value } : x))}
+                          onFocus={() => openSuggest(i)} onBlur={() => setTimeout(() => setSuggestIdx((cur) => cur === i ? null : cur), 180)}
+                          placeholder="Значение — впишите или выберите вариант AI" className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3.5 py-2.5 text-[15px] outline-none focus:border-[#F5C800]/50 placeholder:text-white/30" />
+                        {suggestIdx === i && (
+                          <div className="mt-2 min-h-[26px]">
+                            {suggestLoading && !suggestCache[sp.label.trim()] ? (
+                              <span className="flex items-center gap-1.5 text-[12.5px] text-white/50"><Loader2 size={12} className="animate-spin text-[#F5C800]" /> AI подбирает варианты…</span>
+                            ) : (suggestCache[sp.label.trim()] || []).length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Sparkles size={11} className="text-[#F5C800] shrink-0" />
+                                {(suggestCache[sp.label.trim()] || []).map((v) => (
+                                  <button key={v} type="button"
+                                    onMouseDown={(e) => { e.preventDefault(); setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: v } : x)); setSuggestIdx(null) }}
+                                    className="px-3 py-1.5 rounded-full border border-[#F5C800]/35 bg-[#F5C800]/[0.08] text-[13px] text-[#F5C800] hover:bg-[#F5C800]/[0.18] transition-colors">
+                                    {v}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </motion.div>
                     ))}
                 </div>
+                {!paramsLoading && <button onClick={() => setParams((prev) => [...prev, { label: '', value: '' }])} className="mt-3 flex items-center gap-1.5 text-[14px] font-semibold text-[#F5C800] hover:underline"><Plus size={16} /> Добавить характеристику</button>}
                 <p className="text-[11px] text-white/25 text-center mt-4">Эти данные передаются нейросети для точного воссоздания товара на модели</p>
-
-                {/* характеристики с развёртыванием — влияют на то, как изделие сядет на модель */}
-                <div className="mt-8 pt-8 border-t border-white/[0.08]">
-                  <h3 className="text-sm font-semibold">Параметры с выбором</h3>
-                  <p className="text-xs text-white/50 mt-1 mb-4">Раскройте блок и выберите вариант. Можно добавить свой параметр — нейросеть подберёт значения</p>
-                  <div className="space-y-2.5">
-                    {(paramsLoading && variants.length === 0)
-                      ? Array.from({ length: 2 }).map((_, i) => <div key={i} className="rounded-xl bg-white/[0.04] h-[48px] animate-pulse" />)
-                      : variants.map((v, i) => {
-                        const open = !!openVar[i]
-                        return (
-                          <div key={i} className="rounded-xl border border-white/[0.08] bg-[#242424] overflow-hidden">
-                            <button onClick={() => setOpenVar((o) => ({ ...o, [i]: !o[i] }))} className="w-full flex items-center justify-between gap-2 px-3.5 py-3 text-left">
-                              <span className="text-sm"><span className="text-white/55">{v.label}:</span> <span className="font-semibold text-[#F5C800]">{v.value || '—'}</span></span>
-                              <span className="flex items-center gap-1 shrink-0">
-                                <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); removeVariant(i) }} className="w-6 h-6 rounded-md flex items-center justify-center text-white/30 hover:text-[#EF4444] transition-colors"><X size={13} /></span>
-                                <ChevronDown size={15} className={`text-white/45 transition-transform ${open ? 'rotate-180' : ''}`} />
-                              </span>
-                            </button>
-                            <AnimatePresence initial={false}>
-                              {open && (
-                                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                                  <div className="px-3.5 pb-3.5 flex flex-wrap gap-2">
-                                    {v.options.map((o) => (
-                                      <button key={o} onClick={() => setVarValue(i, o)} className="px-3 py-1.5 rounded-lg border text-[12.5px] font-medium transition-colors" style={{ borderColor: v.value === o ? ACCENT : 'rgba(255,255,255,0.1)', color: v.value === o ? ACCENT : 'rgba(255,255,255,0.7)', background: v.value === o ? 'rgba(245,200,0,0.1)' : '#2e2e2e' }}>{o}</button>
-                                    ))}
-                                  </div>
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
-                          </div>
-                        )
-                      })}
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <input value={newVar} onChange={(e) => setNewVar(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addVariant()} placeholder="Добавить характеристику (напр. «Вырез»)" className="flex-1 bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50 placeholder:text-white/30" />
-                    <button onClick={addVariant} disabled={!newVar.trim() || varBusy} className="flex items-center gap-1.5 rounded-lg border border-[#F5C800]/30 text-[#F5C800] px-3.5 py-2.5 text-[13px] font-semibold hover:bg-[#F5C800]/[0.06] disabled:opacity-40 transition-colors">{varBusy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Добавить</button>
-                  </div>
-                </div>
 
                 <div className="mt-8 pt-8 border-t border-white/[0.08]">
                   <span className="block text-[12px] uppercase tracking-wider text-white/55 mb-3">Формат кадра</span>

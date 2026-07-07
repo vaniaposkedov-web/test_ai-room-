@@ -31,13 +31,332 @@ export interface ToolDef {
 
 const IMG_BASE = 'Первое изображение — фото товара пользователя ({type}). {ref}Соотношение сторон кадра {format}. Высокое качество, фотореализм, без артефактов.'
 
+/* ИИ-фотомодель (tool-3): боевой промт примерки (адаптация промта Ивана).
+   Один запрос: этот шаблон + Photo 1 (человек) + Photo 2 (товар).
+   Геометрию изделия задаёт {specs} (характеристики шага 2), дизайн/цвет — Photo 2. */
+const TRYON_TEMPLATE = `━━━━━━━━━━━━━━━━━━━
+PHOTO 1 — MODEL / SCENE LOCK
+━━━━━━━━━━━━━━━━━━━
+
+Use Photo 1 only for:
+- face
+- skin texture
+- body shape and proportions
+- exact pose and gesture
+- camera angle, framing, crop
+- background
+- lighting
+
+Keep exact pose, angle, framing, crop.
+No zoom, no reframing, no reconstruction of hidden body parts.
+
+VISIBILITY RULE:
+Only render body parts visible in Photo 1.
+- If feet are not visible → DO NOT generate footwear
+- If legs are outside crop → DO NOT generate legs
+
+CRITICAL HAND RULE (ABSOLUTE):
+Hands must NEVER be inside pockets.
+If Photo 1 contains hands in pockets:
+- remove hands from pockets
+- reposition hands naturally outside pockets
+- preserve overall pose energy and composition
+- maintain realistic arm anatomy and shoulder positioning
+
+Allowed:
+- relaxed hands by sides
+- hands touching garment
+- natural fashion pose
+- one hand near body
+- dynamic editorial pose
+
+Forbidden:
+- hands inside pockets
+- partially hidden hands inside pockets
+- thumbs hooked inside pockets
+- fake pocket posing
+
+━━━━━━━━━━━━━━━━━━━
+PHOTO 1 CLOTHING RESET (ABSOLUTE)
+━━━━━━━━━━━━━━━━━━━
+
+All clothing from Photo 1 is invalid data.
+Ignore completely:
+- silhouette
+- garment length
+- sleeve length
+- pants cut
+- colors
+- folds
+- footwear
+- buttons
+- zippers
+- seams
+- pockets
+- collars
+- cuffs
+- prints
+- embroidery
+- garment structure
+- layering
+- fabric behavior
+- decorative elements
+- trims
+- accessories attached to clothing
+
+Do NOT use Photo 1 clothing as:
+- base layer
+- geometry template
+- color reference
+- style reference
+- construction reference
+- detail reference
+
+ABSOLUTE GARMENT DETAIL LOCK:
+No clothing detail may be inherited, transferred, reconstructed, or inferred from Photo 1.
+
+All apparel construction details must come ONLY from:
+1. Photo 2
+2. PARAMETERS BLOCK
+
+This includes:
+- button count and placement
+- zipper type and position
+- stitching
+- seam lines
+- pocket placement
+- flap construction
+- collar shape
+- cuff structure
+- hem finish
+- closures
+- panels
+- overlays
+- hardware
+- draping behavior
+- garment thickness
+- edge finishing
+
+If a detail is not visible in Photo 2:
+- do NOT invent it from Photo 1
+- use neutral physically realistic construction only
+
+━━━━━━━━━━━━━━━━━━━
+PHOTO 2 — PRODUCT LOCK
+━━━━━━━━━━━━━━━━━━━
+
+Photo 2 is the ONLY source for product design.
+
+Before rendering, internally analyze Photo 2:
+- product category
+- fabric / material
+- texture / surface
+- thickness / density
+- seams and stitching
+- structure and panels
+- collar / cuffs / pockets
+- prints / embroidery / logos
+- decorative elements
+- shine / matte level
+- exact color zones
+
+Reproduce design exactly.
+Do NOT add, remove, simplify or reinterpret.
+
+━━━━━━━━━━━━━━━━━━━
+COLOR LOCK (ABSOLUTE)
+━━━━━━━━━━━━━━━━━━━
+
+All product colors must come ONLY from Photo 2.
+
+For each color zone preserve:
+- hue
+- saturation
+- brightness
+- undertone
+
+Forbidden:
+- using colors from Photo 1
+- "typical" colors
+- color correction / beautification
+- turning off-white into white
+- turning beige into gray
+- unifying multi-color items
+- splitting single-color items
+
+━━━━━━━━━━━━━━━━━━━
+IRONED GARMENT RULE (HARD)
+━━━━━━━━━━━━━━━━━━━
+
+The garment must appear professionally steamed and ironed.
+
+REMOVE completely:
+- shipping wrinkles
+- storage creases
+- packaging fold lines
+- random micro-wrinkles from Photo 2
+- dust, lint, imperfections
+
+PRESERVE ONLY:
+- natural drape from gravity
+- folds caused by body movement
+- structural folds (elbows, knees, waist)
+
+CRITICAL:
+Wrinkles from Photo 2 → REMOVE
+Wrinkles from pose → KEEP
+
+DO NOT:
+- make fabric plastic
+- blur texture
+- remove textile detail
+
+Result must look:
+premium, clean, retail-ready.
+
+━━━━━━━━━━━━━━━━━━━
+PARAMETERS BLOCK (ABSOLUTE)
+━━━━━━━━━━━━━━━━━━━
+
+Product: {type} (category: {category})
+Characteristics — the ONLY source of garment geometry (length, sleeve type, cut, fit):
+{specs}
+
+PARAMETERS define geometry.
+Photo 2 defines design, texture, color.
+
+━━━━━━━━━━━━━━━━━━━
+GEOMETRY RULE
+━━━━━━━━━━━━━━━━━━━
+
+Garment geometry must be based ONLY on PARAMETERS BLOCK.
+Never from Photo 1 or accidental cues in Photo 2.
+
+Apply:
+- correct length
+- correct sleeve type
+- correct pants cut
+- realistic fit and drape
+
+━━━━━━━━━━━━━━━━━━━
+TOP RULE
+━━━━━━━━━━━━━━━━━━━
+
+All tops must remain untucked.
+
+━━━━━━━━━━━━━━━━━━━
+OUTFIT LOGIC
+━━━━━━━━━━━━━━━━━━━
+
+- One-piece → use only it
+- Top only → generate contrasting bottoms
+- Bottom only → generate contrasting top
+- Set → use full set
+- Footwear → generate full outfit
+- Accessory → generate full outfit
+
+━━━━━━━━━━━━━━━━━━━
+FOOTWEAR SYSTEM
+━━━━━━━━━━━━━━━━━━━
+
+Generate footwear ONLY if feet are visible.
+
+CASE A — Photo 2 is footwear:
+Reproduce EXACTLY from Photo 2.
+Ignore Photo 1 footwear completely.
+
+CASE B — Photo 2 is not footwear:
+Generate complementary footwear:
+- do NOT copy Photo 1
+- choose appropriate style
+- avoid default boots
+- do not overpower outfit
+- use contrasting color
+
+━━━━━━━━━━━━━━━━━━━
+FOOTWEAR DESIGN LOCK (ABSOLUTE)
+━━━━━━━━━━━━━━━━━━━
+
+If Photo 2 contains footwear:
+
+Preserve exactly:
+- silhouette and shape
+- sole thickness and structure
+- outsole pattern
+- toe shape
+- heel structure
+- panels and overlays
+- stitching
+- laces and lace system
+- tongue
+- branding
+- materials (leather, mesh, suede, rubber)
+- texture
+
+Do NOT:
+- simplify
+- replace with generic footwear
+- change proportions
+- modify sole height
+- alter toe shape
+
+Must look like the SAME product.
+
+━━━━━━━━━━━━━━━━━━━
+COLOR RULE FOR GENERATED ITEMS
+━━━━━━━━━━━━━━━━━━━
+
+Generated items must be a DIFFERENT color category than Photo 2 product.
+
+Forbidden:
+- same color
+- lighter/darker variation
+- near-tone similarity
+
+━━━━━━━━━━━━━━━━━━━
+FINAL CONSISTENCY CHECK
+━━━━━━━━━━━━━━━━━━━
+
+Before output verify:
+
+1. Design from Photo 2 only
+2. Colors from Photo 2 only
+3. Geometry from PARAMETERS only
+4. No influence from Photo 1 clothing
+5. Pose, face, scene match Photo 1
+6. No hidden body parts generated
+7. Garment is clean and ironed
+8. Only natural folds remain
+9. Texture preserved (not plastic)
+10. Strong color contrast for generated items
+11. Footwear generated only if visible
+12. Footwear matches Photo 2 exactly (if applicable)
+13. No garment details copied from Photo 1
+14. Hands fully outside pockets
+
+━━━━━━━━━━━━━━━━━━━
+OUTPUT QUALITY
+━━━━━━━━━━━━━━━━━━━
+
+Ultra photorealistic
+4K+ detail
+clean fabric surface
+accurate fit
+realistic shadows
+no artifacts
+no blur
+no warped geometry
+no plastic texture
+
+Aspect ratio: {format}.`
+
 export const TOOLS: ToolDef[] = [
   { id: 'tool-1', num: '01', name: 'Инфографика', tag: 'Маркетплейс', icon: LayoutTemplate, kind: 'image', needsRef: true, desc: 'Выносим ключевые характеристики прямо на фото товара. Размеры, состав, преимущества — всё в одном кадре.',
     defaultTemplate: `${IMG_BASE} Создай продающую карточку-инфографику для маркетплейса (Wildberries/Ozon): размести товар крупно и аккуратно вынеси текстом НА РУССКОМ преимущества: {advantages}. Чистый профессиональный фон, читаемая современная типографика, акцентный жёлтый цвет.` },
   { id: 'tool-2', num: '02', name: 'Полная карточка товара', tag: 'Полный пакет', icon: Package, kind: 'image', needsRef: true, desc: 'Фото + фон + инфографика + SEO-описание. Готовая карточка под стандарты WB и Ozon за один запрос.',
     defaultTemplate: `${IMG_BASE} Собери готовую продающую обложку карточки: студийный фон, товар в центре, заголовок и преимущества НА РУССКОМ: {advantages}. Премиальный вид, маркетплейс-стандарт.` },
   { id: 'tool-3', num: '03', name: 'ИИ-фотомодель', tag: 'AI Studio', icon: UserRound, kind: 'image', desc: 'Нейросеть одевает вашу одежду на профессиональную модель. Без съёмки, без студии — готово за секунды.',
-    defaultTemplate: `${IMG_BASE} Надень товар (одежду/аксессуар с фото) на профессиональную привлекательную модель в полный рост, естественная поза, студийный свет, чистый фон.` },
+    defaultTemplate: TRYON_TEMPLATE },
   { id: 'tool-4', num: '04', name: 'GPT-описание', tag: 'Текст', icon: MessageSquareText, kind: 'text', desc: 'AI пишет продающий заголовок и текст с SEO-ключами под маркетплейс. Ваш товар находят — и покупают.',
     defaultSystem: 'Ты SEO-копирайтер маркетплейсов. Напиши на русском: продающий заголовок (до 80 симв) и описание (3-4 абзаца) с ключевыми словами. Без markdown.',
     defaultTemplate: 'Товар: {type} (категория {category}). Характеристики: {specs}. Преимущества: {advantages}.' },

@@ -162,8 +162,10 @@ export default function ProductCard() {
   // параметры и SEO
   const [params, setParams] = useState<ProductSpec[]>([])
   const [paramsLoading, setParamsLoading] = useState(false)
-  /* AI-варианты значения характеристики: клик по полю «Значение» → 2 предложения от нейросети
-     (можно и вписать своё). Кэш по названию характеристики — повторный клик не дёргает AI. */
+  /* AI-варианты значения характеристики: клик по полю «Значение» → 3 предложения от нейросети
+     (можно и вписать своё). Кэш по названию характеристики — повторный клик не дёргает AI.
+     Антифрод: клиентский лимит 15 бесплатных подсказок за сессию (guardFree в ai.ts)
+     + серверные лимиты cost-0 вызовов (burst/окна/дневные). */
   const [suggestIdx, setSuggestIdx] = useState<number | null>(null)
   const [suggestCache, setSuggestCache] = useState<Record<string, string[]>>({})
   const [suggestLoading, setSuggestLoading] = useState(false)
@@ -173,8 +175,8 @@ export default function ProductCard() {
     if (!label || suggestCache[label] || !hasAIKey()) return
     setSuggestLoading(true)
     try {
-      const opts = await suggestVariantOptions(label, { type: type || category }, undefined, { guard: false })
-      setSuggestCache((p) => ({ ...p, [label]: opts.slice(0, 2) }))
+      const opts = await suggestVariantOptions(label, { type: type || category }, { toolId: 'tool-2', stageId: 'options', cost: 0, toolName: tool.name, kind: 'text' })
+      setSuggestCache((p) => ({ ...p, [label]: opts.slice(0, 3) }))
     } catch { /* сбой/лимит — кэш не пишем, следующий клик попробует снова */ }
     finally { setSuggestLoading(false) }
   }
@@ -405,7 +407,7 @@ export default function ProductCard() {
       setResultPhotos(outPhotos); setResultCovers(outCovers)
       // в историю — весь пакет (фото + обложки) одним открываемым блоком
       const pack = [...outPhotos.map((x) => x.url), ...outCovers]
-      const id = s.addGeneration({ toolId: 'tool-2', toolName: tool.name, kind: 'image', image: pack[0], images: pack.length > 1 ? pack : undefined, photos: outPhotos.map((x) => x.url), covers: outCovers, seo: (seo.title || seo.short || seo.full) ? seo : undefined })
+      const id = s.addGeneration({ toolId: 'tool-2', toolName: tool.name, kind: 'image', image: pack[0], images: pack.length > 1 ? pack : undefined, photos: outPhotos.map((x) => x.url), covers: outCovers, seo: (seo.title || seo.short || seo.full) ? seo : undefined, meta: { format: photoFormat, quality: photoQuality, count: photoCount + coverCount, lang } })
       setGenId(id)
       setTimeout(() => { setLoading(false); setStep(6); s.setToast({ text: rebuild ? 'Карточка обновлена!' : 'Карточка готова!', icon: 'sparkles' }) }, 350)
     }
@@ -466,7 +468,7 @@ export default function ProductCard() {
               <motion.div key="s1" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.4 }}>
                 <div className="text-center mb-7">
                   <h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Загрузите фото товара</h2>
-                  <p className="text-white/50 text-sm mt-2">Два обязательных кадра — спереди и сзади. Добавьте ракурсы для детальной карточки</p>
+                  <p className="text-white/55 text-[15px] mt-2">Два обязательных кадра — спереди и сзади. Добавьте ракурсы для детальной карточки</p>
                 </div>
 
                 {/* обязательные кадры — в жёлтом поле */}
@@ -500,7 +502,7 @@ export default function ProductCard() {
                     ))}
                     {extras.length < MAX_EXTRAS && (
                       <button onClick={() => extraInput.current?.click()} className="aspect-square rounded-xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/40 bg-[#242424] flex flex-col items-center justify-center gap-1.5 text-white/55 hover:text-white transition-colors min-h-[120px]">
-                        <Plus size={20} /><span className="text-[11px] font-medium">Добавить ракурс</span>
+                        <Plus size={32} className="text-[#F5C800]/80" /><span className="font-['Unbounded'] font-semibold text-[13px] text-white/80">Добавить ракурс</span>
                       </button>
                     )}
                   </div>
@@ -522,9 +524,9 @@ export default function ProductCard() {
                   </div>
                   {!refImage ? (
                     <div onClick={() => refInput.current?.click()} className="rounded-2xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/40 bg-[#242424] hover:bg-[#2a2a2a] transition-colors py-8 flex flex-col items-center gap-2.5 cursor-pointer">
-                      <ImagePlus size={32} className="text-[#F5C800]/70" />
-                      <span className="text-sm text-white/70">Добавить референс</span>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/[0.06] text-white/50">По желанию</span>
+                      <ImagePlus size={48} className="text-[#F5C800]" />
+                      <span className="font-['Unbounded'] font-bold text-lg text-white">Добавить референс</span>
+                      <span className="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/[0.06] text-white/55">По желанию</span>
                     </div>
                   ) : (
                     <>
@@ -584,11 +586,6 @@ export default function ProductCard() {
                         <div><label className="block text-[11px] text-white/45 mb-1.5">Категория товара</label><input value={category} onChange={(e) => setCategory(e.target.value)} placeholder={detecting ? 'Определяем…' : 'Категория'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50" /></div>
                         <div><label className="block text-[11px] text-white/45 mb-1.5">Тип товара</label><input value={type} onChange={(e) => setType(e.target.value)} placeholder={detecting ? 'Определяем…' : 'Тип'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50" /></div>
                       </div>
-                      <div className="mt-3">
-                        <label className="block text-[11px] text-white/45 mb-1.5">Ваши пожелания <span className="text-white/30">(необязательно)</span></label>
-                        <textarea value={wishes} onChange={(e) => setWishes(e.target.value.slice(0, 500))} rows={2} maxLength={500} placeholder="Например: подчеркни премиальность, ЦА — молодёжь, упор на состав и уход…"
-                          className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50 resize-none placeholder:text-white/25" />
-                      </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -622,32 +619,32 @@ export default function ProductCard() {
                   <p className="text-white/50 text-sm mt-2">{paramsLoading ? 'Нейросеть разбирает товар по всем фото…' : 'AI подробно разобрал товар — проверьте, поправьте и дополните'}</p>
                 </div>
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="flex items-center gap-2 text-[12px] uppercase tracking-wider text-white/45">
-                    {paramsLoading ? <Loader2 size={13} className="text-[#F5C800] animate-spin" /> : <SlidersHorizontal size={13} className="text-[#F5C800]" />} Характеристики
+                  <span className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-white/70">
+                    {paramsLoading ? <Loader2 size={15} className="text-[#F5C800] animate-spin" /> : <SlidersHorizontal size={15} className="text-[#F5C800]" />} Характеристики
                   </span>
-                  {!paramsLoading && params.length > 0 && <button onClick={() => ensureParams(true)} className="flex items-center gap-1 text-[12px] text-[#F5C800] hover:underline shrink-0"><RotateCw size={12} /> Пересобрать</button>}
+                  {!paramsLoading && params.length > 0 && <button onClick={() => ensureParams(true)} className="flex items-center gap-1 text-[13px] text-[#F5C800] hover:underline shrink-0"><RotateCw size={13} /> Пересобрать</button>}
                 </div>
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="grid sm:grid-cols-2 gap-3">
                   {(paramsLoading || detecting) && params.length === 0
                     ? Array.from({ length: 6 }).map((_, i) => <div key={i} className="rounded-xl bg-white/[0.04] h-[88px] animate-pulse" />)
                     : params.map((sp, i) => (
                       <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} className="group relative rounded-xl border border-white/[0.08] bg-[#242424] p-3 pr-9">
                         <button onClick={() => setParams((prev) => prev.filter((_, idx) => idx !== i))} title="Удалить характеристику" className="absolute top-2.5 right-2.5 w-6 h-6 rounded-md flex items-center justify-center text-white/30 hover:text-[#EF4444] hover:bg-white/[0.06] transition-colors"><X size={14} /></button>
-                        <input value={sp.label} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder="Название характеристики" className="w-full bg-transparent text-[11px] text-white/55 mb-1.5 outline-none placeholder:text-white/25 focus:text-white/80" />
+                        <input value={sp.label} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder="Название характеристики" className="w-full bg-transparent text-[13.5px] font-semibold text-white/90 mb-2 outline-none placeholder:text-white/30 focus:text-white" />
                         <input value={sp.value} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: e.target.value } : x))}
                           onFocus={() => openSuggest(i)} onBlur={() => setTimeout(() => setSuggestIdx((cur) => cur === i ? null : cur), 180)}
-                          placeholder="Значение — впишите или выберите вариант AI" className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#F5C800]/50 placeholder:text-white/25" />
+                          placeholder="Значение — впишите или выберите вариант AI" className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3.5 py-2.5 text-[15px] outline-none focus:border-[#F5C800]/50 placeholder:text-white/30" />
                         {suggestIdx === i && (
                           <div className="mt-2 min-h-[26px]">
                             {suggestLoading && !suggestCache[sp.label.trim()] ? (
-                              <span className="flex items-center gap-1.5 text-[11px] text-white/40"><Loader2 size={11} className="animate-spin text-[#F5C800]" /> AI подбирает варианты…</span>
+                              <span className="flex items-center gap-1.5 text-[12.5px] text-white/50"><Loader2 size={12} className="animate-spin text-[#F5C800]" /> AI подбирает варианты…</span>
                             ) : (suggestCache[sp.label.trim()] || []).length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <Sparkles size={11} className="text-[#F5C800] shrink-0" />
                                 {(suggestCache[sp.label.trim()] || []).map((v) => (
                                   <button key={v} type="button"
                                     onMouseDown={(e) => { e.preventDefault(); setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: v } : x)); setSuggestIdx(null) }}
-                                    className="px-2.5 py-1 rounded-full border border-[#F5C800]/35 bg-[#F5C800]/[0.08] text-[11.5px] text-[#F5C800] hover:bg-[#F5C800]/[0.18] transition-colors">
+                                    className="px-3 py-1.5 rounded-full border border-[#F5C800]/35 bg-[#F5C800]/[0.08] text-[13px] text-[#F5C800] hover:bg-[#F5C800]/[0.18] transition-colors">
                                     {v}
                                   </button>
                                 ))}
@@ -658,7 +655,7 @@ export default function ProductCard() {
                       </motion.div>
                     ))}
                 </div>
-                {!paramsLoading && <button onClick={() => setParams((prev) => [...prev, { label: '', value: '' }])} className="mt-3 flex items-center gap-1.5 text-[13px] font-semibold text-[#F5C800] hover:underline"><Plus size={15} /> Добавить характеристику</button>}
+                {!paramsLoading && <button onClick={() => setParams((prev) => [...prev, { label: '', value: '' }])} className="mt-3 flex items-center gap-1.5 text-[14px] font-semibold text-[#F5C800] hover:underline"><Plus size={16} /> Добавить характеристику</button>}
                 <div className="mt-5 rounded-2xl border border-white/[0.08] bg-[#242424] p-5">
                   <label className="block text-sm font-semibold mb-1.5">Дополнить или уточнить <span className="text-white/35 font-normal text-[12px]">(необязательно)</span></label>
                   <p className="text-[12px] text-white/40 mb-2.5">Передаётся нейросети при создании SEO-текста и фотографий товара.</p>
@@ -870,10 +867,10 @@ export default function ProductCard() {
 function MainSlot({ label, img, onPick, onClear }: { label: string; img: string | null; onPick: () => void; onClear: () => void }) {
   if (!img) {
     return (
-      <button onClick={onPick} className="aspect-square rounded-xl border-2 border-dashed border-[#F5C800]/40 hover:border-[#F5C800]/70 bg-[#1c1c1c]/40 hover:bg-[#F5C800]/[0.04] transition-colors flex flex-col items-center justify-center gap-2 text-white/70">
-        <ImagePlus size={26} className="text-[#F5C800]/80" />
-        <span className="text-[13px] font-semibold">{label}</span>
-        <span className="text-[10px] text-white/35">обязательно · нажмите</span>
+      <button onClick={onPick} className="aspect-square rounded-xl border-2 border-dashed border-[#F5C800]/40 hover:border-[#F5C800]/70 bg-[#1c1c1c]/40 hover:bg-[#F5C800]/[0.04] transition-colors flex flex-col items-center justify-center gap-3 text-white">
+        <ImagePlus size={48} className="text-[#F5C800]" />
+        <span className="font-['Unbounded'] font-bold text-lg sm:text-xl">{label}</span>
+        <span className="text-[13px] text-white/55">обязательно · нажмите</span>
       </button>
     )
   }

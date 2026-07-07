@@ -11,6 +11,7 @@ const STAGE_LABEL: Record<string, string> = {
   detect: 'Определение товара', detail: 'Анализ (простой)', detailInspire: 'Анализ (вдохновиться)',
   generate: 'Генерация', info: 'Текст преимуществ', seo: 'SEO-текст', idea: 'AI-идея',
   compose: 'Композиция', collect: 'Сбор данных', upload: 'Загрузка фото',
+  options: 'Подсказки значений', 'stage-day': 'Дневной лимит стадии',
   'user-5min': 'Лимит 5 мин (юзер)', 'user-day': 'Дневной лимит (юзер)', 'ip-5min': 'Лимит 5 мин (IP)',
   'ip-day': 'Дневной лимит (IP)', 'global-budget': 'Дневной бюджет исчерпан', 'quarantine-on': 'Включён карантин', 'quarantine-active': 'Запрос в карантине',
 }
@@ -69,6 +70,9 @@ function AntifraudCard({ token, settings, setSettings }: { token: string; settin
         <Field label="Карантин: страйков"><input type="number" min={1} value={af.strikes} onChange={(e) => upd({ strikes: N(+e.target.value, 1) })} className={input} /></Field>
         <Field label="Страйки: окно, дней"><input type="number" min={1} value={af.strikeWindowDays} onChange={(e) => upd({ strikeWindowDays: N(+e.target.value, 1) })} className={input} /></Field>
         <Field label="Карантин: дней"><input type="number" min={1} value={af.quarantineDays} onChange={(e) => upd({ quarantineDays: N(+e.target.value, 1) })} className={input} /></Field>
+        <Field label="Подсказки значений: в сутки" hint="этап «Характеристики», 0 — без лимита; не сбрасывается перезаходом">
+          <input type="number" min={0} value={af.stageDay?.options ?? 20} onChange={(e) => upd({ stageDay: { ...af.stageDay, options: N(+e.target.value) } })} className={input} />
+        </Field>
       </div>
 
       <div className="flex items-center gap-3 mt-3.5">

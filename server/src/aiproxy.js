@@ -8,7 +8,7 @@ import { Readable } from 'node:stream'
 import {
   findUserById, insertOperation, getConfig, insertAiCall, setAiCallCost,
   aiCostByTool, aiCostByModel, aiCostTotals, recordError, canSpend, chargeStars, chargeStarsCapped,
-  getFreeUsage, bumpFreeUsage, addStrike, isQuarantined, freeSpendToday,
+  getFreeUsage, bumpFreeUsage, getFreeStageUsage, bumpFreeStageUsage, addStrike, isQuarantined, freeSpendToday,
   insertVideoJob, getVideoJob, updateVideoJob,
 } from './db.js'
 
@@ -40,6 +40,7 @@ const AF_DEFAULTS = {
   user5m: 20, userDay: 80, newUserDay: 15, newUserHours: 24,
   ip5m: 40, ipDay: 200, cooldownSec: 3, burst: 2,
   dayBudgetRub: 300, strikes: 3, strikeWindowDays: 7, quarantineDays: 7,
+  stageDay: { options: 20 }, // персистентные дневные лимиты по стадиям (0 = без лимита)
 }
 const afCfg = () => {
   const c = getConfig('aiconfig')?.antifraud || {}
@@ -53,6 +54,8 @@ const afCfg = () => {
     strikes: Math.max(1, num(c.strikes, AF_DEFAULTS.strikes)),
     strikeWindowDays: Math.max(1, num(c.strikeWindowDays, AF_DEFAULTS.strikeWindowDays)),
     quarantineDays: Math.max(1, num(c.quarantineDays, AF_DEFAULTS.quarantineDays)),
+    stageDay: Object.fromEntries(Object.entries({ ...AF_DEFAULTS.stageDay, ...(c.stageDay && typeof c.stageDay === 'object' ? c.stageDay : {}) })
+      .map(([k, v]) => [k, num(v, AF_DEFAULTS.stageDay[k] ?? 0)])),
   }
 }
 const WIN_5M = 5 * 60 * 1000
@@ -78,11 +81,17 @@ function logAbuse(reason, userId, ip, detail) {
   }
 }
 /** Гейт бесплатного вызова. Возвращает null (пропустить) или текст отказа для пользователя. */
-function freeGate(user, ip) {
+function freeGate(user, ip, stageId) {
   const cfg = afCfg()
   const soft = 'Слишком много запросов — попробуйте позже'
   // 1) карантин
   if (isQuarantined(user.id)) { logAbuse('quarantine-active', user.id, ip); return soft }
+  // 1б) персистентный дневной лимит стадии (SQLite) — перезаход/новая сессия не сбрасывают
+  const stageLimit = stageId ? cfg.stageDay[stageId] : 0
+  if (stageLimit > 0 && getFreeStageUsage(user.id, stageId) >= stageLimit) {
+    logAbuse('stage-day', user.id, ip, `user ${user.id}, ip ${ip || '-'}, стадия ${stageId}: лимит ${stageLimit}/сутки`)
+    return 'Дневной лимит AI-подсказок исчерпан — попробуйте завтра'
+  }
   // 2) burst-кулдаун: не более burst вызовов за cooldownSec (без журнала — это темп, не абуз)
   if (cfg.cooldownSec > 0 && hitsIn(`b:${user.id}`, cfg.cooldownSec * 1000).length >= cfg.burst)
     return 'Слишком часто — подождите пару секунд'
@@ -107,6 +116,7 @@ function freeGate(user, ip) {
   // пропуск: фиксируем во всех счётчиках
   pushHit(`b:${user.id}`); pushHit(`u5:${user.id}`); if (ip) { pushHit(`i5:${ip}`); pushHit(`id:${ip}`) }
   bumpFreeUsage(user.id)
+  if (stageId && cfg.stageDay[stageId] > 0) bumpFreeStageUsage(user.id, stageId)
   return null
 }
 
@@ -264,7 +274,7 @@ export function registerAiRoutes(app, { auth }) {
 
     // бесплатные обращения к нейросети — многоуровневый антифрод (карантин/кулдаун/окна/бюджет)
     if (cost === 0) {
-      const denied = freeGate(user, req.ip)
+      const denied = freeGate(user, req.ip, stageId)
       if (denied) return reply.code(429).send({ error: 'RATE_LIMITED', message: denied })
     }
 

@@ -8,11 +8,13 @@ export interface AntifraudCfg {
   user5m: number; userDay: number; newUserDay: number; newUserHours: number
   ip5m: number; ipDay: number; cooldownSec: number; burst: number
   dayBudgetRub: number; strikes: number; strikeWindowDays: number; quarantineDays: number
+  stageDay: Record<string, number> // персистентные дневные лимиты по стадиям (SQLite на сервере)
 }
 export const DEFAULT_ANTIFRAUD: AntifraudCfg = {
   user5m: 20, userDay: 80, newUserDay: 15, newUserHours: 24,
   ip5m: 40, ipDay: 200, cooldownSec: 3, burst: 2,
   dayBudgetRub: 300, strikes: 3, strikeWindowDays: 7, quarantineDays: 7,
+  stageDay: { options: 20 },
 }
 
 /* id моделей, видимых пользователю по умолчанию (зеркало серверного DEFAULT_VISIBLE, проверены) */

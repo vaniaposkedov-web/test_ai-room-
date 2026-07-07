@@ -39,7 +39,7 @@ export interface PromptSurface {
 export const TOOL_SURFACE: Record<string, PromptSurface> = {
   'tool-1': { stages: ['detect', 'detail'], gen: 'image', refAnalysis: true, promptFromAnalysis: true }, // 3 этапа: анализ → характеристики+текст → генерация (промт из анализа)
   'tool-2': { stages: ['card', 'detail', 'seo', 'idea'], gen: 'image', refAnalysis: true, promptFromAnalysis: true }, // обложка: промт из анализа (2 запроса)
-  'tool-3': { stages: ['detect', 'detail'], gen: 'image', refAnalysis: true },
+  'tool-3': { stages: ['detect', 'modelspecs'], gen: 'image' }, // фотомодель: 1 запрос — шаблон промта + Photo 1 (модель) + Photo 2 (товар)
   'tool-4': { stages: ['detect', 'seo'], gen: 'none' },   // 2 этапа: данные + описание
   'tool-5': { stages: [], gen: 'video' },                 // 1 этап: генерация видео
   'tool-6': { stages: [], gen: 'image' },                 // 1 этап: генерация

@@ -59,7 +59,7 @@ export default function Generation() {
     }
     loader.stop()
     setResults(out)
-    if (out.length) setGenId(s.addGeneration({ toolId: 'tool-7', toolName: tool.name, kind: 'image', image: out[0], images: out }))
+    if (out.length) setGenId(s.addGeneration({ toolId: 'tool-7', toolName: tool.name, kind: 'image', image: out[0], images: out, meta: { format, quality, count } }))
     setStep(2); s.setToast({ text: 'Готово!', icon: 'sparkles' })
   }
   const fbFlow = useFeedbackFlow((fb) => { s.setToast({ text: 'Генерируем заново…', icon: 'refresh-cw' }); setTimeout(() => run(fb), 300) }, () => { if (genId) s.toggleLike(genId); s.setToast({ text: 'Спасибо за оценку!', icon: 'thumbs-up' }) })
@@ -95,7 +95,7 @@ export default function Generation() {
                       <div className="hidden sm:block"><ResetButton onClick={() => setRefs(refs.filter((_, idx) => idx !== i))} /></div>
                     </div>
                   ))}
-                  {refs.length < 5 && <button onClick={() => input.current?.click()} className="w-20 h-20 sm:w-32 sm:h-32 rounded-xl border-2 border-dashed border-white/15 hover:border-[#F5C800]/50 flex flex-col items-center justify-center gap-1 text-white/40 transition-colors"><Plus size={20} /><span className="text-[9px]">{refs.length}/5</span></button>}
+                  {refs.length < 5 && <button onClick={() => input.current?.click()} className="w-20 h-20 sm:w-32 sm:h-32 rounded-xl border-2 border-dashed border-white/15 hover:border-[#F5C800]/50 flex flex-col items-center justify-center gap-1 text-white/40 transition-colors"><Plus size={26} className="text-[#F5C800]/80" /><span className="font-['Unbounded'] font-semibold text-[11px] text-white/80">{refs.length}/5</span></button>}
                 </div>
                 <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { Array.from(e.target.files || []).forEach((f) => fileToDataUrl(f, (u) => setRefs((p) => [...p, u].slice(0, 5)))); e.target.value = '' }} />
               </SettingsGroup>

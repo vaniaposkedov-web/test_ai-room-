@@ -40,12 +40,12 @@ export const langClause = (l: Lang = 'ru') => ` ЯЗЫК ВСЕГО ВЫВОДА
 const FREE_LIMIT = 3
 const freeUses: Record<string, number> = {}
 export class FreeLimitError extends Error { code = 'FREE_LIMIT'; constructor() { super('FREE_LIMIT'); this.name = 'FreeLimitError' } }
-function guardFree(action: string, bill?: AIBill): void {
+function guardFree(action: string, bill?: AIBill, limit = FREE_LIMIT): void {
   const isFree = !bill || !bill.cost || bill.cost <= 0
   if (!isFree) return // платный этап — без лимита
   const key = `${action}:${bill?.toolId || '-'}`
   const n = freeUses[key] ?? 0
-  if (n >= FREE_LIMIT) throw new FreeLimitError()
+  if (n >= limit) throw new FreeLimitError()
   freeUses[key] = n + 1
 }
 
@@ -168,7 +168,9 @@ export async function analyzeReference(refImage: string | null, toolId: string, 
       { role: 'system', content: refAnalysisPrompt(toolId) },
       { role: 'user', content: parts },
     ],
-    { kind: 'vision', stageId: 'refanalysis', maxTokens: 1500, bill: bill ?? { toolId, stageId: 'refanalysis', cost: 0, toolName: 'Анализ референса', kind: 'text' } },
+    /* у tool-1/2 ответ = ГОТОВЫЙ промт генерации (бывает 5–8 тыс. символов) + reasoning-модели
+       тратят токены из того же лимита — 6000, чтобы промт не обрезался (серверный потолок 8000) */
+    { kind: 'vision', stageId: 'refanalysis', maxTokens: 6000, bill: bill ?? { toolId, stageId: 'refanalysis', cost: 0, toolName: 'Анализ референса', kind: 'text' } },
   )
   return plainText(out)
 }
@@ -185,6 +187,10 @@ export const videoStatus = (id: string) => api<VideoState>(`/ai/video/${id}`)
 /** Абсолютный URL mp4 с токеном в query — для <video src> и скачивания (тег не умеет заголовки). */
 export const videoContentUrl = (path: string) =>
   `${API_BASE.replace(/\/api$/, '')}${path.startsWith('/api') ? path : `/api${path}`}?t=${encodeURIComponent(getToken() || '')}`
+/** В сохранённых генерациях URL видео содержит токен ТОЙ сессии — после перезахода он протухает
+    и сервер отвечает 401. Перед рендером подменяем на текущий токен. */
+export const freshVideoUrl = (url: string): string =>
+  url.includes('/api/ai/video/') ? url.replace(/([?&])t=[^&]*/, `$1t=${encodeURIComponent(getToken() || '')}`) : url
 
 /* ── Полное определение товара (vision) ── */
 export interface ProductSpec { label: string; value: string }
@@ -508,8 +514,10 @@ RULES
 
 OUTPUT
 STRICT JSON array of strings, no markdown, nothing before or after: ["…","…","…","…"]`
-export async function suggestVariantOptions(label: string, ctx: { type?: string }, bill?: AIBill, opts: { guard?: boolean } = {}): Promise<string[]> {
-  if (opts.guard !== false) guardFree('options', bill)
+/* Лимит AI-подсказок значений: 15 за сессию (клики по полям кэшируются по названию
+   характеристики) + серверный антифрод cost-0 вызовов (burst/окна/дневные лимиты/бюджет). */
+export async function suggestVariantOptions(label: string, ctx: { type?: string }, bill?: AIBill): Promise<string[]> {
+  guardFree('options', bill, 15)
   const raw = await generateText(stagePrompt('options', SYSTEM_OPTIONS), `Характеристика: «${label}». Товар: ${ctx.type || 'товар'}. Дай варианты значений.`, { maxTokens: 400, temperature: 0.5, stageId: 'options', bill })
   try { const arr = JSON.parse((raw.match(/\[[\s\S]*\]/) || ['[]'])[0]); return Array.isArray(arr) ? arr.slice(0, 8).map(plainField).filter(Boolean) : [] } catch { return [] }
 }

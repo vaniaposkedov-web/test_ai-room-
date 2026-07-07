@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   User, Mail, Star, Calendar, ShieldCheck, KeyRound, LogOut,
   Check, Loader2, Image as ImageIcon, FileText, BarChart3, Heart, Save, MessageSquare,
-  X, Download, Copy, Sparkles, History, Maximize2, ChevronDown, LayoutTemplate,
+  X, Download, Copy, Sparkles, History, Maximize2, ChevronDown, LayoutTemplate, Info, Play, Coins,
 } from 'lucide-react'
 import StudioToast from '@/workspace/StudioToast'
 import ImageZoom from '@/workspace/ImageZoom'
@@ -14,6 +14,7 @@ import {
   attachEmailRequest, confirmAttachEmail, api, mySupport, type AuthUser, type SupportRequest,
 } from '@/lib/auth'
 import { getOperationsPage, fmtDateTime, type Operation } from '@/lib/billing'
+import { freshVideoUrl } from '@/lib/ai'
 import { getTool } from '@/workspace/tools'
 import AppFooter from '@/components/AppFooter'
 
@@ -279,7 +280,10 @@ export default function Profile() {
                 return (
                 <button key={g.id} onClick={() => setOpenGen(g)} className="group relative rounded-2xl overflow-hidden border border-white/[0.08] bg-[#1c1c1c] aspect-[3/4] text-left hover:border-[#F5C800]/40 transition-colors">
                   {g.video ? (
-                    <video src={g.video} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                    <>
+                      <video src={freshVideoUrl(g.video)} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                      <span className="absolute inset-0 flex items-center justify-center pointer-events-none"><span className="w-11 h-11 rounded-full bg-black/55 border border-white/20 flex items-center justify-center group-hover:scale-110 transition-transform"><Play size={17} className="text-[#F5C800] fill-[#F5C800] ml-0.5" /></span></span>
+                    </>
                   ) : imgs ? (
                     <div className="grid w-full h-full gap-0.5" style={{ gridTemplateColumns: '1fr 1fr', gridTemplateRows: imgs.length <= 2 ? '1fr' : '1fr 1fr' }}>
                       {imgs.slice(0, 4).map((src, i) => <img key={i} src={src} alt="" className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />)}
@@ -300,8 +304,11 @@ export default function Profile() {
                   {imgs && <span className="absolute top-2 left-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold flex items-center gap-1"><ImageIcon size={10} className="text-[#F5C800]" /> {imgs.length}</span>}
                   {g.liked && <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center"><Heart size={12} className="text-[#F5C800] fill-[#F5C800]" /></span>}
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2.5 pt-6 pb-2">
-                    <div className="text-[11.5px] font-medium truncate">{g.toolName}</div>
-                    <div className="text-[10px] text-white/45">{fmtDateTime(g.ts)}</div>
+                    <div className="flex items-center gap-1.5 text-[11.5px] font-medium min-w-0">
+                      {(() => { const TI = getTool(g.toolId).icon; return <TI size={12} className="text-[#F5C800] shrink-0" /> })()}
+                      <span className="truncate">{g.toolName}</span>
+                    </div>
+                    <div className="text-[10px] text-white/45 mt-0.5">{fmtDateTime(g.ts)}{g.video ? ' · Видео' : g.kind === 'text' ? ' · Текст' : ''}</div>
                   </div>
                 </button>
               )})}
@@ -392,7 +399,7 @@ export default function Profile() {
                       {items.map((g) => (
                         <button key={g.id} onClick={() => { setStatModal(null); setOpenGen(g) }} className="group relative rounded-xl overflow-hidden border border-white/[0.06] bg-[#141414] aspect-square text-left hover:border-[#F5C800]/40 transition-colors">
                           {g.video ? (
-                            <video src={g.video} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                            <video src={freshVideoUrl(g.video)} muted playsInline preload="metadata" className="w-full h-full object-cover" />
                           ) : g.image ? (
                             <img src={g.image} alt={g.toolName} className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300" />
                           ) : (
@@ -471,7 +478,7 @@ export default function Profile() {
                   )}
                 </div>
               ) : openGen.video ? (
-                <video key={openGen.video} src={openGen.video} controls playsInline loop className="w-full max-h-[55vh] object-contain bg-black" />
+                <video key={openGen.video} src={freshVideoUrl(openGen.video)} controls playsInline loop className="w-full max-h-[55vh] object-contain bg-black" />
               ) : openGen.images && openGen.images.length > 1 ? (
                 <div className="grid grid-cols-2 gap-1.5 p-3 bg-[#141414] max-h-[60vh] overflow-y-auto">
                   {openGen.images.map((src, i) => (
@@ -496,13 +503,14 @@ export default function Profile() {
 
               <div className="p-5 border-t border-white/[0.06]">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <span className="text-[12px] text-white/40">{fmtDateTime(openGen.ts)} · {openGen.kind === 'image' ? 'Изображение' : 'Текст'}</span>
+                  <span className="text-[12px] text-white/40">{fmtDateTime(openGen.ts)} · {openGen.video ? 'Видео' : openGen.kind === 'image' ? 'Изображение' : 'Текст'}</span>
                   <button onClick={() => { toggleLike(openGen.id); setOpenGen({ ...openGen, liked: !openGen.liked }) }} className="flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-[12px] transition-colors" style={{ borderColor: openGen.liked ? '#F5C800' : 'rgba(255,255,255,0.12)', color: openGen.liked ? '#F5C800' : 'rgba(255,255,255,0.7)' }}><Heart size={13} className={openGen.liked ? 'fill-[#F5C800]' : ''} /> {openGen.liked ? 'Нравится' : 'В избранное'}</button>
                 </div>
+                <GenDetails g={openGen} />
                 {!(openGen.photos?.length || openGen.covers?.length || openGen.seo) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3">
                     {openGen.video ? (
-                      <a href={openGen.video} download={`airoom-${openGen.id}.mp4`} className="flex items-center justify-center gap-1.5 rounded-xl bg-[#F5C800] text-[#111] font-semibold text-[13px] py-3"><Download size={14} /> Скачать MP4</a>
+                      <a href={freshVideoUrl(openGen.video)} download={`airoom-${openGen.id}.mp4`} className="flex items-center justify-center gap-1.5 rounded-xl bg-[#F5C800] text-[#111] font-semibold text-[13px] py-3"><Download size={14} /> Скачать MP4</a>
                     ) : openGen.image ? (
                       <a href={openGen.image} download={`airoom-${openGen.id}.png`} className="flex items-center justify-center gap-1.5 rounded-xl bg-[#F5C800] text-[#111] font-semibold text-[13px] py-3"><Download size={14} /> Скачать</a>
                     ) : (
@@ -523,6 +531,66 @@ export default function Profile() {
       <ImageZoom src={zoomSrc} onClose={() => setZoomSrc(null)} name={`airoom-${genSlug(openGen?.toolName || 'generation')}.png`} alt={openGen?.toolName || 'Генерация'} />
 
       <StudioToast />
+    </div>
+  )
+}
+
+/* «Подробнее» в модалке генерации: настройки (формат/качество/…) + этапы с ценами */
+function GenDetails({ g }: { g: GenItem }) {
+  const [open, setOpen] = useState(false)
+  const m = g.meta
+  const LANGS: Record<string, string> = { ru: 'Русский', en: 'English', zh: '中文', fr: 'Français' }
+  const facts: [string, string][] = [['Инструмент', g.toolName]]
+  if (m?.format) facts.push(['Формат кадра', m.format])
+  if (m?.quality) facts.push(['Качество', String(m.quality).toUpperCase()])
+  if (m?.count) facts.push(['Вариантов', String(m.count)])
+  if (m?.duration) facts.push(['Длительность', `${m.duration} сек`])
+  if (m?.lang) facts.push(['Язык контента', LANGS[m.lang] || m.lang])
+  const stages = m?.stages || []
+  const total = stages.reduce((a, s) => a + s.cost, 0)
+  return (
+    <div className="mt-3 rounded-xl border border-white/[0.08] bg-[#1c1c1c] overflow-hidden">
+      <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left hover:bg-white/[0.02] transition-colors">
+        <span className="flex items-center gap-2 text-[13px] font-semibold"><Info size={14} className="text-[#F5C800]" /> Подробнее о генерации</span>
+        <ChevronDown size={15} className={`text-white/45 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+            <div className="px-4 pb-4 space-y-3.5">
+              <div>
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-white/40 mb-1.5">Настройки</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {facts.map(([k, v]) => (
+                    <div key={k} className="rounded-lg border border-white/[0.06] bg-[#242424] px-3 py-2">
+                      <div className="text-[10.5px] text-white/40">{k}</div>
+                      <div className="text-[12.5px] font-medium text-white/85 truncate">{v}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              {stages.length > 0 && (
+                <div>
+                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-white/40 mb-1.5">Этапы генерации</div>
+                  <div className="rounded-lg border border-white/[0.06] overflow-hidden">
+                    {stages.map((st, i) => (
+                      <div key={i} className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.05] last:border-0 bg-[#242424]">
+                        <span className="flex items-center gap-2 text-[12.5px] text-white/75"><span className="w-4.5 h-4.5 w-[18px] h-[18px] rounded-full bg-[#F5C800]/12 border border-[#F5C800]/30 text-[#F5C800] text-[9.5px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>{st.label}</span>
+                        <span className={`text-[12px] font-semibold tabular-nums ${st.cost > 0 ? 'text-[#F5C800]' : 'text-white/35'}`}>{st.cost > 0 ? `${st.cost} ★` : 'бесплатно'}</span>
+                      </div>
+                    ))}
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#F5C800]/[0.06]">
+                      <span className="flex items-center gap-1.5 text-[12.5px] font-semibold"><Coins size={13} className="text-[#F5C800]" /> Полный проход</span>
+                      <span className="text-[12.5px] font-bold text-[#F5C800] tabular-nums">{total} ★</span>
+                    </div>
+                  </div>
+                  <p className="text-[10.5px] text-white/30 mt-1.5">Цены этапов — на момент генерации. Бесплатные этапы не списывают звёзды.</p>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

@@ -10,7 +10,7 @@ import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, buildSystem, toolStages, formatPhrase, fillGenPrompt } from '@/workspace/tools'
 import { FormatPicker, QualityPicker, LangPicker, etaProgress } from '@/workspace/wizardKit'
-import { detectGeneral, analyzeDetailed, infographicIdea, generateImage, generateText, analyzeReference, hasAIKey, langClause, type Lang } from '@/lib/ai'
+import { detectGeneral, analyzeDetailed, infographicIdea, generateImage, generateText, analyzeReference, suggestVariantOptions, hasAIKey, langClause, type Lang } from '@/lib/ai'
 import GenLoader from '@/workspace/GenLoader'
 import StudioToast from '@/workspace/StudioToast'
 import ImageZoom from '@/workspace/ImageZoom'
@@ -144,6 +144,24 @@ export default function Infographics() {
 
   const productInput = useRef<HTMLInputElement>(null)
   const refInput = useRef<HTMLInputElement>(null)
+
+  /* AI-варианты значения характеристики — как в «Полной карточке»: клик по полю «Значение» →
+     3 предложения от нейросети. Кэш по названию — повторный клик не дёргает AI.
+     Антифрод: клиентский лимит 15/сессия (guardFree) + серверный дневной лимит стадии options. */
+  const [suggestIdx, setSuggestIdx] = useState<number | null>(null)
+  const [suggestCache, setSuggestCache] = useState<Record<string, string[]>>({})
+  const [suggestLoading, setSuggestLoading] = useState(false)
+  const openSuggest = async (i: number) => {
+    setSuggestIdx(i)
+    const label = s.specs[i]?.label.trim()
+    if (!label || suggestCache[label] || !hasAIKey()) return
+    setSuggestLoading(true)
+    try {
+      const opts = await suggestVariantOptions(label, { type: s.type || s.category }, { toolId: s.tool, stageId: 'options', cost: 0, toolName: tool.name, kind: 'text' })
+      setSuggestCache((p) => ({ ...p, [label]: opts.slice(0, 3) }))
+    } catch { /* сбой/лимит — кэш не пишем, следующий клик попробует снова */ }
+    finally { setSuggestLoading(false) }
+  }
 
   useEffect(() => { if (!s.tool) navigate('/app') }, []) // eslint-disable-line
   useEffect(() => { window.scrollTo({ top: 0 }) }, [step]) // шаг сменился — наверх
@@ -284,7 +302,7 @@ export default function Infographics() {
     } finally {
       window.clearInterval(pi); window.clearInterval(mi); setProgress(100)
       if (outImage || outText) {
-        const id = s.addGeneration({ toolId: s.tool, toolName: tool.name, kind: tool.kind, image: outImage ?? undefined, text: outText ?? undefined })
+        const id = s.addGeneration({ toolId: s.tool, toolName: tool.name, kind: tool.kind, image: outImage ?? undefined, text: outText ?? undefined, meta: { format: s.format, quality: s.resolution, lang } })
         setLastGenId(id)
       }
       setLoading(false); setStep(3); s.setToast({ text: 'Готово!', icon: 'sparkles' })
@@ -322,10 +340,10 @@ export default function Infographics() {
             <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>
               {!s.productImage ? (
                 <div onClick={() => productInput.current?.click()} className="rounded-2xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/50 transition-colors py-16 flex flex-col items-center text-center cursor-pointer">
-                  <UploadCloud size={40} className="text-[#F5C800] mb-4" />
-                  <p className="font-['Unbounded'] font-bold text-lg">Загрузите фото товара</p>
-                  <p className="text-white/45 text-sm mt-1">JPG, PNG, WEBP · до 20 МБ</p>
-                  <span className="mt-5 bg-[#F5C800] text-[#111] font-semibold text-sm px-5 py-2.5 rounded-xl">Выбрать файл</span>
+                  <UploadCloud size={56} className="text-[#F5C800] mb-4" />
+                  <p className="font-['Unbounded'] font-bold text-xl sm:text-2xl">Загрузите фото товара</p>
+                  <p className="text-white/55 text-[15px] mt-2">JPG, PNG, WEBP · до 20 МБ</p>
+                  <span className="mt-6 bg-[#F5C800] text-[#111] font-semibold text-[15px] px-7 py-3 rounded-xl">Выбрать файл</span>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-4">
@@ -339,9 +357,9 @@ export default function Infographics() {
                   </div>
                   {!s.refImage ? (
                     <div onClick={() => refInput.current?.click()} className="relative rounded-2xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/50 transition-colors p-3 flex flex-col items-center justify-center cursor-pointer">
-                      <ImagePlus size={28} className="text-[#F5C800] mt-2" />
-                      <span className="text-sm mt-2">Добавить референс</span>
-                      <span className="mt-2 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/[0.06] text-white/50">{tool.needsRef ? 'Рекомендуется' : 'По желанию'}</span>
+                      <ImagePlus size={48} className="text-[#F5C800] mt-2" />
+                      <span className="font-['Unbounded'] font-bold text-lg mt-2">Добавить референс</span>
+                      <span className="mt-2 text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/[0.06] text-white/50">{tool.needsRef ? 'Рекомендуется' : 'По желанию'}</span>
                     </div>
                   ) : (
                     <div className="relative rounded-2xl border border-white/[0.08] bg-[#242424] p-3">
@@ -383,12 +401,6 @@ export default function Infographics() {
                     <div><label className="block text-[11px] text-white/45 mb-1.5">Категория</label><input value={s.category} onChange={(e) => s.setCategory(e.target.value)} placeholder={detecting ? 'Определяем…' : 'Категория'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50" /></div>
                     <div><label className="block text-[11px] text-white/45 mb-1.5">Тип товара</label><input value={s.type} onChange={(e) => s.setType(e.target.value)} placeholder={detecting ? 'Определяем…' : 'Тип'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50" /></div>
                   </div>
-                  <div className="mt-3">
-                    <label className="block text-[11px] text-white/45 mb-1.5">Ваши пожелания <span className="text-white/30">(необязательно)</span></label>
-                    <textarea value={s.wishes} onChange={(e) => s.setWishes(e.target.value.slice(0, 500))} rows={2} maxLength={500} placeholder="Например: подчеркни премиальность, целевая аудитория — спортсмены, упор на состав…"
-                      className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50 resize-none placeholder:text-white/25" />
-                    <div className={`mt-1 text-right text-[11px] ${s.wishes.length >= 500 ? 'text-[#F5C800]' : 'text-white/30'}`}>{s.wishes.length} / 500</div>
-                  </div>
                 </motion.div>
               )}
 
@@ -420,10 +432,10 @@ export default function Infographics() {
                 <p className="text-white/50 text-sm mt-2">{analyzing ? 'Нейросеть разбирает товар по всем фото…' : 'AI подробно разобрал товар — проверьте, поправьте и дополните'}</p>
               </div>
               <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="flex items-center gap-2 text-[12px] uppercase tracking-wider text-white/45">
-                  {analyzing ? <Loader2 size={13} className="text-[#F5C800] animate-spin" /> : <SlidersHorizontal size={13} className="text-[#F5C800]" />} Характеристики
+                <span className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-white/70">
+                  {analyzing ? <Loader2 size={15} className="text-[#F5C800] animate-spin" /> : <SlidersHorizontal size={15} className="text-[#F5C800]" />} Характеристики
                 </span>
-                {!analyzing && s.specs.length > 0 && <button onClick={() => runDetailed()} className="flex items-center gap-1 text-[12px] text-[#F5C800] hover:underline shrink-0"><RotateCw size={12} /> Пересобрать{prepareCost > 0 ? ` · ${prepareCost} ★` : ''}</button>}
+                {!analyzing && s.specs.length > 0 && <button onClick={() => runDetailed()} className="flex items-center gap-1 text-[13px] text-[#F5C800] hover:underline shrink-0"><RotateCw size={13} /> Пересобрать{prepareCost > 0 ? ` · ${prepareCost} ★` : ''}</button>}
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
                 {analyzing && Array.from({ length: 6 }).map((_, i) => <div key={i} className="rounded-xl bg-white/[0.04] h-[68px] animate-pulse" />)}
@@ -432,9 +444,29 @@ export default function Infographics() {
                     <button onClick={() => s.setSpecs(s.specs.filter((_, idx) => idx !== i))} title="Удалить характеристику"
                       className="absolute top-2.5 right-2.5 w-6 h-6 rounded-md flex items-center justify-center text-white/30 hover:text-[#EF4444] hover:bg-white/[0.06] transition-colors"><X size={14} /></button>
                     <input value={sp.label} onChange={(e) => s.updateSpec(i, { label: e.target.value })} placeholder="Название характеристики"
-                      className="w-full bg-transparent text-[11px] text-white/55 mb-1.5 outline-none placeholder:text-white/25 focus:text-white/80" />
-                    <input value={sp.value} onChange={(e) => s.updateSpec(i, { value: e.target.value })} placeholder="Значение"
-                      className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#F5C800]/50 placeholder:text-white/25" />
+                      className="w-full bg-transparent text-[13.5px] font-semibold text-white/90 mb-2 outline-none placeholder:text-white/30 focus:text-white" />
+                    <input value={sp.value} onChange={(e) => s.updateSpec(i, { value: e.target.value })}
+                      onFocus={() => openSuggest(i)} onBlur={() => setTimeout(() => setSuggestIdx((cur) => cur === i ? null : cur), 180)}
+                      placeholder="Значение — впишите или выберите вариант AI"
+                      className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3.5 py-2.5 text-[15px] outline-none focus:border-[#F5C800]/50 placeholder:text-white/30" />
+                    {suggestIdx === i && (
+                      <div className="mt-2 min-h-[26px]">
+                        {suggestLoading && !suggestCache[sp.label.trim()] ? (
+                          <span className="flex items-center gap-1.5 text-[12.5px] text-white/50"><Loader2 size={12} className="animate-spin text-[#F5C800]" /> AI подбирает варианты…</span>
+                        ) : (suggestCache[sp.label.trim()] || []).length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Sparkles size={11} className="text-[#F5C800] shrink-0" />
+                            {(suggestCache[sp.label.trim()] || []).map((v) => (
+                              <button key={v} type="button"
+                                onMouseDown={(e) => { e.preventDefault(); s.updateSpec(i, { value: v }); setSuggestIdx(null) }}
+                                className="px-3 py-1.5 rounded-full border border-[#F5C800]/35 bg-[#F5C800]/[0.08] text-[13px] text-[#F5C800] hover:bg-[#F5C800]/[0.18] transition-colors">
+                                {v}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

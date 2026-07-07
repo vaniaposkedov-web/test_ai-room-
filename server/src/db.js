@@ -179,6 +179,13 @@ CREATE TABLE IF NOT EXISTS free_strikes (
   last_strike_day   TEXT,                        -- чтобы страйк начислялся не чаще 1 раза в день
   quarantined_until INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS free_stage_usage (
+  user_id INTEGER NOT NULL,
+  day     TEXT NOT NULL,
+  stage   TEXT NOT NULL,                 -- stageId бесплатного вызова (options, idea, …)
+  calls   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day, stage)
+);
 `)
 
 /* публичный 9–10-значный ID пользователя (для админки/поддержки, выдаётся при регистрации) */
@@ -379,6 +386,14 @@ const bumpFreeUsageStmt = db.prepare(`
 `)
 export const getFreeUsage = (userId) => getFreeUsageStmt.get(userId, dayKey()) || { calls: 0, last_at: 0 }
 export const bumpFreeUsage = (userId) => bumpFreeUsageStmt.run(userId, dayKey(), Date.now())
+/* дневной счётчик по конкретной стадии (options и т.п.) — переживает перезаход и рестарт */
+const getFreeStageStmt = db.prepare('SELECT calls FROM free_stage_usage WHERE user_id = ? AND day = ? AND stage = ?')
+const bumpFreeStageStmt = db.prepare(`
+  INSERT INTO free_stage_usage (user_id, day, stage, calls) VALUES (?, ?, ?, 1)
+  ON CONFLICT(user_id, day, stage) DO UPDATE SET calls = calls + 1
+`)
+export const getFreeStageUsage = (userId, stage) => (getFreeStageStmt.get(userId, dayKey(), stage) || { calls: 0 }).calls
+export const bumpFreeStageUsage = (userId, stage) => bumpFreeStageStmt.run(userId, dayKey(), stage)
 export const topFreeToday = db.prepare(`
   SELECT f.user_id, f.calls, f.last_at, u.public_id AS user_public_id, u.name AS user_name, u.email AS user_email
   FROM free_usage f LEFT JOIN users u ON u.id = f.user_id WHERE f.day = ? ORDER BY f.calls DESC LIMIT 15

@@ -59,7 +59,7 @@ export default function VideoAnimation() {
           if (typeof st.balance === 'number') syncBalance(st.balance)
           const url = videoContentUrl(st.url)
           loader.stop(); setResult(url)
-          setGenId(s.addGeneration({ toolId: 'tool-5', toolName: tool.name, kind: 'image', video: url }))
+          setGenId(s.addGeneration({ toolId: 'tool-5', toolName: tool.name, kind: 'image', video: url, meta: { format, duration } }))
           setStep(2); s.setToast({ text: 'Видео готово!', icon: 'sparkles' })
           return
         }
@@ -91,7 +91,7 @@ export default function VideoAnimation() {
               <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Оживите фото товара</h2><p className="text-white/50 text-sm mt-2 max-w-md mx-auto">Настоящее видео из вашего фото — для Stories, Reels и карточки маркетплейса</p></div>
               {!photo ? (
                 <div onClick={() => input.current?.click()} className="rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] transition-colors py-14 flex flex-col items-center text-center cursor-pointer">
-                  <ImageUp size={46} className="text-[#F5C800]/80 mb-4" /><p className="font-['Unbounded'] font-bold text-base">Загрузите фото товара</p><p className="text-white/25 text-xs mt-1.5">Станет первым кадром видео · JPG, PNG, WEBP · до 20 МБ</p><span className="mt-5 bg-[#F5C800] text-[#111] font-semibold text-sm px-6 py-2.5 rounded-xl">Выбрать фото</span>
+                  <ImageUp size={56} className="text-[#F5C800]/80 mb-4" /><p className="font-['Unbounded'] font-bold text-xl sm:text-2xl">Загрузите фото товара</p><p className="text-white/50 text-[15px] mt-2">Станет первым кадром видео · JPG, PNG, WEBP · до 20 МБ</p><span className="mt-6 bg-[#F5C800] text-[#111] font-semibold text-[15px] px-7 py-3 rounded-xl">Выбрать фото</span>
                 </div>
               ) : (
                 <div>
@@ -124,7 +124,6 @@ export default function VideoAnimation() {
                   {mode === 'prompt' && (
                     <SettingsGroup label="Описание движения"><textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} placeholder="Например: камера медленно облетает товар, мягкий свет, лёгкое вращение…" className="w-full rounded-2xl border border-white/[0.08] bg-[#242424] p-4 resize-none outline-none text-[15px] placeholder:text-white/30" /></SettingsGroup>
                   )}
-                  <p className="text-[11px] text-white/35 mt-6 sm:text-center">Генерация настоящего видео занимает 1–3 минуты — не закрывайте страницу.</p>
                 </div>
               )}
               <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) fileToDataUrl(f, setPhoto); e.target.value = '' }} />

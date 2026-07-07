@@ -40,10 +40,10 @@ function Slot({ chip, icon: Icon, subtitle, value, onPick, onClear }: { chip: st
   }
   return (
     <div onClick={onPick} className="group h-[260px] rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] hover:bg-[#F5C800]/[0.06] transition-colors flex flex-col items-center justify-center gap-3 text-center px-5 cursor-pointer">
-      <Icon size={42} className="text-[#F5C800]/75" />
-      <span className="text-[10px] tracking-wider text-white/55 bg-white/[0.05] border border-white/10 rounded-full px-3 py-1">{chip}</span>
-      <p className="text-sm text-white/55">{subtitle}</p>
-      <span className="mt-1 bg-[#F5C800] text-[#111] font-semibold text-[13px] px-5 py-2 rounded-lg">Выбрать фото</span>
+      <Icon size={56} className="text-[#F5C800]" />
+      <h3 className="font-['Unbounded'] font-bold text-lg text-white">{chip}</h3>
+      <p className="text-[14px] text-white/55">{subtitle}</p>
+      <span className="mt-1 bg-[#F5C800] text-[#111] font-semibold text-[15px] px-6 py-2.5 rounded-lg">Выбрать фото</span>
     </div>
   )
 }
@@ -148,7 +148,7 @@ export default function BackgroundSwap() {
     catch { out = product }
     finally {
       loader.stop(); setResult(out)
-      if (out) setGenId(s.addGeneration({ toolId: 'tool-9', toolName: tool.name, kind: 'image', image: out }))
+      if (out) setGenId(s.addGeneration({ toolId: 'tool-9', toolName: tool.name, kind: 'image', image: out, meta: { format, quality } }))
       setStep(3); s.setToast({ text: 'Готово!', icon: 'sparkles' })
     }
   }
@@ -179,8 +179,8 @@ export default function BackgroundSwap() {
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4 items-start">
-                  <Slot chip="ВАШ ФОН" icon={Layers} subtitle="Сцена, на которую поставим товар" value={bg} onPick={() => bgInput.current?.click()} onClear={() => setBg(null)} />
-                  <Slot chip="ФОТО ТОВАРА" icon={Package} subtitle="Товар, который разместим на фоне" value={product} onPick={() => prodInput.current?.click()} onClear={() => { setProduct(null); setAnalyzed(false); setCategory(''); setType(''); setParams([]); setVariants([]) }} />
+                  <Slot chip="Ваш фон" icon={Layers} subtitle="Сцена, на которую поставим товар" value={bg} onPick={() => bgInput.current?.click()} onClear={() => setBg(null)} />
+                  <Slot chip="Фото товара" icon={Package} subtitle="Товар, который разместим на фоне" value={product} onPick={() => prodInput.current?.click()} onClear={() => { setProduct(null); setAnalyzed(false); setCategory(''); setType(''); setParams([]); setVariants([]) }} />
                 </div>
                 <input ref={bgInput} type="file" accept="image/*" className="hidden" onChange={(e) => { onBg(e.target.files?.[0]); e.target.value = '' }} />
                 <input ref={prodInput} type="file" accept="image/*" className="hidden" onChange={(e) => { onProduct(e.target.files?.[0]); e.target.value = '' }} />
@@ -193,8 +193,8 @@ export default function BackgroundSwap() {
                         {detecting ? <><Loader2 size={14} className="text-[#F5C800] animate-spin" /> AI определяет товар</> : analyzed ? <><CheckCircle2 size={14} className="text-[#F5C800]" /> AI определил товар</> : <><Sparkles size={14} className="text-white/45" /> Запустите анализ кнопкой ниже</>}
                       </div>
                       <div className="grid grid-cols-2 gap-3 mt-4">
-                        <div><label className="block text-[11px] text-white/45 mb-1.5">Категория товара</label><input value={category} onChange={(e) => setCategory(e.target.value)} placeholder={detecting ? 'Анализируем…' : 'Категория'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50" /></div>
-                        <div><label className="block text-[11px] text-white/45 mb-1.5">Тип товара</label><input value={type} onChange={(e) => setType(e.target.value)} placeholder={detecting ? 'Анализируем…' : 'Тип'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50" /></div>
+                        <div><label className="block text-[13px] font-semibold text-white/85 mb-1.5">Категория товара</label><input value={category} onChange={(e) => setCategory(e.target.value)} placeholder={detecting ? 'Анализируем…' : 'Категория'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3.5 py-2.5 text-[15px] outline-none focus:border-[#F5C800]/50" /></div>
+                        <div><label className="block text-[13px] font-semibold text-white/85 mb-1.5">Тип товара</label><input value={type} onChange={(e) => setType(e.target.value)} placeholder={detecting ? 'Анализируем…' : 'Тип'} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3.5 py-2.5 text-[15px] outline-none focus:border-[#F5C800]/50" /></div>
                       </div>
                       <p className="text-[11px] text-white/25 text-center mt-3">Определяется автоматически — отредактируйте при необходимости</p>
                     </motion.div>
@@ -236,8 +236,8 @@ export default function BackgroundSwap() {
                     ? Array.from({ length: 6 }).map((_, i) => <div key={i} className="rounded-xl bg-white/[0.04] h-[72px] animate-pulse" />)
                     : params.map((sp, i) => (
                       <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} className="rounded-xl border border-white/[0.08] bg-[#242424] p-3">
-                        <label className="block text-[11px] uppercase tracking-wider text-white/45 mb-1.5">{sp.label}</label>
-                        <input value={sp.value} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: e.target.value } : x))} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#F5C800]/50" />
+                        <label className="block text-[13px] font-semibold text-white/85 mb-2">{sp.label}</label>
+                        <input value={sp.value} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: e.target.value } : x))} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3.5 py-2.5 text-[15px] outline-none focus:border-[#F5C800]/50" />
                       </motion.div>
                     ))}
                 </div>
@@ -254,7 +254,7 @@ export default function BackgroundSwap() {
                         return (
                           <div key={i} className="rounded-xl border border-white/[0.08] bg-[#242424] overflow-hidden">
                             <button onClick={() => setOpenVar((o) => ({ ...o, [i]: !o[i] }))} className="w-full flex items-center justify-between gap-2 px-3.5 py-3 text-left">
-                              <span className="text-sm"><span className="text-white/55">{v.label}:</span> <span className="font-semibold text-[#F5C800]">{v.value || '—'}</span></span>
+                              <span className="text-[15px]"><span className="font-semibold text-white/80">{v.label}:</span> <span className="font-semibold text-[#F5C800]">{v.value || '—'}</span></span>
                               <span className="flex items-center gap-1 shrink-0">
                                 <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); removeVariant(i) }} className="w-6 h-6 rounded-md flex items-center justify-center text-white/30 hover:text-[#EF4444] transition-colors"><X size={13} /></span>
                                 <ChevronDown size={15} className={`text-white/45 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -265,7 +265,7 @@ export default function BackgroundSwap() {
                                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                                   <div className="px-3.5 pb-3.5 flex flex-wrap gap-2">
                                     {v.options.map((o) => (
-                                      <button key={o} onClick={() => setVarValue(i, o)} className="px-3 py-1.5 rounded-lg border text-[12.5px] font-medium transition-colors" style={{ borderColor: v.value === o ? ACCENT : 'rgba(255,255,255,0.1)', color: v.value === o ? ACCENT : 'rgba(255,255,255,0.7)', background: v.value === o ? 'rgba(245,200,0,0.1)' : '#2e2e2e' }}>{o}</button>
+                                      <button key={o} onClick={() => setVarValue(i, o)} className="px-3 py-1.5 rounded-lg border text-[13.5px] font-medium transition-colors" style={{ borderColor: v.value === o ? ACCENT : 'rgba(255,255,255,0.1)', color: v.value === o ? ACCENT : 'rgba(255,255,255,0.7)', background: v.value === o ? 'rgba(245,200,0,0.1)' : '#2e2e2e' }}>{o}</button>
                                     ))}
                                   </div>
                                 </motion.div>

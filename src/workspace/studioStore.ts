@@ -1,11 +1,22 @@
 import { create } from 'zustand'
 import type { ProductSpec } from '@/lib/ai'
+import { toolStages } from '@/workspace/tools'
 
 export type Format = '9:16' | '3:4' | '1:1' | '4:3' | '4:5' | '16:9'
 export type Resolution = '1k' | '2k' | '4k'
 export type StyleMode = 'copy' | 'inspire'
 
 export interface SeoBlock { title: string; short: string; full: string }
+/* настройки и этапы генерации — для вкладки «Подробнее» в истории профиля */
+export interface GenMeta {
+  format?: string      // соотношение сторон
+  quality?: string     // 1k / 2k / 4k
+  duration?: number    // сек (видео)
+  lang?: string        // язык контента (текстовые инструменты)
+  count?: number       // сколько вариантов запрошено
+  spent?: number       // списано ★ за сессию генерации
+  stages?: { label: string; cost: number }[] // этапы инструмента с ценами на момент генерации
+}
 export interface GenItem {
   id: string
   toolId: string
@@ -19,6 +30,7 @@ export interface GenItem {
   photos?: string[]    // фото товара
   covers?: string[]    // обложки карточки
   seo?: SeoBlock       // SEO-описание (название/короткое/полное)
+  meta?: GenMeta       // настройки генерации — вкладка «Подробнее»
   liked: boolean
   ts: number
 }
@@ -132,7 +144,7 @@ interface StudioState {
   // история и статистика
   history: GenItem[]
   stats: Stats
-  addGeneration: (g: { toolId: string; toolName: string; kind: 'image' | 'text'; image?: string; images?: string[]; video?: string; text?: string; photos?: string[]; covers?: string[]; seo?: SeoBlock }) => string
+  addGeneration: (g: { toolId: string; toolName: string; kind: 'image' | 'text'; image?: string; images?: string[]; video?: string; text?: string; photos?: string[]; covers?: string[]; seo?: SeoBlock; meta?: GenMeta }) => string
   toggleLike: (id: string) => void
 }
 
@@ -186,7 +198,9 @@ export const useStudio = create<StudioState>((set) => ({
       const byTool = { ...s.stats.byTool, [g.toolId]: (s.stats.byTool[g.toolId] ?? 0) + 1 }
       const stats: Stats = { total: s.stats.total + 1, byTool, liked: s.stats.liked }
       saveStats(stats)
-      const item: GenItem = { id, toolId: g.toolId, toolName: g.toolName, kind: g.kind, image: cover, images, text: g.text, photos: g.photos, covers: g.covers, seo: g.seo, liked: false, ts: Date.now() }
+      // этапы инструмента с ценами — снапшот на момент генерации (для вкладки «Подробнее»)
+      const meta: GenMeta = { stages: toolStages(g.toolId).map((st) => ({ label: st.label, cost: st.cost })), ...g.meta }
+      const item: GenItem = { id, toolId: g.toolId, toolName: g.toolName, kind: g.kind, image: cover, images, video: g.video, text: g.text, photos: g.photos, covers: g.covers, seo: g.seo, meta, liked: false, ts: Date.now() }
       const history = [item, ...s.history].slice(0, HIST_MAX)
       persistMeta(history)
       if (cover || images || g.photos?.length || g.covers?.length) idbPutImage(id, { image: cover, images, photos: g.photos, covers: g.covers }) // тяжёлые картинки — в IndexedDB

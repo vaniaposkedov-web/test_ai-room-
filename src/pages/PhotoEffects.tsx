@@ -66,7 +66,7 @@ export default function PhotoEffects() {
     catch { out = photo }
     finally {
       loader.stop(); setResult(out)
-      if (out) setGenId(s.addGeneration({ toolId: 'tool-8', toolName: tool.name, kind: 'image', image: out }))
+      if (out) setGenId(s.addGeneration({ toolId: 'tool-8', toolName: tool.name, kind: 'image', image: out, meta: { format, quality } }))
       setStep(2); s.setToast({ text: 'Эффект применён!', icon: 'sparkles' })
     }
   }
@@ -87,7 +87,7 @@ export default function PhotoEffects() {
               <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Световые и кинематографические эффекты</h2><p className="text-white/50 text-sm mt-2 max-w-md mx-auto">Добавьте свет, блики и атмосферу — товар остаётся в центре</p></div>
               {!photo ? (
                 <div onClick={() => input.current?.click()} className="rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] transition-colors py-14 flex flex-col items-center text-center cursor-pointer">
-                  <ImageUp size={46} className="text-[#F5C800]/80 mb-4" /><p className="font-['Unbounded'] font-bold text-base">Загрузите фото</p><p className="text-white/25 text-xs mt-1.5">JPG, PNG, WEBP · до 20 МБ</p><span className="mt-5 bg-[#F5C800] text-[#111] font-semibold text-sm px-6 py-2.5 rounded-xl">Выбрать фото</span>
+                  <ImageUp size={56} className="text-[#F5C800]/80 mb-4" /><p className="font-['Unbounded'] font-bold text-xl sm:text-2xl">Загрузите фото</p><p className="text-white/50 text-[15px] mt-2">JPG, PNG, WEBP · до 20 МБ</p><span className="mt-6 bg-[#F5C800] text-[#111] font-semibold text-[15px] px-7 py-3 rounded-xl">Выбрать фото</span>
                 </div>
               ) : (
                 <div>
@@ -98,9 +98,9 @@ export default function PhotoEffects() {
                   <SettingsGroup label="Референс стиля (необязательно)">
                     {!refImage ? (
                       <div onClick={() => refInput.current?.click()} className="rounded-2xl border-2 border-dashed border-white/15 hover:border-[#F5C800]/50 bg-white/[0.02] transition-colors py-6 flex flex-col items-center text-center cursor-pointer">
-                        <ImagePlus size={26} className="text-white/45 mb-2" />
-                        <p className="text-sm text-white/70">Загрузить референс</p>
-                        <p className="text-white/25 text-[11px] mt-1 max-w-xs px-4">Фото с нужным светом и атмосферой — эффект возьмём с него</p>
+                        <ImagePlus size={40} className="text-[#F5C800] mb-2" />
+                        <p className="font-['Unbounded'] font-bold text-base text-white">Загрузить референс</p>
+                        <p className="text-white/50 text-[13px] mt-1.5 max-w-xs px-4">Фото с нужным светом и атмосферой — эффект возьмём с него</p>
                       </div>
                     ) : (
                       <div>

@@ -44,7 +44,7 @@ export default function WhiteBg() {
     catch { out = photo }
     finally {
       loader.stop(); setResult(out); setSlide(50)
-      if (out) setGenId(s.addGeneration({ toolId: 'tool-6', toolName: tool.name, kind: 'image', image: out }))
+      if (out) setGenId(s.addGeneration({ toolId: 'tool-6', toolName: tool.name, kind: 'image', image: out, meta: { format, quality } }))
       setStep(2); s.setToast({ text: 'Фон удалён!', icon: 'sparkles' })
     }
   }
@@ -66,7 +66,7 @@ export default function WhiteBg() {
               <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Чистый белый фон за секунды</h2><p className="text-white/50 text-sm mt-2 max-w-md mx-auto">Загрузите фото — нейросеть удалит фон, выровняет свет и подготовит под стандарты маркетплейсов</p></div>
               {!photo ? (
                 <div onClick={() => input.current?.click()} className="rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] hover:bg-[#F5C800]/[0.06] transition-colors py-14 flex flex-col items-center text-center cursor-pointer">
-                  <ImageUp size={46} className="text-[#F5C800]/80 mb-4" /><p className="font-['Unbounded'] font-bold text-base">Загрузите фото товара</p><p className="text-white/45 text-sm mt-1.5">Фон удалится автоматически</p><p className="text-white/25 text-xs mt-1">JPG, PNG, WEBP · до 20 МБ</p><span className="mt-5 bg-[#F5C800] text-[#111] font-semibold text-sm px-6 py-2.5 rounded-xl">Выбрать фото</span>
+                  <ImageUp size={56} className="text-[#F5C800]/80 mb-4" /><p className="font-['Unbounded'] font-bold text-xl sm:text-2xl">Загрузите фото товара</p><p className="text-white/55 text-[15px] mt-2">Фон удалится автоматически</p><p className="text-white/40 text-[13px] mt-1">JPG, PNG, WEBP · до 20 МБ</p><span className="mt-6 bg-[#F5C800] text-[#111] font-semibold text-[15px] px-7 py-3 rounded-xl">Выбрать фото</span>
                 </div>
               ) : (
                 <div>

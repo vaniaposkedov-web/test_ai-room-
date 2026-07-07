@@ -226,7 +226,7 @@ export default function LogoCreation() {
     }
     loader.stop()
     setResults(out)
-    if (out.length) setGenId(s.addGeneration({ toolId: 'tool-10', toolName: tool.name, kind: 'image', image: out[0], images: out }))
+    if (out.length) setGenId(s.addGeneration({ toolId: 'tool-10', toolName: tool.name, kind: 'image', image: out[0], images: out, meta: { format, quality, count } }))
     setStep(2); s.setToast({ text: 'Логотипы готовы!', icon: 'sparkles' })
   }
   const fbFlow = useFeedbackFlow((fb) => { s.setToast({ text: 'Генерируем заново…', icon: 'refresh-cw' }); setTimeout(() => run(fb), 300) }, () => { if (genId) s.toggleLike(genId); s.setToast({ text: 'Спасибо за оценку!', icon: 'thumbs-up' }) })
@@ -245,8 +245,8 @@ export default function LogoCreation() {
             <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }}>
               <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Логотип для вашего бренда</h2><p className="text-white/50 text-sm mt-2 max-w-md mx-auto">Задайте название и загрузите референсы — нейросеть нарисует несколько концепций</p></div>
               <div className="grid sm:grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-white/[0.08] bg-[#242424] p-4"><label className="block text-[11px] uppercase tracking-wider text-white/45 mb-2">Название бренда <span className="text-[#F5C800]">*</span></label><input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Например, NORDVIK" className="w-full bg-transparent outline-none text-[15px] placeholder:text-white/30" /></div>
-                <div className="rounded-2xl border border-white/[0.08] bg-[#242424] p-4"><label className="block text-[11px] uppercase tracking-wider text-white/45 mb-2">Ниша / товар — необязательно</label><input value={niche} onChange={(e) => setNiche(e.target.value)} placeholder="Например, одежда" className="w-full bg-transparent outline-none text-[15px] placeholder:text-white/30" /></div>
+                <div className="rounded-2xl border border-white/[0.08] bg-[#242424] p-4"><label className="block text-[13px] font-semibold uppercase tracking-wider text-white/75 mb-2">Название бренда <span className="text-[#F5C800]">*</span></label><input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Например, NORDVIK" className="w-full bg-transparent outline-none text-[15px] placeholder:text-white/30" /></div>
+                <div className="rounded-2xl border border-white/[0.08] bg-[#242424] p-4"><label className="block text-[13px] font-semibold uppercase tracking-wider text-white/75 mb-2">Ниша / товар — необязательно</label><input value={niche} onChange={(e) => setNiche(e.target.value)} placeholder="Например, одежда" className="w-full bg-transparent outline-none text-[15px] placeholder:text-white/30" /></div>
               </div>
               <SettingsGroup label="Референсы — от 1 до 4 (обязательно)">
                 <p className="text-[12px] text-white/40 -mt-1.5 mb-2.5">Загрузите хотя бы один пример логотипа или фирменного стиля — нейросеть возьмёт с него формы и характер знака</p>
@@ -262,7 +262,7 @@ export default function LogoCreation() {
                   ))}
                   {refs.length < 4 && (
                     <button onClick={() => input.current?.click()} className="w-20 h-20 sm:w-32 sm:h-32 rounded-xl border-2 border-dashed border-white/15 hover:border-[#F5C800]/50 flex flex-col items-center justify-center gap-1 text-white/40 transition-colors">
-                      <Plus size={18} /><span className="text-[9px]">{refs.length}/4</span>
+                      <Plus size={26} className="text-[#F5C800]/80" /><span className="font-['Unbounded'] font-semibold text-[11px] text-white/80">{refs.length}/4</span>
                     </button>
                   )}
                 </div>
