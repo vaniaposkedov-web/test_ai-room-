@@ -1,13 +1,27 @@
 import { useEffect, useState } from 'react'
 // import { Link } from 'react-router-dom' // ОТКЛЮЧЕНО вместе с баннером подписки
 import { motion, AnimatePresence } from 'framer-motion'
-import { Star, Sparkles, Check, CreditCard, Loader2, ShieldCheck, Coins, X } from 'lucide-react'
+import { Star, Sparkles, Check, CreditCard, Loader2, ShieldCheck, Coins, X, QrCode, ExternalLink } from 'lucide-react'
 import StudioToast from '@/workspace/StudioToast'
 import { useStudio } from '@/workspace/studioStore'
 import { useAuth, syncBalance } from '@/lib/auth'
 import { TOOLS, toolTotalCost, toolStages, type ToolDef } from '@/workspace/tools'
-import { getBillingInfo, getBillingHistory, getPaymentsPage, topup, fmtRub, fmtDateTime, type BillingInfo, type Payment } from '@/lib/billing'
+import { getBillingInfo, getBillingHistory, getPaymentsPage, topup, topupSbp, fmtRub, fmtDateTime, type BillingInfo, type Payment, type SbpParams } from '@/lib/billing'
 import AppFooter from '@/components/AppFooter'
+
+/* Robokassa.pay.startOp — глобал из их скрипта (грузим лениво при открытии СБП-модалки) */
+declare global { interface Window { Robokassa?: { pay: { startOp: (o: Record<string, unknown>) => void } } } }
+const ROBO_SCRIPT = 'https://auth.robokassa.ru/merchant/bundle/robokassa-iframe-badge.js'
+let roboScriptPromise: Promise<void> | null = null
+const loadRoboScript = () => {
+  if (window.Robokassa?.pay) return Promise.resolve()
+  if (!roboScriptPromise) roboScriptPromise = new Promise<void>((ok, err) => {
+    const sc = document.createElement('script'); sc.src = ROBO_SCRIPT
+    sc.onload = () => ok(); sc.onerror = () => { roboScriptPromise = null; err(new Error('Не удалось загрузить платёжный модуль')) }
+    document.head.appendChild(sc)
+  })
+  return roboScriptPromise
+}
 
 /* стоимость инструмента — сумма этапов (настраивается в админке, тянется с сервера) */
 const toolPrice = (id: string) => toolTotalCost(id)
@@ -79,6 +93,48 @@ export default function Billing() {
     } finally { setPaying(null) }
   }
 
+  /* ── СБП: QR прямо на сайте (startOp), зачисление после оплаты — поллинг баланса ── */
+  const [sbp, setSbp] = useState<SbpParams | null>(null)     // открытая СБП-модалка
+  const [sbpLink, setSbpLink] = useState('')                 // платёжная ссылка (кнопка «Открыть банк»)
+  const [sbpErr, setSbpErr] = useState('')
+  const paySbp = async (args: { packageId?: string; stars?: number }, key: string) => {
+    setPaying(key + ':sbp'); setSbpErr(''); setSbpLink('')
+    try {
+      const [p] = await Promise.all([topupSbp(args), loadRoboScript()])
+      setSbp(p)
+      // startOp — после рендера контейнера под QR
+      setTimeout(() => {
+        try {
+          window.Robokassa!.pay.startOp({
+            paymentMethod: 'SBP', merchantLogin: p.merchantLogin, outSum: p.outSum, invId: p.invId,
+            email: p.email, receipt: p.receipt, signature: p.signature,
+            qrContainerId: 'sbp-qr-container', qrContainerSize: 280,
+            onpaymentlink: (url: string) => setSbpLink(String(url)),
+            onerror: () => setSbpErr('Не удалось создать СБП-платёж — попробуйте позже или оплатите картой'),
+          })
+        } catch { setSbpErr('Не удалось запустить СБП-оплату') }
+      }, 60)
+    } catch (e) {
+      setToast({ text: (e as Error).message || 'Не удалось создать платёж', icon: 'cpu' })
+    } finally { setPaying(null) }
+  }
+  // пока модалка открыта — ждём зачисления (ResultURL) и закрываем с успехом
+  useEffect(() => {
+    if (!sbp) return
+    const started = balance
+    const iv = window.setInterval(async () => {
+      try {
+        const h = await getBillingHistory()
+        if (h.balance > started) {
+          syncBalance(h.balance); reload()
+          setToast({ text: `Оплата прошла! +${sbp.stars} ★ зачислено`, icon: 'sparkles' })
+          setSbp(null)
+        }
+      } catch { /* сеть — попробуем в следующий тик */ }
+    }, 4000)
+    return () => window.clearInterval(iv)
+  }, [sbp]) // eslint-disable-line
+
   return (
     <div className="min-h-screen text-white font-['Onest'] relative overflow-hidden" style={GRID_BG}>
       <motion.div animate={{ scale: [1, 1.15, 1], opacity: [0.5, 0.8, 0.5] }} transition={{ duration: 9, repeat: Infinity }} className="pointer-events-none absolute -top-24 left-[15%] w-[600px] h-[600px] rounded-full blur-[110px]" style={{ background: 'radial-gradient(circle, rgba(245,200,0,0.07), transparent 70%)' }} />
@@ -110,6 +166,10 @@ export default function Billing() {
                 className="mt-5 w-full flex items-center justify-center gap-2 rounded-xl py-3 font-['Unbounded'] font-bold text-sm transition-colors disabled:opacity-50"
                 style={{ background: p.popular ? ACCENT : 'rgba(255,255,255,0.06)', color: p.popular ? '#111' : '#fff', border: p.popular ? 'none' : '1px solid rgba(255,255,255,0.1)' }}>
                 {paying === p.id ? <Loader2 size={16} className="animate-spin" /> : <><CreditCard size={15} /> Купить</>}
+              </button>
+              <button onClick={() => paySbp({ packageId: p.id }, p.id)} disabled={paying !== null}
+                className="mt-2 w-full flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12.5px] font-semibold border border-white/10 text-white/70 hover:border-[#F5C800]/40 hover:text-[#F5C800] transition-colors disabled:opacity-50">
+                {paying === p.id + ':sbp' ? <Loader2 size={14} className="animate-spin" /> : <><QrCode size={14} /> Оплатить по СБП</>}
               </button>
             </motion.div>
           )) : [0, 1, 2].map((i) => (
@@ -150,10 +210,16 @@ export default function Billing() {
               <input type="number" min={sliderMin} value={custom} onChange={(e) => setCustom(Math.max(0, +e.target.value))} className="w-24 shrink-0 bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50 text-center font-semibold" />
               <span className="text-white/45 text-sm whitespace-nowrap">★ = <span className="text-white font-semibold tabular-nums">{fmtRub(custom * rate)}</span></span>
             </div>
-            <button onClick={() => buy({ stars: custom }, 'custom')} disabled={paying !== null || custom < sliderMin}
-              className="w-full sm:w-auto sm:ml-auto sm:min-w-[150px] shrink-0 flex items-center justify-center gap-2 bg-[#F5C800] text-[#111] font-['Unbounded'] font-bold text-sm px-5 py-3 rounded-xl disabled:opacity-40">
-              {paying === 'custom' ? <Loader2 size={16} className="animate-spin" /> : 'Пополнить'}
-            </button>
+            <div className="flex gap-2 w-full sm:w-auto sm:ml-auto shrink-0">
+              <button onClick={() => paySbp({ stars: custom }, 'custom')} disabled={paying !== null || custom < sliderMin}
+                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 border border-white/12 text-white/75 hover:border-[#F5C800]/40 hover:text-[#F5C800] font-semibold text-[13px] px-4 py-3 rounded-xl transition-colors disabled:opacity-40">
+                {paying === 'custom:sbp' ? <Loader2 size={15} className="animate-spin" /> : <><QrCode size={15} /> СБП</>}
+              </button>
+              <button onClick={() => buy({ stars: custom }, 'custom')} disabled={paying !== null || custom < sliderMin}
+                className="flex-1 sm:flex-none sm:min-w-[150px] flex items-center justify-center gap-2 bg-[#F5C800] text-[#111] font-['Unbounded'] font-bold text-sm px-5 py-3 rounded-xl disabled:opacity-40">
+                {paying === 'custom' ? <Loader2 size={16} className="animate-spin" /> : 'Пополнить'}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -264,6 +330,31 @@ export default function Billing() {
                   </>
                 )}
               </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── СБП-модалка: QR + ссылка в банк; закрывается сама после зачисления ── */}
+      <AnimatePresence>
+        {sbp && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[3200] flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setSbp(null)} />
+            <motion.div initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.97 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className="relative w-full max-w-sm rounded-3xl border border-white/[0.08] bg-[#1f1f1f] shadow-2xl p-6 text-center">
+              <button onClick={() => setSbp(null)} className="absolute top-4 right-4 w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.06] transition-colors"><X size={17} /></button>
+              <div className="flex items-center justify-center gap-2 font-['Unbounded'] font-bold text-lg"><QrCode size={19} className="text-[#F5C800]" /> Оплата по СБП</div>
+              <p className="text-[13px] text-white/50 mt-1.5">{sbp.stars} ★ · {fmtRub(sbp.rub)} — отсканируйте QR в приложении банка</p>
+              <div id="sbp-qr-container" className="mx-auto mt-4 w-[280px] min-h-[280px] rounded-2xl bg-white p-2 flex items-center justify-center">
+                {sbpErr ? null : <Loader2 size={22} className="animate-spin text-black/30" />}
+              </div>
+              {sbpErr && <p className="text-[12.5px] text-[#EF4444] mt-3">{sbpErr}</p>}
+              {sbpLink && (
+                <a href={sbpLink} target="_blank" rel="noreferrer" className="mt-4 w-full flex items-center justify-center gap-2 bg-[#F5C800] text-[#111] font-semibold text-sm py-3 rounded-xl">
+                  <ExternalLink size={15} /> Открыть приложение банка
+                </a>
+              )}
+              <p className="flex items-center justify-center gap-1.5 text-[11.5px] text-white/35 mt-4"><Loader2 size={11} className="animate-spin" /> Ждём оплату — звёзды зачислятся автоматически</p>
             </motion.div>
           </motion.div>
         )}
