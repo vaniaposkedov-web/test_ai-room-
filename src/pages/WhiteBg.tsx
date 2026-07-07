@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Scan, ImageUp, Image as ImageIcon, CheckCircle2, Eraser, Sun, Wand2, Layers, ChevronsLeftRight, Sparkles, Maximize2 } from 'lucide-react'
+import { Scan, ImageUp, Image as ImageIcon, CheckCircle2, Eraser, Sun, Wand2, Layers, Sparkles, Maximize2 } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, toolTotalCost } from '@/workspace/tools'
@@ -27,7 +27,6 @@ export default function WhiteBg() {
   const [quality, setQuality] = useState<Res>('2k')
   const [result, setResult] = useState<string | null>(null)
   const [genId, setGenId] = useState<string | null>(null)
-  const [slide, setSlide] = useState(50)
   const [zoom, setZoom] = useState<string | null>(null) // результат на полном экране с зумом
   const input = useRef<HTMLInputElement>(null)
   const loader = useLoader(MSGS)
@@ -43,7 +42,7 @@ export default function WhiteBg() {
     try { if (!hasAIKey() || !photo) throw new Error('NO'); out = await generateImage(prompt, [photo], { toolId: 'tool-6', stageId: 'generate', cost, toolName: tool.name, kind: 'image' }, { quality }) }
     catch { out = photo }
     finally {
-      loader.stop(); setResult(out); setSlide(50)
+      loader.stop(); setResult(out)
       if (out) setGenId(s.addGeneration({ toolId: 'tool-6', toolName: tool.name, kind: 'image', image: out, meta: { format, quality } }))
       setStep(2); s.setToast({ text: 'Фон удалён!', icon: 'sparkles' })
     }
@@ -97,15 +96,17 @@ export default function WhiteBg() {
 
           {step === 2 && (
             <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}>
-              <div className="text-center mb-7"><Badge icon={CheckCircle2}>ГОТОВО</Badge><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Фон удалён</h2><p className="text-white/50 text-sm mt-2">Двигайте слайдер, чтобы сравнить «до» и «после»</p></div>
-              {/* before / after compare */}
-              <div className="relative mx-auto max-w-[440px] rounded-2xl overflow-hidden select-none border border-white/[0.08]" style={{ aspectRatio: RATIO_CSS[format] }}
-                onPointerMove={(e) => { if (e.buttons !== 1) return; const r = e.currentTarget.getBoundingClientRect(); setSlide(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))) }}>
-                <div className="absolute inset-0 bg-white flex items-center justify-center p-5">{result ? <img src={result} alt="после" className="w-full h-full object-contain" /> : <ImageIcon size={28} className="text-black/20" />}<span className="absolute top-3 right-3 bg-[#F5C800] text-[#111] rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase">После</span></div>
-                <div className="absolute inset-0 overflow-hidden" style={{ width: `${slide}%` }}><div className="absolute inset-0 bg-[#2a2a2a] flex items-center justify-center p-5" style={{ width: '440px', maxWidth: '100vw' }}><img src={photo ?? result ?? ''} alt="до" className="w-full h-full object-contain" /></div><span className="absolute top-3 left-3 bg-black/60 rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase text-white">До</span></div>
-                <div className="absolute top-0 bottom-0 w-[2px] bg-[#F5C800] z-20 pointer-events-none" style={{ left: `${slide}%` }}><div className="absolute top-1/2 left-0 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#F5C800] shadow-xl flex items-center justify-center text-[#111]"><ChevronsLeftRight size={17} /></div></div>
-                {result && <button type="button" onClick={(e) => { e.stopPropagation(); setZoom(result) }} title="Открыть результат в полном размере" className="absolute bottom-3 right-3 z-30 flex items-center gap-1.5 bg-black/55 backdrop-blur-md text-white/85 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg hover:bg-black/70 transition-colors"><Maximize2 size={13} /> Открыть</button>}
-              </div>
+              <div className="text-center mb-7"><Badge icon={CheckCircle2}>ГОТОВО</Badge><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Фон удалён</h2><p className="text-white/50 text-sm mt-2">Готовое фото под стандарты маркетплейсов</p></div>
+              <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="group relative mx-auto max-w-[440px] rounded-2xl overflow-hidden border border-white/[0.08] bg-white" style={{ aspectRatio: RATIO_CSS[format] }}>
+                {result ? (
+                  <button type="button" onClick={() => setZoom(result)} className="block w-full h-full cursor-zoom-in p-5" title="Открыть в полном размере">
+                    <img src={result} alt="результат" className="w-full h-full object-contain" />
+                    <span className="absolute bottom-3 right-3 flex items-center gap-1.5 bg-black/55 backdrop-blur-md text-white/85 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"><Maximize2 size={13} /> Открыть</span>
+                  </button>
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center"><ImageIcon size={28} className="text-black/20" /></div>
+                )}
+              </motion.div>
               <RateRow rate={fbFlow.rate} onLike={fbFlow.like} onDislike={fbFlow.dislike} />
               <ResultActions onDownload={() => result && downloadImageAtRes(result, quality, `airoom-whitebg-${quality}.png`)} onShare={() => { navigator.clipboard?.writeText(location.href); s.setToast({ text: 'Ссылка скопирована', icon: 'link-2' }) }} onRetry={startOver} retryLabel="Обработать ещё" />
             </motion.div>
