@@ -32,7 +32,7 @@ export default function Billing() {
   const [payments, setPayments] = useState<Payment[]>([])
   const [payTotal, setPayTotal] = useState(0)
   const [payBusy, setPayBusy] = useState(false)
-  const [custom, setCustom] = useState(200)
+  const [custom, setCustom] = useState(300)
   const [paying, setPaying] = useState<string | null>(null) // id пакета или 'custom'
   const [toolInfo, setToolInfo] = useState<ToolDef | null>(null) // модалка «описание + этапы + цены»
 

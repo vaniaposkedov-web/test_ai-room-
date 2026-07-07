@@ -82,7 +82,7 @@ export const PACKAGES = [
   { id: 'studio', name: 'Студия', stars: 300, bonus: 30, hint: 'Для регулярных карточек', popular: true },
   { id: 'business', name: 'Бизнес', stars: 1000, bonus: 200, hint: 'Максимальная выгода для магазина' },
 ]
-const MIN_CUSTOM = 100
+const MIN_CUSTOM = 300 // минимальная оплата пользователя, ₽ (курс 1★ = 1₽)
 const MAX_CUSTOM = 100000
 
 export function registerBillingRoutes(app, { auth }) {
