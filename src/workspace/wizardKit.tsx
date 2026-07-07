@@ -36,6 +36,30 @@ export const variantCounts = (max: number, min = 1): number[] => {
 export const fileToDataUrl = (file: File, cb: (url: string) => void) => { const r = new FileReader(); r.onload = () => cb(r.result as string); r.readAsDataURL(file) }
 export const downloadUrl = (url: string, name: string) => { const a = document.createElement('a'); a.href = url; a.download = name; a.click() }
 
+/* Апскейл изображения под выбранное качество для СКАЧИВАНИЯ (нативно провайдер больше ~1.4K
+   не отдаёт). БЕЗ кропа и полей: соотношение сторон исходника сохраняется, длинная сторона
+   растягивается до целевой. Никогда не уменьшает (если исходник уже крупнее — отдаём как есть). */
+export const RES_PX: Record<Res, number> = { '1k': 1024, '2k': 2048, '4k': 3840 }
+export async function upscaleToRes(dataUrl: string, res: Res): Promise<string> {
+  const target = RES_PX[res] ?? 2048
+  const img = new Image()
+  await new Promise<void>((ok, err) => { img.onload = () => ok(); img.onerror = () => err(new Error('img')); img.src = dataUrl })
+  const long = Math.max(img.width, img.height)
+  if (!long || long >= target) return dataUrl // не уменьшаем — качество не режем
+  const k = target / long
+  const W = Math.round(img.width * k), H = Math.round(img.height * k)
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const ctx = cv.getContext('2d')!; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, 0, 0, W, H)
+  return cv.toDataURL('image/png')
+}
+/* скачать изображение с апскейлом под качество; при сбое — оригинал без изменений */
+export async function downloadImageAtRes(url: string, res: Res, name: string): Promise<void> {
+  let out = url
+  try { out = await upscaleToRes(url, res) } catch { /* отдаём как есть */ }
+  downloadUrl(out, name)
+}
+
 /* фоновые свечения */
 export function Glow() {
   return (

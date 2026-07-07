@@ -9,7 +9,7 @@ import {
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, buildSystem, toolStages, formatPhrase, fillGenPrompt } from '@/workspace/tools'
-import { FormatPicker, QualityPicker, LangPicker, etaProgress } from '@/workspace/wizardKit'
+import { FormatPicker, QualityPicker, LangPicker, etaProgress, upscaleToRes } from '@/workspace/wizardKit'
 import { detectGeneral, analyzeDetailed, infographicIdea, generateImage, generateText, analyzeReference, suggestVariantOptions, hasAIKey, langClause, type Lang } from '@/lib/ai'
 import GenLoader from '@/workspace/GenLoader'
 import StudioToast from '@/workspace/StudioToast'
@@ -100,21 +100,6 @@ async function downscaleImage(dataUrl: string, maxLong = 1600): Promise<string> 
     ctx.drawImage(img, 0, 0, W, H)
     return cv.toDataURL('image/jpeg', 0.9)
   } catch { return dataUrl }
-}
-
-/* Апскейл итогового изображения до выбранного разрешения для скачивания
-   (нативно провайдер >~1.4K не отдаёт — увеличиваем качественным ресайзом до нужных пикселей). */
-async function upscaleTo(dataUrl: string, format: Format, res: string): Promise<string> {
-  const long = RESPX[res] ?? 2048; const ratio = RATIO[format] ?? 1
-  let W: number, H: number
-  if (ratio < 1) { H = long; W = Math.round(H * ratio) } else { W = long; H = Math.round(W / ratio) }
-  const img = new Image()
-  await new Promise<void>((resolve, reject) => { img.onload = () => resolve(); img.onerror = () => reject(new Error('img')); img.src = dataUrl })
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H
-  const ctx = cv.getContext('2d')!; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'
-  const r = Math.max(W / img.width, H / img.height); const dw = img.width * r, dh = img.height * r
-  ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh)
-  return cv.toDataURL('image/png')
 }
 
 export default function Infographics() {
@@ -313,7 +298,7 @@ export default function Infographics() {
   const download = async () => {
     if (!s.resultImage) return
     let url = s.resultImage
-    try { url = await upscaleTo(s.resultImage, s.format, s.resolution) } catch { /* отдаём как есть */ }
+    try { url = await upscaleToRes(s.resultImage, s.resolution) } catch { /* отдаём как есть */ }
     const a = document.createElement('a'); a.href = url; a.download = `airoom-card-${s.resolution}.png`; a.click()
   }
 

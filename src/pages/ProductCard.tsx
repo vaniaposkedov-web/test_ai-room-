@@ -10,7 +10,7 @@ import {
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, toolStages, fillGenPrompt, formatPhrase } from '@/workspace/tools'
-import { FormatPicker, QualityPicker, CountPicker, LangPicker, ResetButton, etaProgress } from '@/workspace/wizardKit'
+import { FormatPicker, QualityPicker, CountPicker, LangPicker, ResetButton, etaProgress, downloadImageAtRes } from '@/workspace/wizardKit'
 import {
   analyzeProductCard, analyzeDetailed, generateSeo, regenerateDescription, generateImage, analyzeReference, suggestVariantOptions, hasAIKey,
   maxVariantsForTool, langLabel, type ProductSpec, type SeoText, type CardAngleCheck, type Lang,
@@ -433,7 +433,9 @@ export default function ProductCard() {
 
   const copy = (text: string, msg = 'Скопировано!') => { navigator.clipboard?.writeText(text); s.setToast({ text: msg, icon: 'copy' }) }
   const copyAll = () => copy(`НАЗВАНИЕ:\n${seo.title}\n\nКОРОТКОЕ ОПИСАНИЕ:\n${seo.short}\n\nПОЛНОЕ ОПИСАНИЕ:\n${seo.full}`, 'Весь SEO-пакет скопирован!')
-  const download = (url: string, name: string) => { const a = document.createElement('a'); a.href = url; a.download = name; a.click() }
+  /* скачивание с апскейлом под выбранное качество (фото — photoQuality, обложки — coverQuality);
+     без кропа, исходник крупнее цели не уменьшается */
+  const download = (url: string, name: string, res: Res = photoQuality) => { downloadImageAtRes(url, res, name) }
 
   const startOver = () => {
     setStep(1); setFront(null); setBack(null); setExtras([]); resetRef(); setDetecting(false); resetAnalysis()
@@ -810,7 +812,7 @@ export default function ProductCard() {
                     ))}
                   </div>
                   <div className="flex flex-wrap gap-3 mt-4">
-                    <button onClick={() => resultCovers.forEach((u, i) => download(u, `airoom-cover-${i + 1}.png`))} className="flex items-center gap-2 bg-[#F5C800] text-[#111] font-semibold text-sm px-5 py-3 rounded-xl hover:bg-[#e0b400] transition-colors"><Download size={16} /> Скачать обложки</button>
+                    <button onClick={() => resultCovers.forEach((u, i) => download(u, `airoom-cover-${i + 1}.png`, coverQuality))} className="flex items-center gap-2 bg-[#F5C800] text-[#111] font-semibold text-sm px-5 py-3 rounded-xl hover:bg-[#e0b400] transition-colors"><Download size={16} /> Скачать обложки</button>
                     <RateRow label="Дизайн обложек:" value={coverRate} onUp={() => like('cover')} onDown={() => openFeedback('cover')} />
                   </div>
                 </div>
