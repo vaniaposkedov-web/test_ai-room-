@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Scan, ImageUp, Image as ImageIcon, CheckCircle2, Eraser, Sun, Wand2, Layers, Sparkles, Maximize2 } from 'lucide-react'
+import { Scan, ImageUp, Image as ImageIcon, Eraser, Sun, Wand2, Layers, Sparkles, Maximize2 } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, toolTotalCost } from '@/workspace/tools'
@@ -96,7 +96,7 @@ export default function WhiteBg() {
 
           {step === 2 && (
             <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}>
-              <div className="text-center mb-7"><Badge icon={CheckCircle2}>ГОТОВО</Badge><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Фон удалён</h2><p className="text-white/50 text-sm mt-2">Готовое фото под стандарты маркетплейсов</p></div>
+              <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Фон удалён</h2><p className="text-white/50 text-sm mt-2">Готовое фото под стандарты маркетплейсов</p></div>
               <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="group relative mx-auto max-w-[440px] rounded-2xl overflow-hidden border border-white/[0.08] bg-white" style={{ aspectRatio: RATIO_CSS[format] }}>
                 {result ? (
                   <button type="button" onClick={() => setZoom(result)} className="block w-full h-full cursor-zoom-in p-5" title="Открыть в полном размере">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Clapperboard, Film, ImageUp, CheckCircle2, Wand2, Shirt, Sparkles, Clock } from 'lucide-react'
+import { Clapperboard, Film, ImageUp, Wand2, Shirt, Sparkles, Clock } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, toolTotalCost } from '@/workspace/tools'
@@ -133,7 +133,7 @@ export default function VideoAnimation() {
 
           {step === 2 && (
             <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}>
-              <div className="text-center mb-7"><Badge icon={CheckCircle2}>ГОТОВО</Badge><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Видео готово</h2><p className="text-white/50 text-sm mt-2">{duration} секунд · {format}</p></div>
+              <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Видео готово</h2><p className="text-white/50 text-sm mt-2">{duration} секунд · {format}</p></div>
               <div className="relative mx-auto max-w-[360px] rounded-2xl overflow-hidden border border-white/[0.08] bg-black" style={{ aspectRatio: RATIO_CSS[format] }}>
                 {result && <video key={result} src={result} controls autoPlay muted loop playsInline className="w-full h-full object-cover" />}
                 <span className="absolute top-3 left-3 z-10 flex items-center gap-1.5 rounded-lg bg-black/50 px-2.5 py-1 text-[10px] tracking-wider text-[#F5C800] pointer-events-none"><Film size={11} /> AI VIDEO</span>

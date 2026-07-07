@@ -294,7 +294,7 @@ export default function BackgroundSwap() {
             {/* ───────── ШАГ 3 — результат ───────── */}
             {step === 3 && (
               <motion.div key="s3" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-                <div className="text-center mb-7"><Badge icon={CheckCircle2}>ГОТОВО</Badge><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Товар на вашем фоне</h2></div>
+                <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Товар на вашем фоне</h2></div>
 
                 <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative mx-auto rounded-2xl overflow-hidden border border-white/[0.08] bg-[#242424] shadow-2xl" style={{ maxWidth: 460, aspectRatio: RATIO_CSS[format] }}>
                   <div className="absolute top-3.5 left-3.5 z-10 flex items-center gap-1.5 rounded-lg bg-[#F5C800]/15 border border-[#F5C800]/25 px-2.5 py-1 text-[10px] tracking-wider text-[#F5C800] font-medium"><Sparkles size={11} /> AI STUDIO</div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { PenTool, Image as ImageIcon, Sparkles, X, Plus, Maximize2, CheckCircle2, Palette, Check, Pipette } from 'lucide-react'
+import { PenTool, Image as ImageIcon, Sparkles, X, Plus, Maximize2, Palette, Check, Pipette } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, toolTotalCost } from '@/workspace/tools'
@@ -286,7 +286,7 @@ export default function LogoCreation() {
 
           {step === 2 && (
             <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}>
-              <div className="text-center mb-7"><Badge icon={CheckCircle2}>ГОТОВО</Badge><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Концепции логотипа</h2><p className="text-white/50 text-sm mt-2">Выберите вариант и скачайте</p></div>
+              <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Концепции логотипа</h2><p className="text-white/50 text-sm mt-2">Выберите вариант и скачайте</p></div>
               {results.length ? (
                 <div className="grid grid-cols-2 gap-3">
                   {results.map((r, i) => (

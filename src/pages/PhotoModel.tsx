@@ -373,7 +373,7 @@ export default function PhotoModel() {
             {/* ───────── ШАГ 3 ───────── */}
             {step === 3 && (
               <motion.div key="s3" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-                <div className="text-center mb-7"><Badge icon={CheckCircle2}>ГОТОВО</Badge>
+                <div className="text-center mb-7">
                   <h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Ваша фотосессия готова</h2>
                   {spent > 0 && <p className="text-white/50 text-[13px] mt-2.5 inline-flex items-center justify-center gap-1.5">Списано: <span className="text-[#F5C800] font-bold font-['Unbounded']">{spent} ★</span></p>}
                 </div>

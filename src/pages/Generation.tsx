@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Sparkles, Image as ImageIcon, Wand2, X, Plus, Camera, Building2, Leaf, Moon, Gift, Maximize2, CheckCircle2 } from 'lucide-react'
+import { Sparkles, Image as ImageIcon, Wand2, X, Plus, Camera, Building2, Leaf, Moon, Gift, Maximize2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
@@ -121,7 +121,7 @@ export default function Generation() {
 
           {step === 2 && (
             <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}>
-              <div className="text-center mb-7"><Badge icon={CheckCircle2}>ГОТОВО</Badge><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">{results.length > 1 ? `${results.length} варианта готовы` : 'Изображение готово'}</h2><p className="text-white/50 text-sm mt-2">Нажмите на изображение, чтобы увеличить</p></div>
+              <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">{results.length > 1 ? `${results.length} варианта готовы` : 'Изображение готово'}</h2><p className="text-white/50 text-sm mt-2">Нажмите на изображение, чтобы увеличить</p></div>
               <div className={`grid gap-3 ${results.length > 1 ? 'grid-cols-2' : 'grid-cols-1 max-w-[440px] mx-auto'}`}>
                 {results.map((r, i) => (
                   <motion.button key={i} initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.08 }} onClick={() => setZoom(r)} className="group relative rounded-2xl overflow-hidden border border-white/[0.08] bg-[#242424]" style={{ aspectRatio: RATIO_CSS[format] }}>

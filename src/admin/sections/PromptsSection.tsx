@@ -442,6 +442,9 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                           <Field label="Модель анализа (запрос №1)"><ModelSelect kind="vision" value={settings.stages['refanalysis']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('refanalysis', { model: v })} /></Field>
                           <Field label="Промт «Анализ»"><textarea value={settings.promptOverrides[`${t.id}:refanalysis`] || analysisPromptDefault(t.id)} onChange={(e) => set({ promptOverrides: { ...settings.promptOverrides, [`${t.id}:refanalysis`]: e.target.value } })} rows={10} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
                           <Field label="Модель генерации (запрос №2)"><ModelSelect kind={genKind} value={settings.toolModels[t.id] || ''} fallback={fallbackModel} onChange={(v) => set({ toolModels: { ...settings.toolModels, [t.id]: v } })} /></Field>
+                          {surface.templateFallback && (
+                            <Field label="Шаблон промпта генерации (если референса нет)"><textarea value={settings.promptOverrides[t.id] ?? t.defaultTemplate} onChange={(e) => set({ promptOverrides: { ...settings.promptOverrides, [t.id]: e.target.value } })} rows={4} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
+                          )}
                         </>
                       ) : (
                         <>
@@ -517,6 +520,12 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                   ['{format}', 'формат кадра словами, например «1:1 (строго квадратный кадр)» — из селектора «Формат»'],
                   ['{resolution}', 'качество из селектора: 1K / 2K / 4K'],
                 ]
+                // плейсхолдеры «Фото-эффектов» (tool-8): эффект пользователя + настройки кадра
+                const T8_PH: [string, string][] = [
+                  ['{text}', 'эффект: выбранный пресет + свои слова пользователя (через «; »). {tagline} и {wishes} — синонимы'],
+                  ['{format}', 'формат кадра словами, например «1:1 (строго квадратный кадр)» — из селектора «Формат»'],
+                  ['{resolution}', 'качество из селектора: 1K / 2K / 4K'],
+                ]
                 return (
                   <div className="mt-3 space-y-4 text-[12.5px]">
                     {surface.promptFromAnalysis ? (
@@ -528,15 +537,23 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                             <Pill tone="neutral">ответ = промт генерации</Pill><ArrowRight size={12} className="text-white/30" />
                             <Pill tone="yellow">{t.id === 'tool-7' ? 'Запрос №2: готовый промт (без фото)' : 'Запрос №2: промт + Photo 1 (товар)'}</Pill>
                           </div>
+                          {surface.templateFallback && (
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                              <Pill tone="neutral">Референса нет → один запрос: шаблон + данные ({'{text}'})</Pill><ArrowRight size={12} className="text-white/30" />
+                              <Pill tone="yellow">+ Photo 1 (товар)</Pill>
+                            </div>
+                          )}
                           <p className="text-[11.5px] text-white/40 mt-2">{t.id === 'tool-7'
                             ? 'Референсы уходят только в запрос №1 (первый — главный по стилю). Генерация идёт с нуля по готовому промту — изображения к запросу №2 не прикладываются.'
-                            : 'В каждом запросе одно фото — Photo 1: в запросе №1 это референс, в запросе №2 это фото товара. Фото референса в генерацию не уходит. Если референс не загружен — запрос №1 выполняется без него (промт «Анализ» должен предусмотреть этот случай).'}</p>
+                            : surface.templateFallback
+                              ? 'С референсом работает связка из двух запросов (стиль берётся с референса, фото референса в генерацию не уходит). Без референса — обычная генерация по шаблону: выбранный эффект и свои слова пользователя подставляются в {text}.'
+                              : 'В каждом запросе одно фото — Photo 1: в запросе №1 это референс, в запросе №2 это фото товара. Фото референса в генерацию не уходит. Если референс не загружен — запрос №1 выполняется без него (промт «Анализ» должен предусмотреть этот случай).'}</p>
                         </div>
                         <div>
                           <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Плейсхолдеры — что это и что подставится</div>
                           <p className="text-[12px] text-white/55 mb-2">Плейсхолдер — слово в фигурных скобках внутри промта. Перед отправкой нейросети система заменяет его реальными данными пользователя. Пример: {t.id === 'tool-7' ? <>«сцена: {'{text}'}» превратится в «сцена: часы на мраморе с золотыми бликами»</> : <>«Сделай карточку для {'{type}'}» превратится в «Сделай карточку для крем для рук»</>}.</p>
                           <div className="rounded-lg border border-white/10 overflow-hidden">
-                            {(t.id === 'tool-7' ? T7_PH : T1_PH).map(([k, v]) => (
+                            {(t.id === 'tool-7' ? T7_PH : t.id === 'tool-8' ? T8_PH : T1_PH).map(([k, v]) => (
                               <div key={k} className="grid grid-cols-[110px_1fr] gap-2 px-3 py-1.5 border-b border-white/[0.06] last:border-0">
                                 <span className="font-mono text-[#F5C800]">{k}</span><span className="text-white/65">{v}</span>
                               </div>
@@ -646,7 +663,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                 /* список гайдов = ровно этапы активного инструмента, в порядке пайплайна */
                 const keys: string[] = [...surface.stages]
                 if (surface.refAnalysis) keys.push(surface.promptFromAnalysis ? 'refprompt' : 'refanalysis')
-                if (surface.gen === 'image' && !surface.promptFromAnalysis) keys.push(t.id === 'tool-3' ? 'gen-tryon' : 'gen-image')
+                if (surface.gen === 'image' && (!surface.promptFromAnalysis || surface.templateFallback)) keys.push(t.id === 'tool-3' ? 'gen-tryon' : 'gen-image')
                 if (surface.gen === 'video') keys.push('gen-video')
                 const guides = keys.map((k) => ({ k, g: STAGE_GUIDE[k] })).filter((x) => x.g)
                 return (

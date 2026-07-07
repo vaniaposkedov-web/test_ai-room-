@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Wand2, Image as ImageIcon, ImageUp, ImagePlus, CheckCircle2, Sun, Zap, Camera, Sunset, Moon, CloudFog, Sparkles } from 'lucide-react'
+import { Wand2, Image as ImageIcon, ImageUp, ImagePlus, Sun, Zap, Camera, Sunset, Moon, CloudFog, Sparkles } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
-import { getTool, buildPrompt, toolTotalCost } from '@/workspace/tools'
+import { getTool, buildPrompt, toolTotalCost, fillGenPrompt, formatPhrase } from '@/workspace/tools'
 import { generateImage, analyzeReference, hasAIKey } from '@/lib/ai'
 import StudioToast from '@/workspace/StudioToast'
 import { ZoomableImage } from '@/workspace/ImageZoom'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, QualityPicker, SettingsGroup, GenerateButton, ResetButton,
-  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, fileToDataUrl, downloadUrl,
+  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, fileToDataUrl, downloadImageAtRes,
   RATIO_CSS, FeedbackModal, type Res, type Feedback,
 } from '@/workspace/wizardKit'
 
@@ -47,22 +47,21 @@ export default function PhotoEffects() {
   const run = async (fb?: Feedback) => {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
     loader.start('Применяем эффект…', 16)
-    // референс задаёт стиль целиком (2 запроса: анализ → генерация БЕЗ фото референса);
-    // без референса — необязательный пресет и/или свой промт-эффект
-    let effClause = ''
+    // С референсом — два запроса, как у Инфографики: №1 промт «Анализ» + Photo 1 (референс) →
+    // готовый промт обработки; №2 этот промт + Photo 1 (фото товара). Без референса — один
+    // запрос по шаблону: выбранный эффект и свои слова подставляются в {text}.
+    const effText = [EFFECTS.find((e) => e.id === effect)?.prompt, custom.trim()].filter(Boolean).join('; ')
+    let basePrompt = ''
     if (refImage) {
-      try {
-        const brief = await analyzeReference(refImage, 'tool-8')
-        if (brief) effClause = ` Обработай фото строго в стиле по этому описанию референса: ${brief}`
-      } catch { /* анализ не критичен — генерим без брифа */ }
-    } else {
-      const parts = [EFFECTS.find((e) => e.id === effect)?.prompt, custom.trim()].filter(Boolean)
-      if (parts.length) effClause = ` Эффект: ${parts.join('; ')}.`
+      try { basePrompt = await analyzeReference(refImage, 'tool-8', undefined, { guard: false }) }
+      catch { /* анализ не удался — обработаем по шаблону */ }
     }
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
-    const prompt = buildPrompt('tool-8', { type: '', category: '', specs: [], text: '', format, styleMode: 'inspire', hasRef: false }) + effClause + ' Товар остаётся чётким и узнаваемым.' + fbc
+    const prompt = basePrompt
+      ? fillGenPrompt(basePrompt, { type: '', category: '', specs: '', advantages: '', wishes: effText, format: `${format} (${formatPhrase(format)})`, resolution: quality.toUpperCase(), lang: 'Russian (русский)', color: '' }) + fbc
+      : buildPrompt('tool-8', { type: '', category: '', specs: [], text: effText, format, styleMode: 'inspire', hasRef: false }) + fbc
     let out: string | null = null
-    try { if (!hasAIKey() || !photo) throw new Error('NO'); out = await generateImage(prompt, [photo], { toolId: 'tool-8', stageId: 'generate', cost, toolName: tool.name, kind: 'image' }) }
+    try { if (!hasAIKey() || !photo) throw new Error('NO'); out = await generateImage(prompt, [photo], { toolId: 'tool-8', stageId: 'generate', cost, toolName: tool.name, kind: 'image' }, { quality }) }
     catch { out = photo }
     finally {
       loader.stop(); setResult(out)
@@ -141,13 +140,13 @@ export default function PhotoEffects() {
 
           {step === 2 && (
             <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}>
-              <div className="text-center mb-7"><Badge icon={CheckCircle2}>ГОТОВО</Badge><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Эффект применён</h2></div>
+              <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">Эффект применён</h2></div>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative mx-auto max-w-[440px] rounded-2xl overflow-hidden border border-white/[0.08] bg-[#242424]" style={{ aspectRatio: RATIO_CSS[format] }}>
                 <span className="absolute top-3 left-3 z-10 flex items-center gap-1.5 rounded-lg bg-[#F5C800]/15 border border-[#F5C800]/25 px-2.5 py-1 text-[10px] tracking-wider text-[#F5C800]"><Sparkles size={11} /> AI STUDIO</span>
                 {result ? <ZoomableImage src={result} alt="Фото с эффектом" /> : <div className="w-full h-full flex items-center justify-center text-white/30"><ImageIcon size={28} /></div>}
               </motion.div>
               <RateRow rate={fbFlow.rate} onLike={fbFlow.like} onDislike={fbFlow.dislike} />
-              <ResultActions onDownload={() => result && downloadUrl(result, 'airoom-effect.png')} onShare={() => { navigator.clipboard?.writeText(location.href); s.setToast({ text: 'Ссылка скопирована', icon: 'link-2' }) }} onRetry={startOver} />
+              <ResultActions onDownload={() => result && downloadImageAtRes(result, quality, `airoom-effect-${quality}.png`)} onShare={() => { navigator.clipboard?.writeText(location.href); s.setToast({ text: 'Ссылка скопирована', icon: 'link-2' }) }} onRetry={startOver} />
             </motion.div>
           )}
         </div>

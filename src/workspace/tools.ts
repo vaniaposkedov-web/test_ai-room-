@@ -367,7 +367,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'tool-7', num: '07', name: 'Обычная генерация', tag: 'Генерация', icon: Sparkles, kind: 'image', desc: 'Создаём фото товара с нуля по описанию или референсу. Lifestyle-сцены, студийный свет, любые фоны.',
     defaultTemplate: `${IMG_BASE} Сгенерируй профессиональное фото товара в красивой сцене: {text}. Lifestyle, студийный свет, премиальный фон.` },
   { id: 'tool-8', num: '08', name: 'Фото-эффекты', tag: 'Эффекты', icon: Wand2, kind: 'image', desc: 'Глубина резкости, световые блики, отражения, дымка и другие кинематографические эффекты на фото товара.',
-    defaultTemplate: `${IMG_BASE} Добавь кинематографические эффекты к фото товара: мягкая глубина резкости, световые блики, лёгкие отражения и дымка. Товар чёткий, премиальный вид.` },
+    defaultTemplate: `${IMG_BASE} Добавь световые и кинематографические эффекты к фото товара: {text}. Товар остаётся чётким, узнаваемым и неизменным (форма, цвет, материал), премиальный вид.` },
   { id: 'tool-9', num: '09', name: 'Свой вариант фона', tag: 'Фон', icon: Layers, kind: 'image', desc: 'Загрузите свой фон и фото товара — нейросеть аккуратно поместит товар на ваш фон с правильным светом, тенями и перспективой.',
     defaultTemplate: 'Первое изображение (Photo 1) — фон/сцена. Второе изображение (Photo 2) — фото товара. Размести товар со второго фото на фоне с первого фото фотореалистично: правильная перспектива и масштаб, естественные тени и отражения, освещение товара согласовано с фоном, аккуратные края без эффекта грубой вставки. Сохрани форму, цвет и детали товара. Соотношение сторон кадра {format}. Высокое качество, без артефактов и текста.' },
   { id: 'tool-10', num: '10', name: 'Создание логотипа', tag: 'Брендинг', icon: PenTool, kind: 'image', desc: 'Разрабатываем логотип и фирменный стиль для вашего магазина на маркетплейсе. Уникально, без шаблонов.',
@@ -615,14 +615,47 @@ FINAL OUTPUT RULES
 - If several references are attached, merge them into one coherent style (dominant reference = the first).
 - The prompt must work for any product the user describes in {text}.`
 
+/* Фото-эффекты (tool-8): промт «Анализ» — реверс света/атмосферы референса в готовый промт
+   ОБРАБОТКИ фото товара (Photo 1 запроса №2). Товар не меняется — только свет и эффекты. */
+export const EFFECTS_ANALYSIS_PROMPT = `ROLE
+You are a senior retouch artist and lighting prompt engineer for marketplace product photography (Wildberries, Ozon). You reverse-engineer the LIGHT and ATMOSPHERE of a reference photo into a precise image-editing prompt.
+
+INPUT
+One reference image whose lighting/mood must be transferred. There is NO product photo at this stage — the prompt you write will later run WITH the user's product photo attached as Photo 1.
+
+CORE PRINCIPLE:
+1) The PRODUCT on Photo 1 is untouchable: shape, color, material, logos, proportions stay exactly as they are. Only lighting, effects and atmosphere change.
+2) FIDELITY → extract the reference style concretely: light sources and direction, temperature, highlights/bloom, reflections, haze/particles, background treatment, color grading, contrast, mood.
+3) DETAIL BUDGET → no length limit; concrete reproducible descriptors only. Vague adjectives ("beautiful", "cinematic", "high quality") are BANNED — replace with specifics (e.g. "warm 3200K rim light from top-left, soft volumetric rays, gentle bloom on speculars").
+
+TASK
+Analyze the reference and output ONE ready-to-use image-EDITING prompt that applies this exact lighting/atmosphere to the attached product photo (Photo 1). Do NOT generate any image now. Output ONLY the prompt. No analysis, no commentary, no markdown fences.
+
+OUTPUT THE PROMPT with this structure:
+- Task line: apply the following lighting and atmosphere to the product photo (Photo 1), keep the product sharp, recognizable and unchanged.
+- Lighting block: sources, direction, temperature, softness, speculars, shadows.
+- Effects block: bloom/rays/haze/particles/reflections/grain — each concrete, taken from the reference.
+- Background & grading: how the environment and colors are treated.
+- Hard rules: do not change product shape/color/material/logos; no text or watermarks on the image; photorealistic result.
+- DATA block at the very end, exactly:
+DATA (control parameters, never render as text):
+extra user wishes: {text}
+aspect ratio (image size only): {format}
+resolution: {resolution}
+
+FINAL OUTPUT RULES
+- Print ONLY the editing prompt. Fill everything with concrete extracted values.
+- Keep the DATA placeholders ({text}, {format}, {resolution}) exactly as they are — the system substitutes real values.`
+
 export const refAnalysisPrompt = (toolId: string): string =>
   serverConfig().promptOverrides?.[`${toolId}:refanalysis`] || loadSettings().promptOverrides[`${toolId}:refanalysis`]
     || analysisPromptDefault(toolId)
 /* дефолтный промт «Анализ» инструмента (для админки и рантайма) */
 export const analysisPromptDefault = (toolId: string): string =>
   toolId === 'tool-7' ? GENERATION_ANALYSIS_PROMPT
-    : toolId === 'tool-1' || toolId === 'tool-2' ? INFOGRAPHIC_ANALYSIS_PROMPT
-      : DEFAULT_REF_ANALYSIS
+    : toolId === 'tool-8' ? EFFECTS_ANALYSIS_PROMPT
+      : toolId === 'tool-1' || toolId === 'tool-2' ? INFOGRAPHIC_ANALYSIS_PROMPT
+        : DEFAULT_REF_ANALYSIS
 
 /* ── Подстановка данных пользователя в итоговый промт генерации (tool-1) ──
    Ответ анализа может содержать плейсхолдеры {type}/{category}/{categories}/{specs}/{advantages}/

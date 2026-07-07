@@ -32,6 +32,7 @@ export interface PromptSurface {
   promptFromAnalysis?: boolean              // tool-1: ответ промта «Анализ» = ГОТОВЫЙ промт генерации
                                             // (2 запроса: анализ+референс → промт; промт+фото товара → картинка); шаблон генерации не используется
   ph?: string[]                             // плейсхолдеры, реально доступные шаблону этого инструмента (пусто = все из справочника)
+  templateFallback?: boolean                // tool-8: с референсом — промт из анализа, без референса — шаблон с плейсхолдерами
 }
 
 /* Число полей = число реальных этапов инструмента:
@@ -45,7 +46,7 @@ export const TOOL_SURFACE: Record<string, PromptSurface> = {
   'tool-5': { stages: [], gen: 'video' },                 // 1 этап: генерация видео
   'tool-6': { stages: [], gen: 'image', ph: ['type', 'format'] }, // 1 этап: генерация по шаблону (анализа нет — {type} = «товар»)
   'tool-7': { stages: [], gen: 'image', refAnalysis: true, promptFromAnalysis: true }, // 2 запроса: анализ референсов → готовый промт → генерация с нуля (без фото)
-  'tool-8': { stages: [], gen: 'image', refAnalysis: true }, // генерация + «Анализ» референса
+  'tool-8': { stages: [], gen: 'image', refAnalysis: true, promptFromAnalysis: true, templateFallback: true, ph: ['text', 'format'] }, // реф есть → 2 запроса; нет → шаблон с {text}
   'tool-9': { stages: ['detect'], gen: 'image' },         // 2 этапа: анализ + генерация
   'tool-10': { stages: [], gen: 'image', directRefs: true }, // 1 этап: генерация (референсы — прямыми фото)
 }

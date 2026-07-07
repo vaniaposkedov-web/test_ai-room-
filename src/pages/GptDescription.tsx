@@ -247,7 +247,7 @@ export default function GptDescription() {
 
           {step === 2 && seo && (
             <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}>
-              <div className="text-center mb-7"><Badge icon={CheckCircle2}>ГОТОВО</Badge><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">SEO-описание готово</h2><p className="text-white/50 text-sm mt-2">Можно отредактировать прямо здесь и скопировать в карточку WB или Ozon</p></div>
+              <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl mt-4">SEO-описание готово</h2><p className="text-white/50 text-sm mt-2">Можно отредактировать прямо здесь и скопировать в карточку WB или Ozon</p></div>
               <div className="space-y-4">
                 <SeoCard title="SEO Название товара" hint="Оптимизировано для поиска на маркетплейсах" value={title} onChange={setTitle} rows={2} limit={110} />
                 <SeoCard title="Короткое описание" hint="Выводится в карточке над характеристиками" value={short} onChange={setShort} rows={3} limit={250} />
