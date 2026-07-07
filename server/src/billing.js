@@ -102,34 +102,6 @@ export function registerBillingRoutes(app, { auth }) {
     }
   })
 
-  /* СБП напрямую (Robokassa.pay.startOp) — обход платёжной формы, которая отбивает СБП.
-     Отдаёт клиенту параметры и подпись для startOp; Пароль #1 не покидает сервер.
-     Подпись — от СЫРОЙ JSON-строки receipt: MD5(login:outSum:invId:receipt:пароль1)
-     (проверено живым вызовом CreatePaymentView: error=null, инвойс создаётся). */
-  app.post('/api/billing/topup-sbp', async (req, reply) => {
-    const user = auth(req)
-    if (!user) return reply.code(401).send({ error: 'UNAUTHORIZED' })
-    if (!roboConfigured()) return reply.code(503).send({ error: 'SBP_UNAVAILABLE', message: 'Оплата по СБП временно недоступна' })
-    const rate = cfgRate()
-    const list = cfgPlans() || PACKAGES
-    const pkg = list.find((p) => p.id === req.body?.packageId)
-    const stars = pkg ? pkg.stars : Math.round(Number(req.body?.stars))
-    if (!Number.isFinite(stars) || stars < MIN_CUSTOM || stars > MAX_CUSTOM)
-      return reply.code(400).send({ error: 'BAD_AMOUNT', message: `Количество звёзд: от ${MIN_CUSTOM} до ${MAX_CUSTOM}` })
-    const bonus = pkg?.bonus ?? 0
-    const credit = stars + bonus
-    const rub = pkg && pkg.rub > 0 ? pkg.rub : Math.round(stars * rate)
-    const description = `AIROOM: ${stars} звёзд${bonus ? ` + бонус ${bonus}` : ''}`
-    const info = insertPaymentPurpose.run(user.id, credit, rub, 'Robokassa', 'Ожидание', null, null, Date.now())
-    const invId = Number(info.lastInsertRowid)
-    const outSum = Number(rub).toFixed(2)
-    const receiptObj = { items: [{ name: description.slice(0, 120), quantity: 1, sum: Number(rub), payment_method: 'full_payment', payment_object: 'service', tax: ROBO_VAT }] }
-    if (ROBO_SNO) receiptObj.sno = ROBO_SNO
-    const receipt = JSON.stringify(receiptObj)
-    const signature = md5([ROBO_LOGIN, outSum, String(invId), receipt, ROBO_PASS1].join(':'))
-    return { merchantLogin: ROBO_LOGIN, outSum, invId, receipt, signature, email: user.email || '', stars: credit, rub }
-  })
-
   /* пополнение: пакет по id или произвольное количество звёзд */
   app.post('/api/billing/topup', async (req, reply) => {
     const user = auth(req)

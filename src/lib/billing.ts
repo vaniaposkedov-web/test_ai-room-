@@ -27,12 +27,6 @@ export async function topup(args: { packageId?: string; stars?: number }) {
   return r
 }
 
-/** Параметры для оплаты по СБП через Robokassa.pay.startOp (QR прямо на сайте).
-    Подпись считает сервер; зачисление — после ResultURL, как у обычного платежа. */
-export interface SbpParams { merchantLogin: string; outSum: string; invId: number; receipt: string; signature: string; email: string; stars: number; rub: number }
-export const topupSbp = (args: { packageId?: string; stars?: number }) =>
-  api<SbpParams>('/billing/topup-sbp', { method: 'POST', body: JSON.stringify(args) })
-
 /** Списание звёзд за генерацию. true = успех (баланс обновлён), false = недостаточно средств.
     Для неавторизованных (демо) — локальное списание. */
 export async function spendStars(cost: number, meta: { toolId: string; toolName: string; kind: 'image' | 'text' }): Promise<boolean> {
