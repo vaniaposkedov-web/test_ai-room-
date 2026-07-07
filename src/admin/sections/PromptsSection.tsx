@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { RotateCcw, Wand2, Eye, FileText, Star, Image as ImageIcon, CloudUpload, CloudDownload, Loader2, Plug, Check, ChevronLeft, ChevronRight, ChevronDown, Braces, ArrowRight, Coins, Gauge, BookOpen } from 'lucide-react'
+import { RotateCcw, Wand2, Eye, FileText, Star, Image as ImageIcon, CloudUpload, CloudDownload, Loader2, Plug, Check, ChevronLeft, ChevronRight, ChevronDown, Braces, ArrowRight, Coins, Gauge, BookOpen, Copy, TextSelect, ClipboardPaste } from 'lucide-react'
 import { SectionTitle, Field, input, Pill, Card } from '../ui'
 import { TOOLS, type ToolDef, defaultCost as defCost, TOOL_STAGES, DEFAULT_REF_ANALYSIS, analysisPromptDefault } from '@/workspace/tools'
 import { modelsForKind, ZVENO_MODELS } from '../models'
 import { TOOL_SURFACE, stageById, type PromptSurface } from '../stages'
 import { adminZveno, type ZvenoSummary } from '../api'
 import { fetchAdminConfig, saveAdminConfig } from '@/lib/config'
-import { SYSTEM_DETAILED, SYSTEM_CARD, SYSTEM_MODEL_SPECS } from '@/lib/ai'
+import { SYSTEM_DETAILED, SYSTEM_CARD, SYSTEM_MODEL_SPECS, SYSTEM_BG_SPECS } from '@/lib/ai'
 import { type AISettings, configPayload } from '@/workspace/settings'
 
 /* цена модели (₽/1k токенов) и контекст — из живого прайса провайдера */
@@ -26,6 +26,34 @@ const PH_DESC: Record<string, [string, string]> = {
 /* плейсхолдеры, реально используемые в шаблоне конкретного инструмента */
 const usedPlaceholders = (tpl: string): string[] =>
   [...new Set((tpl.match(/\{(\w+)\}/g) || []).map((m) => m.slice(1, -1)))].filter((k) => PH_DESC[k])
+
+/* Поле промта с мини-кнопками: Копировать / Выделить всё / Вставить из буфера.
+   «Вставить» ЗАМЕНЯЕТ всё содержимое поля текстом из буфера (удобно переносить промты из документа). */
+function PromptArea({ value, onChange, rows = 4 }: { value: string; onChange: (v: string) => void; rows?: number }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const [flash, setFlash] = useState<'copy' | 'paste' | 'fail' | null>(null)
+  const blink = (k: 'copy' | 'paste' | 'fail') => { setFlash(k); setTimeout(() => setFlash(null), 1400) }
+  const copy = () => { navigator.clipboard?.writeText(value || ''); blink('copy') }
+  const selectAll = () => { ref.current?.focus(); ref.current?.select() }
+  const paste = async () => {
+    try {
+      const t = await navigator.clipboard.readText()
+      if (t) { onChange(t); blink('paste') }
+    } catch { blink('fail') } // браузер не дал доступ к буферу — вставьте вручную (Ctrl+V)
+  }
+  const btn = 'flex items-center gap-1 rounded-md border border-white/10 px-2 py-1 text-[10.5px] text-white/50 hover:text-white hover:border-white/25 transition-colors'
+  return (
+    <div>
+      <div className="flex items-center justify-end gap-1.5 mb-1">
+        {flash === 'fail' && <span className="mr-auto text-[10.5px] text-[#F5C800]">Браузер не дал доступ к буферу — вставьте вручную (Ctrl+V)</span>}
+        <button type="button" onClick={copy} className={btn} title="Скопировать всё содержимое поля">{flash === 'copy' ? <Check size={11} className="text-[#22C55E]" /> : <Copy size={11} />} Копировать</button>
+        <button type="button" onClick={selectAll} className={btn} title="Выделить весь текст в поле"><TextSelect size={11} /> Выделить всё</button>
+        <button type="button" onClick={paste} className={btn} title="Заменить содержимое поля текстом из буфера обмена">{flash === 'paste' ? <Check size={11} className="text-[#22C55E]" /> : <ClipboardPaste size={11} />} Вставить</button>
+      </div>
+      <textarea ref={ref} value={value} onChange={(e) => onChange(e.target.value)} rows={rows} className={`${input} resize-y leading-relaxed text-[13px]`} />
+    </div>
+  )
+}
 
 /* таблица «{плейсхолдер} → что подставится» — единый вид, как у «Полной карточки товара» */
 function PHRows({ rows }: { rows: [string, string][] }) {
@@ -170,6 +198,52 @@ const STAGE_GUIDE: Record<string, StageGuide> = {
       'Не просить копировать товар с референса — модель генерации референс не увидит',
       'Не выдавать списки, JSON или пояснения — текст уходит в промт как есть',
       'Не описывать сам товар — только стиль оформления',
+    ],
+  },
+  bgspecs: {
+    title: 'Характеристики товара (свой фон)',
+    what: 'Разбирает фото товара (и фон) и возвращает JSON-характеристики: тип, материал, цвет, форма, размер. Пользователь правит их на шаге 2 — они уйдут в промт размещения через {specs} и подскажут генерации масштаб.',
+    dos: [
+      'Перечислите параметры, важные для размещения: тип, материал, цвет, форма, реальный размер',
+      'Ограничьте количество (5–8) и длину значений (1–3 слова)',
+      'Только видимые факты — что нельзя определить по фото, пусть остаётся пустым',
+    ],
+    donts: [
+      'Не ломать структуру JSON (specs)',
+      'Не просить описывать фон — этот этап про товар, сцену разбирает промт «Анализ»',
+      'Не добавлять маркетинговых оценок — только факты',
+    ],
+  },
+  'refprompt-bg': {
+    title: 'Промт «Анализ» — ваш фон → промт размещения',
+    what: 'Запрос №1: модель получает фото ФОНА пользователя → возвращает ГОТОВЫЙ промт генерации с точной реконструкцией сцены и командой поставить в неё товар. Запрос №2: этот промт + фото ТОВАРА → результат. Фото фона в генерацию не уходит — сцена воссоздаётся по текстовому описанию.',
+    dos: [
+      'Требуйте исчерпывающую реконструкцию сцены: поверхности, материалы, палитра, свет, ракурс камеры, реквизит',
+      'Велите не трогать товар с Photo 1: форма, цвет, материал, логотипы остаются как есть',
+      'Требуйте перспективно-корректное размещение: масштаб по {specs}, контактные тени и отражения под свет сцены',
+      'Велите сохранить плейсхолдеры {type}, {category}, {specs}, {format} как есть — система подставит данные',
+    ],
+    donts: [
+      'Не велите «придумать похожий фон» — задача воссоздать ИМЕННО сцену пользователя',
+      'Не разрешайте менять или перерисовывать сам товар',
+      'Не выдавать списки, JSON или несколько вариантов — ответ уходит в генерацию как есть',
+      'Не удалять и не переименовывать плейсхолдеры',
+    ],
+  },
+  'refprompt-logo': {
+    title: 'Промт «Анализ» — референсы → промт логотипа',
+    what: 'Запрос №1: модель получает референсы логотипов (обязательны, от 1 до 4) → возвращает ГОТОВЫЙ промт генерации в их визуальном языке для бренда пользователя. Запрос №2: этот промт без изображений — логотип рисуется с нуля. Резервного шаблона нет — без референса генерация не запускается.',
+    dos: [
+      'Опишите, что извлекать из референсов: тип знака (леттермарк/эмблема/абстракция), геометрия, толщина линий, типографика, композиция',
+      'Требуйте НОВЫЙ уникальный знак в этом языке — не копию референса и не его название',
+      'Жёсткое текст-правило: на логотипе только «{brand}», написан правильно и читаемо',
+      'Велите сохранить плейсхолдеры {brand}, {type}, {colors}, {format} как есть — система подставит данные',
+    ],
+    donts: [
+      'Не разрешайте фотореализм и мокапы — только чистая векторная эстетика',
+      'Не задавайте свои цвета в промте — они приходят строкой {colors} по ролям (фон/логотип/дополнительный)',
+      'Не выдавать списки, JSON или несколько вариантов — ответ уходит в генерацию как есть',
+      'Не удалять и не переименовывать плейсхолдеры',
     ],
   },
   refprompt: {
@@ -376,21 +450,28 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                   <StageBlock key="card" n={++n} title="Анализ: товар + сверка фото"
                     badge={<><Pill tone="yellow"><Eye size={10} /> vision</Pill><Pill tone="neutral">сверка</Pill></>}>
                     <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['card']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('card', { model: v })} /></Field>
-                    <Field label="Промт «Товар + сверка ракурсов»"><textarea value={settings.stages['card']?.prompt || SYSTEM_CARD} onChange={(e) => setStage('card', { prompt: e.target.value })} rows={6} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
+                    <Field label="Промт «Товар + сверка ракурсов»"><PromptArea value={settings.stages['card']?.prompt || SYSTEM_CARD} onChange={(v) => setStage('card', { prompt: v })} rows={6} /></Field>
+                  </StageBlock>
+                )
+                if (sid === 'bgspecs') return (
+                  <StageBlock key="bgspecs" n={++n} title="Анализ: характеристики товара"
+                    badge={<Pill tone="yellow"><Eye size={10} /> vision</Pill>}>
+                    <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['bgspecs']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('bgspecs', { model: v })} /></Field>
+                    <Field label="Промт «Характеристики товара»"><PromptArea value={settings.stages['bgspecs']?.prompt || SYSTEM_BG_SPECS} onChange={(v) => setStage('bgspecs', { prompt: v })} rows={5} /></Field>
                   </StageBlock>
                 )
                 if (sid === 'modelspecs') return (
                   <StageBlock key="modelspecs" n={++n} title="Анализ: характеристики товара"
                     badge={<Pill tone="yellow"><Eye size={10} /> vision</Pill>}>
                     <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['modelspecs']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('modelspecs', { model: v })} /></Field>
-                    <Field label="Промт «Характеристики товара»"><textarea value={settings.stages['modelspecs']?.prompt || SYSTEM_MODEL_SPECS} onChange={(e) => setStage('modelspecs', { prompt: e.target.value })} rows={5} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
+                    <Field label="Промт «Характеристики товара»"><PromptArea value={settings.stages['modelspecs']?.prompt || SYSTEM_MODEL_SPECS} onChange={(v) => setStage('modelspecs', { prompt: v })} rows={5} /></Field>
                   </StageBlock>
                 )
                 if (sid === 'detect') return (
                   <StageBlock key="detect" n={++n} title="Анализ"
                     badge={<Pill tone="yellow"><Eye size={10} /> vision</Pill>}>
                     <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['detect']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('detect', { model: v })} /></Field>
-                    <Field label="Промт «Анализ»"><textarea value={settings.stages['detect']?.prompt || (stageById('detect')?.defaultPrompt ?? '')} onChange={(e) => setStage('detect', { prompt: e.target.value })} rows={4} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
+                    <Field label="Промт «Анализ»"><PromptArea value={settings.stages['detect']?.prompt || (stageById('detect')?.defaultPrompt ?? '')} onChange={(v) => setStage('detect', { prompt: v })} rows={4} /></Field>
                   </StageBlock>
                 )
                 if (sid === 'detail') {
@@ -399,7 +480,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                     <StageBlock key="detail" n={++n} title={isInfo ? 'Характеристики + О чём рассказать' : 'Анализ: характеристики'}
                       badge={<Pill tone="yellow"><Eye size={10} /> vision</Pill>}>
                       <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['detail']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('detail', { model: v })} /></Field>
-                      <Field label={isInfo ? 'Промт «Характеристики + текст карточки»' : 'Промт «Характеристики»'}><textarea value={settings.stages['detail']?.prompt || SYSTEM_DETAILED} onChange={(e) => setStage('detail', { prompt: e.target.value })} rows={5} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
+                      <Field label={isInfo ? 'Промт «Характеристики + текст карточки»' : 'Промт «Характеристики»'}><PromptArea value={settings.stages['detail']?.prompt || SYSTEM_DETAILED} onChange={(v) => setStage('detail', { prompt: v })} rows={5} /></Field>
                     </StageBlock>
                   )
                 }
@@ -410,7 +491,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                   <StageBlock key={sid} n={++n} title={st.step}
                     badge={<><Pill tone={st.kind === 'vision' ? 'yellow' : 'neutral'}>{st.kind === 'vision' ? <><Eye size={10} /> vision</> : <><FileText size={10} /> текст</>}</Pill><Pill tone="neutral">общий этап</Pill></>}>
                     <Field label="Модель нейросети этапа"><ModelSelect kind={st.kind} value={cfg.model} fallback={st.defaultModel} onChange={(v) => setStage(sid, { model: v })} /></Field>
-                    <Field label="Промпт этапа"><textarea value={cfg.prompt || st.defaultPrompt} onChange={(e) => setStage(sid, { prompt: e.target.value })} rows={4} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
+                    <Field label="Промпт этапа"><PromptArea value={cfg.prompt || st.defaultPrompt} onChange={(v) => setStage(sid, { prompt: v })} rows={4} /></Field>
                   </StageBlock>
                 )
               }
@@ -440,22 +521,22 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                       {surface.promptFromAnalysis ? (
                         <>
                           <Field label="Модель анализа (запрос №1)"><ModelSelect kind="vision" value={settings.stages['refanalysis']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('refanalysis', { model: v })} /></Field>
-                          <Field label="Промт «Анализ»"><textarea value={settings.promptOverrides[`${t.id}:refanalysis`] || analysisPromptDefault(t.id)} onChange={(e) => set({ promptOverrides: { ...settings.promptOverrides, [`${t.id}:refanalysis`]: e.target.value } })} rows={10} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
+                          <Field label="Промт «Анализ»"><PromptArea value={settings.promptOverrides[`${t.id}:refanalysis`] || analysisPromptDefault(t.id)} onChange={(v) => set({ promptOverrides: { ...settings.promptOverrides, [`${t.id}:refanalysis`]: v } })} rows={10} /></Field>
                           <Field label="Модель генерации (запрос №2)"><ModelSelect kind={genKind} value={settings.toolModels[t.id] || ''} fallback={fallbackModel} onChange={(v) => set({ toolModels: { ...settings.toolModels, [t.id]: v } })} /></Field>
                           {surface.templateFallback && (
-                            <Field label="Шаблон промпта генерации (если референса нет)"><textarea value={settings.promptOverrides[t.id] ?? t.defaultTemplate} onChange={(e) => set({ promptOverrides: { ...settings.promptOverrides, [t.id]: e.target.value } })} rows={4} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
+                            <Field label="Шаблон промпта генерации (если референса нет)"><PromptArea value={settings.promptOverrides[t.id] ?? t.defaultTemplate} onChange={(v) => set({ promptOverrides: { ...settings.promptOverrides, [t.id]: v } })} rows={4} /></Field>
                           )}
                         </>
                       ) : (
                         <>
                           <Field label="Модель нейросети генерации"><ModelSelect kind={genKind} value={settings.toolModels[t.id] || ''} fallback={fallbackModel} onChange={(v) => set({ toolModels: { ...settings.toolModels, [t.id]: v } })} /></Field>
                           {surface.gen === 'text' && (
-                            <Field label="System — роль модели"><textarea value={settings.systemOverrides[t.id] ?? t.defaultSystem ?? ''} onChange={(e) => set({ systemOverrides: { ...settings.systemOverrides, [t.id]: e.target.value } })} rows={2} className={`${input} resize-none text-[13px]`} /></Field>
+                            <Field label="System — роль модели"><PromptArea value={settings.systemOverrides[t.id] ?? t.defaultSystem ?? ''} onChange={(v) => set({ systemOverrides: { ...settings.systemOverrides, [t.id]: v } })} rows={2} /></Field>
                           )}
-                          <Field label="Шаблон промпта генерации"><textarea value={settings.promptOverrides[t.id] ?? t.defaultTemplate} onChange={(e) => set({ promptOverrides: { ...settings.promptOverrides, [t.id]: e.target.value } })} rows={4} className={`${input} resize-y leading-relaxed text-[13px]`} /></Field>
+                          <Field label="Шаблон промпта генерации"><PromptArea value={settings.promptOverrides[t.id] ?? t.defaultTemplate} onChange={(v) => set({ promptOverrides: { ...settings.promptOverrides, [t.id]: v } })} rows={4} /></Field>
                           {surface.refAnalysis && (
                             <Field label="Промт «Анализ» (описание стиля референса)">
-                              <textarea value={settings.promptOverrides[`${t.id}:refanalysis`] ?? DEFAULT_REF_ANALYSIS} onChange={(e) => set({ promptOverrides: { ...settings.promptOverrides, [`${t.id}:refanalysis`]: e.target.value } })} rows={5} className={`${input} resize-y leading-relaxed text-[13px]`} />
+                              <PromptArea value={settings.promptOverrides[`${t.id}:refanalysis`] ?? DEFAULT_REF_ANALYSIS} onChange={(v) => set({ promptOverrides: { ...settings.promptOverrides, [`${t.id}:refanalysis`]: v } })} rows={5} />
                             </Field>
                           )}
                         </>
@@ -526,6 +607,22 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                   ['{format}', 'формат кадра словами, например «1:1 (строго квадратный кадр)» — из селектора «Формат»'],
                   ['{resolution}', 'качество из селектора: 1K / 2K / 4K'],
                 ]
+                // плейсхолдеры «Своего варианта фона» (tool-9): товар + характеристики + настройки кадра
+                const T9_PH: [string, string][] = [
+                  ['{type}', 'тип товара, например «мыло туалетное» — из анализа фото, с правками пользователя'],
+                  ['{category}', 'категория товара, например «косметика» — поле «Категория»'],
+                  ['{specs}', 'все характеристики одной строкой: «Цвет: бежевый, Материал: …» — из шага «Характеристики»'],
+                  ['{format}', 'формат кадра словами, например «3:4 (строго вертикальный кадр)» — из селектора «Формат»'],
+                  ['{resolution}', 'качество из селектора: 1K / 2K / 4K'],
+                ]
+                // плейсхолдеры «Создания логотипа» (tool-10): бренд + ниша + цвета по ролям
+                const T10_PH: [string, string][] = [
+                  ['{brand}', 'название бренда из поля «Название бренда» — единственный текст на логотипе'],
+                  ['{type}', 'ниша/товар из поля «Ниша / товар» (пусто → «магазин»)'],
+                  ['{colors}', 'цвета по ролям одной строкой: «фон: #1C1C1C; основной цвет логотипа: #F5C800; дополнительный: …»'],
+                  ['{format}', 'формат кадра словами, например «1:1 (строго квадратный кадр)» — из селектора «Формат»'],
+                  ['{resolution}', 'качество из селектора: 1K / 2K / 4K'],
+                ]
                 return (
                   <div className="mt-3 space-y-4 text-[12.5px]">
                     {surface.promptFromAnalysis ? (
@@ -533,9 +630,9 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                         <div>
                           <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Как ходят данные</div>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <Pill tone="neutral">Запрос №1: промт «Анализ» + {t.id === 'tool-7' ? 'Photo 1…5 (референсы)' : 'Photo 1 (референс)'}</Pill><ArrowRight size={12} className="text-white/30" />
+                            <Pill tone="neutral">Запрос №1: промт «Анализ» + {t.id === 'tool-7' ? 'Photo 1…5 (референсы)' : t.id === 'tool-10' ? 'Photo 1…4 (референсы)' : t.id === 'tool-9' ? 'Photo 1 (ваш фон)' : 'Photo 1 (референс)'}</Pill><ArrowRight size={12} className="text-white/30" />
                             <Pill tone="neutral">ответ = промт генерации</Pill><ArrowRight size={12} className="text-white/30" />
-                            <Pill tone="yellow">{t.id === 'tool-7' ? 'Запрос №2: готовый промт (без фото)' : 'Запрос №2: промт + Photo 1 (товар)'}</Pill>
+                            <Pill tone="yellow">{t.id === 'tool-7' || t.id === 'tool-10' ? 'Запрос №2: готовый промт (без фото)' : 'Запрос №2: промт + Photo 1 (товар)'}</Pill>
                           </div>
                           {surface.templateFallback && (
                             <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
@@ -545,15 +642,19 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                           )}
                           <p className="text-[11.5px] text-white/40 mt-2">{t.id === 'tool-7'
                             ? 'Референсы уходят только в запрос №1 (первый — главный по стилю). Генерация идёт с нуля по готовому промту — изображения к запросу №2 не прикладываются.'
-                            : surface.templateFallback
-                              ? 'С референсом работает связка из двух запросов (стиль берётся с референса, фото референса в генерацию не уходит). Без референса — обычная генерация по шаблону: выбранный эффект и свои слова пользователя подставляются в {text}.'
-                              : 'В каждом запросе одно фото — Photo 1: в запросе №1 это референс, в запросе №2 это фото товара. Фото референса в генерацию не уходит. Если референс не загружен — запрос №1 выполняется без него (промт «Анализ» должен предусмотреть этот случай).'}</p>
+                            : t.id === 'tool-10'
+                            ? 'Референсы логотипов обязательны (от 1 до 4) и уходят только в запрос №1 (первый — главный по стилю). Логотип рисуется с нуля по готовому промту — изображения к запросу №2 не прикладываются.'
+                            : t.id === 'tool-9'
+                              ? 'В каждом запросе одно фото — Photo 1: в запросе №1 это ВАШ ФОН, в запросе №2 это фото товара. Фото фона в генерацию не уходит — промт «Анализ» описывает сцену настолько точно, чтобы генерация воссоздала её вокруг товара.'
+                              : surface.templateFallback
+                                ? 'С референсом работает связка из двух запросов (стиль берётся с референса, фото референса в генерацию не уходит). Без референса — обычная генерация по шаблону: выбранный эффект и свои слова пользователя подставляются в {text}.'
+                                : 'В каждом запросе одно фото — Photo 1: в запросе №1 это референс, в запросе №2 это фото товара. Фото референса в генерацию не уходит. Если референс не загружен — запрос №1 выполняется без него (промт «Анализ» должен предусмотреть этот случай).'}</p>
                         </div>
                         <div>
                           <div className="text-[11px] uppercase tracking-wider text-white/45 mb-1.5">Плейсхолдеры — что это и что подставится</div>
                           <p className="text-[12px] text-white/55 mb-2">Плейсхолдер — слово в фигурных скобках внутри промта. Перед отправкой нейросети система заменяет его реальными данными пользователя. Пример: {t.id === 'tool-7' ? <>«сцена: {'{text}'}» превратится в «сцена: часы на мраморе с золотыми бликами»</> : <>«Сделай карточку для {'{type}'}» превратится в «Сделай карточку для крем для рук»</>}.</p>
                           <div className="rounded-lg border border-white/10 overflow-hidden">
-                            {(t.id === 'tool-7' ? T7_PH : t.id === 'tool-8' ? T8_PH : T1_PH).map(([k, v]) => (
+                            {(t.id === 'tool-7' ? T7_PH : t.id === 'tool-8' ? T8_PH : t.id === 'tool-9' ? T9_PH : t.id === 'tool-10' ? T10_PH : T1_PH).map(([k, v]) => (
                               <div key={k} className="grid grid-cols-[110px_1fr] gap-2 px-3 py-1.5 border-b border-white/[0.06] last:border-0">
                                 <span className="font-mono text-[#F5C800]">{k}</span><span className="text-white/65">{v}</span>
                               </div>
@@ -662,7 +763,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
               {guideOpen && (() => {
                 /* список гайдов = ровно этапы активного инструмента, в порядке пайплайна */
                 const keys: string[] = [...surface.stages]
-                if (surface.refAnalysis) keys.push(surface.promptFromAnalysis ? 'refprompt' : 'refanalysis')
+                if (surface.refAnalysis) keys.push(surface.promptFromAnalysis ? (t.id === 'tool-9' ? 'refprompt-bg' : t.id === 'tool-10' ? 'refprompt-logo' : 'refprompt') : 'refanalysis')
                 if (surface.gen === 'image' && (!surface.promptFromAnalysis || surface.templateFallback)) keys.push(t.id === 'tool-3' ? 'gen-tryon' : 'gen-image')
                 if (surface.gen === 'video') keys.push('gen-video')
                 const guides = keys.map((k) => ({ k, g: STAGE_GUIDE[k] })).filter((x) => x.g)
@@ -808,7 +909,8 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
           </button>
         )}
         <div ref={tabsRef} onScroll={updateArrows} className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
-          {TOOLS.map((t) => {
+          {/* tool-11 «Чат с ИИ» настраивается в отдельной вкладке «Чат» — из промтов скрыт */}
+          {TOOLS.filter((t) => t.id !== 'tool-11').map((t) => {
             const on = active === t.id
             return (
               <button key={t.id} onClick={() => setActive(t.id)}

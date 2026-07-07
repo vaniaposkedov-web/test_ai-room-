@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Shield, Lock, Save, Check, LogOut, Database, BarChart3, MessageSquareText,
-  Wallet, ListChecks, Star, Inbox, Loader2, AlertTriangle, Bot,
+  Wallet, ListChecks, Star, Inbox, Loader2, AlertTriangle, Bot, Route,
 } from 'lucide-react'
 import { loadSettings, saveSettings, type AISettings } from '@/workspace/settings'
 import { adminLogin } from '@/admin/api'
@@ -17,6 +17,7 @@ import StarsSection from '@/admin/sections/StarsSection'
 import LeadsSection from '@/admin/sections/LeadsSection'
 import ErrorsSection from '@/admin/sections/ErrorsSection'
 import ChatSection from '@/admin/sections/ChatSection'
+import PromptTraceSection from '@/admin/sections/PromptTraceSection'
 
 const ADMIN_LOGIN = 'admin'
 const AUTH_KEY = 'airoom_admin_auth_v2' // v2: вход теперь получает токен с сервера (сброс старых сессий)
@@ -36,6 +37,7 @@ const NAV = [
   { id: 'stars', label: 'Звёзды', icon: Star },
   { id: 'leads', label: 'Заявки', icon: Inbox },
   { id: 'errors', label: 'Ошибки', icon: AlertTriangle },
+  { id: 'trace', label: 'Ход промтов', icon: Route },
 ] as const
 type SectionId = (typeof NAV)[number]['id']
 
@@ -177,6 +179,7 @@ export default function Admin() {
           {active === 'stars' && <StarsSection token={token} setToken={setToken} settings={settings} setSettings={setSettings} />}
           {active === 'leads' && <LeadsSection token={token} setToken={setToken} />}
           {active === 'errors' && <ErrorsSection token={token} setToken={setToken} settings={settings} setSettings={setSettings} />}
+          {active === 'trace' && <PromptTraceSection token={token} />}
         </main>
       </div>
     </div>

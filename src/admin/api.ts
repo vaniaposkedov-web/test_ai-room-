@@ -63,6 +63,17 @@ export interface SrvError { id: number; scope: string; stage: string; kind: stri
 export const adminErrors = (t: string) => req<{ errors: SrvError[] }>(t, '/admin/errors')
 export const adminClearErrors = (t: string) => req<{ ok: true }>(t, '/admin/errors', { method: 'DELETE' })
 
+/* ход промтов: последние вызовы нейросети с полным текстом запроса/ответа */
+export interface PromptTraceRow {
+  id: number; user_id: number | null; tool_id: string; stage_id: string; kind: string; model: string
+  req_system: string | null; req_user: string | null; req_images: number
+  resp_text: string | null; resp_image: number
+  ptok: number | null; ctok: number | null; ms: number | null; created_at: number
+  user_name: string | null; user_email: string | null; user_public_id: string | null
+}
+export const adminPromptTrace = (t: string, tool?: string, limit = 100) =>
+  req<{ rows: PromptTraceRow[] }>(t, `/admin/prompt-trace?limit=${limit}${tool ? `&tool=${encodeURIComponent(tool)}` : ''}`)
+
 /* антифрод бесплатных AI-вызовов: мониторинг дня + карантин */
 export interface AntifraudUserRow { user_id: number; calls: number; last_at: number; user_public_id: string | null; user_name: string | null; user_email: string | null }
 export interface AntifraudInfo {

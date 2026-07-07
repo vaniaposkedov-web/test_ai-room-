@@ -186,6 +186,24 @@ CREATE TABLE IF NOT EXISTS free_stage_usage (
   calls   INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, day, stage)
 );
+-- Ход промтов (временная отладочная витрина в админке): что ушло нейросети и что вернулось
+CREATE TABLE IF NOT EXISTS prompt_trace (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER,
+  tool_id     TEXT,
+  stage_id    TEXT,
+  kind        TEXT,                      -- text / vision / image
+  model       TEXT,
+  req_system  TEXT,                      -- system-промт запроса
+  req_user    TEXT,                      -- текст user-сообщений (без base64 картинок)
+  req_images  INTEGER NOT NULL DEFAULT 0,-- сколько изображений приложено
+  resp_text   TEXT,                      -- текстовый ответ модели
+  resp_image  INTEGER NOT NULL DEFAULT 0,-- 1 = ответ содержит изображение
+  ptok        INTEGER, ctok INTEGER,     -- токены запроса/ответа
+  ms          INTEGER,                   -- длительность вызова, мс
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_prompt_trace_tool ON prompt_trace(tool_id, id DESC);
 `)
 
 /* публичный 9–10-значный ID пользователя (для админки/поддержки, выдаётся при регистрации) */
@@ -394,6 +412,25 @@ const bumpFreeStageStmt = db.prepare(`
 `)
 export const getFreeStageUsage = (userId, stage) => (getFreeStageStmt.get(userId, dayKey(), stage) || { calls: 0 }).calls
 export const bumpFreeStageUsage = (userId, stage) => bumpFreeStageStmt.run(userId, dayKey(), stage)
+
+/* ── ход промтов: последние N вызовов нейросети с полным текстом запроса/ответа ── */
+const TRACE_KEEP = 1000
+const insertTraceStmt = db.prepare(`
+  INSERT INTO prompt_trace (user_id, tool_id, stage_id, kind, model, req_system, req_user, req_images, resp_text, resp_image, ptok, ctok, ms, created_at)
+  VALUES (@user_id, @tool_id, @stage_id, @kind, @model, @req_system, @req_user, @req_images, @resp_text, @resp_image, @ptok, @ctok, @ms, @created_at)
+`)
+const trimTraceStmt = db.prepare(`DELETE FROM prompt_trace WHERE id <= (SELECT id FROM prompt_trace ORDER BY id DESC LIMIT 1 OFFSET ${TRACE_KEEP})`)
+export const insertPromptTrace = (row) => { insertTraceStmt.run(row); trimTraceStmt.run() }
+const listTraceAllStmt = db.prepare(`
+  SELECT p.*, u.name AS user_name, u.email AS user_email, u.public_id AS user_public_id
+  FROM prompt_trace p LEFT JOIN users u ON u.id = p.user_id ORDER BY p.id DESC LIMIT ?
+`)
+const listTraceToolStmt = db.prepare(`
+  SELECT p.*, u.name AS user_name, u.email AS user_email, u.public_id AS user_public_id
+  FROM prompt_trace p LEFT JOIN users u ON u.id = p.user_id WHERE p.tool_id = ? ORDER BY p.id DESC LIMIT ?
+`)
+export const listPromptTrace = (toolId, limit = 100) =>
+  toolId ? listTraceToolStmt.all(toolId, limit) : listTraceAllStmt.all(limit)
 export const topFreeToday = db.prepare(`
   SELECT f.user_id, f.calls, f.last_at, u.public_id AS user_public_id, u.name AS user_name, u.email AS user_email
   FROM free_usage f LEFT JOIN users u ON u.id = f.user_id WHERE f.day = ? ORDER BY f.calls DESC LIMIT 15

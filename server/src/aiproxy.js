@@ -8,7 +8,7 @@ import { Readable } from 'node:stream'
 import {
   findUserById, insertOperation, getConfig, insertAiCall, setAiCallCost,
   aiCostByTool, aiCostByModel, aiCostTotals, recordError, canSpend, chargeStars, chargeStarsCapped,
-  getFreeUsage, bumpFreeUsage, getFreeStageUsage, bumpFreeStageUsage, addStrike, isQuarantined, freeSpendToday,
+  getFreeUsage, bumpFreeUsage, getFreeStageUsage, bumpFreeStageUsage, addStrike, isQuarantined, freeSpendToday, insertPromptTrace,
   insertVideoJob, getVideoJob, updateVideoJob,
 } from './db.js'
 
@@ -293,6 +293,7 @@ export function registerAiRoutes(app, { auth }) {
     }
     if (Number.isFinite(b.temperature)) body.temperature = Math.min(2, Math.max(0, b.temperature))
 
+    const t0 = Date.now()
     let json
     try {
       json = await zvenoCall(body, req.log)
@@ -330,6 +331,21 @@ export function registerAiRoutes(app, { auth }) {
       const callId = Number(insertAiCall.run(user.id, toolId, stageId, kind, model, u.prompt_tokens ?? null, u.completion_tokens ?? null, cost === 0 ? 1 : 0, Date.now()).lastInsertRowid)
       if (callId) captureCost(callId)
     } catch { /* учёт не критичен для ответа пользователю */ }
+
+    // ход промтов: полный текст запроса/ответа для админ-витрины (base64-картинки не пишем, только счёт)
+    try {
+      const io = extractIO(b.messages)
+      const sysText = (b.messages || []).filter((m) => m?.role === 'system')
+        .map((m) => typeof m.content === 'string' ? m.content : Array.isArray(m.content) ? m.content.filter((p) => p?.type === 'text').map((p) => p.text || '').join('\n') : '')
+        .join('\n')
+      const u = json?.usage || {}
+      insertPromptTrace({
+        user_id: user.id, tool_id: toolId || '-', stage_id: stageId || (kind === 'image' ? 'generate' : opKind), kind, model,
+        req_system: sysText, req_user: io.prompt, req_images: io.imgs.length,
+        resp_text: typeof msg.content === 'string' ? msg.content : '', resp_image: image ? 1 : 0,
+        ptok: u.prompt_tokens ?? null, ctok: u.completion_tokens ?? null, ms: Date.now() - t0, created_at: Date.now(),
+      })
+    } catch { /* витрина не критична для ответа пользователю */ }
 
     // запрашивали картинку, а пришёл только текст — типичный признак «плохого» промта генерации
     if ((kind === 'image' || (Array.isArray(b.modalities) && b.modalities.includes('image'))) && !image)

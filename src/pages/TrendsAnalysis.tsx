@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Image as ImageIcon, Layers, Package, CheckCircle2, Check, Sparkles, Loader2,
-  ArrowRight, ArrowLeft, ChevronDown, Plus, X, RotateCw, Cpu, SlidersHorizontal, Camera, Wand2,
+  ArrowRight, ArrowLeft, Plus, X, RotateCw, Cpu, SlidersHorizontal, Camera, Wand2,
 } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
-import { getTool, buildPrompt, toolStages, toolTotalCost } from '@/workspace/tools'
-import { detectGeneral, analyzeBgSpecs, suggestVariantOptions, generateImage, hasAIKey, type ProductSpec, type VariantSpec } from '@/lib/ai'
+import { getTool, buildPrompt, toolStages, toolTotalCost, fillGenPrompt, formatPhrase } from '@/workspace/tools'
+import { detectGeneral, analyzeBgSpecs, analyzeReference, suggestVariantOptions, generateImage, hasAIKey, type ProductSpec } from '@/lib/ai'
 import StudioToast from '@/workspace/StudioToast'
 import { ZoomableImage } from '@/workspace/ImageZoom'
 import {
@@ -62,11 +62,24 @@ export default function BackgroundSwap() {
   const [category, setCategory] = useState('')
   const [type, setType] = useState('')
   const [params, setParams] = useState<ProductSpec[]>([])
-  const [variants, setVariants] = useState<VariantSpec[]>([])
-  const [openVar, setOpenVar] = useState<Record<number, boolean>>({})
-  const [newVar, setNewVar] = useState('')
-  const [varBusy, setVarBusy] = useState(false)
   const [paramsLoading, setParamsLoading] = useState(false)
+  /* AI-варианты значения характеристики — как в «Полной карточке»: клик по полю «Значение» →
+     3 предложения от нейросети, кэш по названию. Антифрод: 15/сессия (guardFree)
+     + серверный дневной лимит стадии options. */
+  const [suggestIdx, setSuggestIdx] = useState<number | null>(null)
+  const [suggestCache, setSuggestCache] = useState<Record<string, string[]>>({})
+  const [suggestLoading, setSuggestLoading] = useState(false)
+  const openSuggest = async (i: number) => {
+    setSuggestIdx(i)
+    const label = params[i]?.label.trim()
+    if (!label || suggestCache[label] || !hasAIKey()) return
+    setSuggestLoading(true)
+    try {
+      const opts = await suggestVariantOptions(label, { type: type || category }, { toolId: 'tool-9', stageId: 'options', cost: 0, toolName: tool.name, kind: 'text' })
+      setSuggestCache((p) => ({ ...p, [label]: opts.slice(0, 3) }))
+    } catch { /* сбой/лимит — кэш не пишем, следующий клик попробует снова */ }
+    finally { setSuggestLoading(false) }
+  }
   const [format, setFormat] = useState<Format>('3:4')
   const [quality, setQuality] = useState<Res>('2k')
   const [result, setResult] = useState<string | null>(null)
@@ -81,7 +94,7 @@ export default function BackgroundSwap() {
 
   // загрузка не запускает анализ автоматически
   const onBg = (f?: File | null) => { if (f) fileToDataUrl(f, setBg) }
-  const onProduct = (f?: File | null) => { if (!f) return; fileToDataUrl(f, (url) => { setProduct(url); setAnalyzed(false); setParams([]); setVariants([]) }) }
+  const onProduct = (f?: File | null) => { if (!f) return; fileToDataUrl(f, (url) => { setProduct(url); setAnalyzed(false); setParams([]) }) }
 
   // этап 1: AI определяет категорию/тип товара
   const detect = async () => {
@@ -96,55 +109,54 @@ export default function BackgroundSwap() {
     finally { setDetecting(false); setAnalyzed(true) }
   }
 
-  // этап 2: AI извлекает характеристики товара + параметры размещения на фоне
-  const ensureParams = async () => {
-    if (params.length || variants.length || paramsLoading) return
+  // этап 2: AI извлекает характеристики товара (редактируемые, как в «Полной карточке»)
+  const ensureParams = async (force = false) => {
+    if ((params.length && !force) || paramsLoading) return
     setParamsLoading(true)
+    if (force) { setParams([]); setSuggestCache({}); setSuggestIdx(null) }
     try {
       if (hasAIKey() && product) {
-        const d = await analyzeBgSpecs([product, bg].filter(Boolean) as string[], { category, type }, { toolId: 'tool-9', stageId: 'detect', cost: 0, toolName: tool.name, kind: 'text' })
+        const d = await analyzeBgSpecs([product, bg].filter(Boolean) as string[], { category, type }, { toolId: 'tool-9', stageId: 'bgspecs', cost: 0, toolName: tool.name, kind: 'text' })
         if (d.specs.length) setParams(d.specs)
-        if (d.variants.length) setVariants(d.variants)
       }
     } catch { /* ignore */ }
     finally {
       setParams((prev) => prev.length ? prev : [{ label: 'Тип товара', value: type || '' }, { label: 'Цвет', value: '' }, { label: 'Материал', value: '' }])
-      setVariants((prev) => prev.length ? prev : [
-        { label: 'Размер товара в кадре', value: 'Средний', options: ['Мелкий', 'Средний', 'Крупный', 'Очень крупный'] },
-        { label: 'Положение', value: 'По центру', options: ['Слева', 'По центру', 'Справа'] },
-        { label: 'Тени', value: 'Мягкие', options: ['Мягкие', 'Чёткие', 'Лёгкие', 'Без тени'] },
-      ])
       setParamsLoading(false)
     }
   }
 
   const goStep = (n: number) => { setStep(n); if (n === 2) ensureParams() }
 
-  const addVariant = async () => {
-    const label = newVar.trim(); if (!label) return
-    setVarBusy(true)
-    let options: string[] = []
-    try { if (hasAIKey()) options = await suggestVariantOptions(label, { type }, { toolId: 'tool-9', stageId: 'detect', cost: 0, toolName: tool.name, kind: 'text' }) } catch { /* ignore */ }
-    if (!options.length) options = ['Вариант 1', 'Вариант 2', 'Вариант 3']
-    const idx = variants.length
-    setVariants((prev) => [...prev, { label, value: options[0], options }])
-    setOpenVar((o) => ({ ...o, [idx]: true })); setNewVar(''); setVarBusy(false)
-  }
-  const setVarValue = (i: number, val: string) => setVariants((prev) => prev.map((v, idx) => idx === i ? { ...v, value: val } : v))
-  const removeVariant = (i: number) => setVariants((prev) => prev.filter((_, idx) => idx !== i))
-
   const run = async (fb?: Feedback) => {
     if (generateCost > 0 && s.balance + s.subLeft < generateCost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
     if (!bg || !product) return
-    loader.start('Помещаем товар на ваш фон…', 22)
+    loader.start('Помещаем товар на ваш фон…', 30)
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` ВАЖНО, исправь по замечаниям: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
-    const base = buildPrompt('tool-9', { type, category, specs: params, text: '', format, styleMode: 'inspire', hasRef: false })
-    const subj = type || category || ''
-    const specClause = params.filter((p) => p.value.trim()).length ? ` Характеристики товара: ${params.filter((p) => p.value.trim()).map((p) => `${p.label}: ${p.value}`).join(', ')}.` : ''
-    const variantClause = variants.length ? ` Параметры размещения товара на фоне: ${variants.map((v) => `${v.label}: ${v.value}`).join('; ')}.` : ''
-    const prompt = base + (subj ? ` Товар: ${subj}.` : '') + specClause + variantClause + fbc
+    const subj = type || category || 'товар'
+    const specsStr = params.filter((p) => p.label && p.value.trim()).map((p) => `${p.label}: ${p.value}`).join(', ')
+
+    /* Два запроса, как у Инфографики/Карточки: №1 — промт «Анализ» + Photo 1 (ВАШ ФОН) →
+       готовый промт генерации с реконструкцией сцены; №2 — этот промт (с подставленными
+       данными) + Photo 1 (товар). Фото фона в генерацию не уходит. */
+    let basePrompt = ''
+    try { if (hasAIKey()) basePrompt = await analyzeReference(bg, 'tool-9', undefined, { guard: false }) }
+    catch { /* анализ не удался — резерв: старая схема с двумя фото */ }
+
+    // резерв: одношаговая схема — фон и товар прямыми изображениями
+    const fallbackPrompt = buildPrompt('tool-9', { type, category, specs: params, text: '', format, styleMode: 'inspire', hasRef: false })
+      + (subj ? ` Товар: ${subj}.` : '') + (specsStr ? ` Характеристики товара: ${specsStr}.` : '') + fbc
+    const prompt = basePrompt
+      ? fillGenPrompt(basePrompt, {
+          type: subj, category, specs: specsStr, advantages: '', wishes: '',
+          format: `${format} (${formatPhrase(format)})`, resolution: quality.toUpperCase(), lang: 'Russian (русский)',
+          color: params.find((x) => /цвет|color/i.test(x.label) && x.value)?.value || '',
+        }) + fbc
+      : fallbackPrompt
+    const genPhotos = basePrompt ? [product] : [bg, product]
+
     let out: string | null = null
-    try { if (!hasAIKey()) throw new Error('NO'); out = await generateImage(prompt, [bg, product], { toolId: 'tool-9', stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'image' }, { quality }) }
+    try { if (!hasAIKey()) throw new Error('NO'); out = await generateImage(prompt, genPhotos, { toolId: 'tool-9', stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'image' }, { quality }) }
     catch { out = product }
     finally {
       loader.stop(); setResult(out)
@@ -155,7 +167,7 @@ export default function BackgroundSwap() {
   const fbFlow = useFeedbackFlow((fb) => { s.setToast({ text: 'Генерируем заново…', icon: 'refresh-cw' }); setTimeout(() => run(fb), 300) }, () => { if (genId) s.toggleLike(genId); s.setToast({ text: 'Спасибо за оценку!', icon: 'thumbs-up' }) })
   const startOver = () => {
     setStep(1); setBg(null); setProduct(null); setDetecting(false); setAnalyzed(false)
-    setCategory(''); setType(''); setParams([]); setVariants([]); setOpenVar({}); setNewVar(''); setResult(null); setGenId(null)
+    setCategory(''); setType(''); setParams([]); setSuggestIdx(null); setSuggestCache({}); setResult(null); setGenId(null)
     if (bgInput.current) bgInput.current.value = ''
     if (prodInput.current) prodInput.current.value = ''
   }
@@ -180,7 +192,7 @@ export default function BackgroundSwap() {
 
                 <div className="grid sm:grid-cols-2 gap-4 items-start">
                   <Slot chip="Ваш фон" icon={Layers} subtitle="Сцена, на которую поставим товар" value={bg} onPick={() => bgInput.current?.click()} onClear={() => setBg(null)} />
-                  <Slot chip="Фото товара" icon={Package} subtitle="Товар, который разместим на фоне" value={product} onPick={() => prodInput.current?.click()} onClear={() => { setProduct(null); setAnalyzed(false); setCategory(''); setType(''); setParams([]); setVariants([]) }} />
+                  <Slot chip="Фото товара" icon={Package} subtitle="Товар, который разместим на фоне" value={product} onPick={() => prodInput.current?.click()} onClear={() => { setProduct(null); setAnalyzed(false); setCategory(''); setType(''); setParams([]) }} />
                 </div>
                 <input ref={bgInput} type="file" accept="image/*" className="hidden" onChange={(e) => { onBg(e.target.files?.[0]); e.target.value = '' }} />
                 <input ref={prodInput} type="file" accept="image/*" className="hidden" onChange={(e) => { onProduct(e.target.files?.[0]); e.target.value = '' }} />
@@ -229,57 +241,44 @@ export default function BackgroundSwap() {
                   <p className="text-white/50 text-sm mt-2 max-w-lg mx-auto">AI подобрал параметры размещения — чем точнее данные, тем естественнее результат</p>
                 </div>
 
-                <h3 className="text-sm font-semibold">Характеристики товара</h3>
-                <p className="text-xs text-white/50 mt-1 mb-4">AI определил ключевые параметры для точного размещения</p>
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <span className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-white/70">
+                    {paramsLoading ? <Loader2 size={15} className="text-[#F5C800] animate-spin" /> : <SlidersHorizontal size={15} className="text-[#F5C800]" />} Характеристики
+                  </span>
+                  {!paramsLoading && params.length > 0 && <button onClick={() => ensureParams(true)} className="flex items-center gap-1 text-[13px] text-[#F5C800] hover:underline shrink-0"><RotateCw size={13} /> Пересобрать</button>}
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
                   {(paramsLoading && params.length === 0)
-                    ? Array.from({ length: 6 }).map((_, i) => <div key={i} className="rounded-xl bg-white/[0.04] h-[72px] animate-pulse" />)
+                    ? Array.from({ length: 6 }).map((_, i) => <div key={i} className="rounded-xl bg-white/[0.04] h-[88px] animate-pulse" />)
                     : params.map((sp, i) => (
-                      <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} className="rounded-xl border border-white/[0.08] bg-[#242424] p-3">
-                        <label className="block text-[13px] font-semibold text-white/85 mb-2">{sp.label}</label>
-                        <input value={sp.value} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: e.target.value } : x))} className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3.5 py-2.5 text-[15px] outline-none focus:border-[#F5C800]/50" />
+                      <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} className="group relative rounded-xl border border-white/[0.08] bg-[#242424] p-3 pr-9">
+                        <button onClick={() => setParams((prev) => prev.filter((_, idx) => idx !== i))} title="Удалить характеристику" className="absolute top-2.5 right-2.5 w-6 h-6 rounded-md flex items-center justify-center text-white/30 hover:text-[#EF4444] hover:bg-white/[0.06] transition-colors"><X size={14} /></button>
+                        <input value={sp.label} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder="Название характеристики" className="w-full bg-transparent text-[13.5px] font-semibold text-white/90 mb-2 outline-none placeholder:text-white/30 focus:text-white" />
+                        <input value={sp.value} onChange={(e) => setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: e.target.value } : x))}
+                          onFocus={() => openSuggest(i)} onBlur={() => setTimeout(() => setSuggestIdx((cur) => cur === i ? null : cur), 180)}
+                          placeholder="Значение — впишите или выберите вариант AI" className="w-full bg-[#2e2e2e] border border-white/10 rounded-lg px-3.5 py-2.5 text-[15px] outline-none focus:border-[#F5C800]/50 placeholder:text-white/30" />
+                        {suggestIdx === i && (
+                          <div className="mt-2 min-h-[26px]">
+                            {suggestLoading && !suggestCache[sp.label.trim()] ? (
+                              <span className="flex items-center gap-1.5 text-[12.5px] text-white/50"><Loader2 size={12} className="animate-spin text-[#F5C800]" /> AI подбирает варианты…</span>
+                            ) : (suggestCache[sp.label.trim()] || []).length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Sparkles size={11} className="text-[#F5C800] shrink-0" />
+                                {(suggestCache[sp.label.trim()] || []).map((v) => (
+                                  <button key={v} type="button"
+                                    onMouseDown={(e) => { e.preventDefault(); setParams((prev) => prev.map((x, idx) => idx === i ? { ...x, value: v } : x)); setSuggestIdx(null) }}
+                                    className="px-3 py-1.5 rounded-full border border-[#F5C800]/35 bg-[#F5C800]/[0.08] text-[13px] text-[#F5C800] hover:bg-[#F5C800]/[0.18] transition-colors">
+                                    {v}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </motion.div>
                     ))}
                 </div>
-
-                {/* параметры с выбором — влияют на то, как товар встанет на фон */}
-                <div className="mt-8 pt-8 border-t border-white/[0.08]">
-                  <h3 className="text-sm font-semibold">Параметры с выбором</h3>
-                  <p className="text-xs text-white/50 mt-1 mb-4">Раскройте блок и выберите вариант. Можно добавить свой параметр — нейросеть подберёт значения</p>
-                  <div className="space-y-2.5">
-                    {(paramsLoading && variants.length === 0)
-                      ? Array.from({ length: 3 }).map((_, i) => <div key={i} className="rounded-xl bg-white/[0.04] h-[48px] animate-pulse" />)
-                      : variants.map((v, i) => {
-                        const open = !!openVar[i]
-                        return (
-                          <div key={i} className="rounded-xl border border-white/[0.08] bg-[#242424] overflow-hidden">
-                            <button onClick={() => setOpenVar((o) => ({ ...o, [i]: !o[i] }))} className="w-full flex items-center justify-between gap-2 px-3.5 py-3 text-left">
-                              <span className="text-[15px]"><span className="font-semibold text-white/80">{v.label}:</span> <span className="font-semibold text-[#F5C800]">{v.value || '—'}</span></span>
-                              <span className="flex items-center gap-1 shrink-0">
-                                <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); removeVariant(i) }} className="w-6 h-6 rounded-md flex items-center justify-center text-white/30 hover:text-[#EF4444] transition-colors"><X size={13} /></span>
-                                <ChevronDown size={15} className={`text-white/45 transition-transform ${open ? 'rotate-180' : ''}`} />
-                              </span>
-                            </button>
-                            <AnimatePresence initial={false}>
-                              {open && (
-                                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                                  <div className="px-3.5 pb-3.5 flex flex-wrap gap-2">
-                                    {v.options.map((o) => (
-                                      <button key={o} onClick={() => setVarValue(i, o)} className="px-3 py-1.5 rounded-lg border text-[13.5px] font-medium transition-colors" style={{ borderColor: v.value === o ? ACCENT : 'rgba(255,255,255,0.1)', color: v.value === o ? ACCENT : 'rgba(255,255,255,0.7)', background: v.value === o ? 'rgba(245,200,0,0.1)' : '#2e2e2e' }}>{o}</button>
-                                    ))}
-                                  </div>
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
-                          </div>
-                        )
-                      })}
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <input value={newVar} onChange={(e) => setNewVar(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addVariant()} placeholder="Добавить параметр (напр. «Отражение»)" className="flex-1 bg-[#2e2e2e] border border-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#F5C800]/50 placeholder:text-white/30" />
-                    <button onClick={addVariant} disabled={!newVar.trim() || varBusy} className="flex items-center gap-1.5 rounded-lg border border-[#F5C800]/30 text-[#F5C800] px-3.5 py-2.5 text-[13px] font-semibold hover:bg-[#F5C800]/[0.06] disabled:opacity-40 transition-colors">{varBusy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Добавить</button>
-                  </div>
-                </div>
+                {!paramsLoading && <button onClick={() => setParams((prev) => [...prev, { label: '', value: '' }])} className="mt-3 flex items-center gap-1.5 text-[14px] font-semibold text-[#F5C800] hover:underline"><Plus size={16} /> Добавить характеристику</button>}
 
                 <SettingsGroup label="Формат кадра"><FormatPicker value={format} onChange={setFormat} /></SettingsGroup>
                 <SettingsGroup label="Разрешение"><QualityPicker value={quality} onChange={setQuality} /></SettingsGroup>

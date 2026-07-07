@@ -214,12 +214,12 @@ export function CountPicker({ value, onChange, counts, recommended }: { value: n
   )
 }
 
-/* Выбор языка генерируемого контента — карточки в едином стиле (флаг + код + название). */
+/* Выбор языка генерируемого контента — карточки: флаг + название языка + русская подпись. */
 const LANGS: { id: Lang; code: string; name: string; flag: string }[] = [
-  { id: 'ru', code: 'RU', name: 'Русский', flag: '🇷🇺' },
-  { id: 'en', code: 'EN', name: 'English', flag: '🇬🇧' },
-  { id: 'zh', code: '中文', name: 'Китайский', flag: '🇨🇳' },
-  { id: 'fr', code: 'FR', name: 'Français', flag: '🇫🇷' },
+  { id: 'ru', code: 'Русский', name: 'русский', flag: '🇷🇺' },
+  { id: 'en', code: 'English', name: 'английский', flag: '🇬🇧' },
+  { id: 'zh', code: '中文', name: 'китайский', flag: '🇨🇳' },
+  { id: 'fr', code: 'Français', name: 'французский', flag: '🇫🇷' },
 ]
 export function LangPicker({ value, onChange }: { value: Lang; onChange: (l: Lang) => void }) {
   return (
@@ -233,7 +233,7 @@ export function LangPicker({ value, onChange }: { value: Lang; onChange: (l: Lan
             <AnimatePresence>{on && <motion.span initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0, opacity: 0 }} className="absolute top-1.5 right-1.5 w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center z-10" style={{ background: ACCENT, color: '#111' }}><Check size={11} strokeWidth={3} /></motion.span>}</AnimatePresence>
             <span className="flex items-center justify-center h-8 sm:h-11 text-[22px] sm:text-[28px] leading-none">{l.flag}</span>
             <span className="flex flex-col items-center leading-tight text-center w-full min-w-0">
-              <span className="font-['Unbounded'] font-bold text-[11px] sm:text-[13px]" style={{ color: on ? ACCENT : 'rgba(255,255,255,0.88)' }}>{l.code}</span>
+              <span className="font-['Unbounded'] font-bold text-[10px] sm:text-[12.5px] truncate max-w-full" style={{ color: on ? ACCENT : 'rgba(255,255,255,0.88)' }}>{l.code}</span>
               <span className="text-[9px] sm:text-[10.5px] text-white/55 mt-0.5 truncate max-w-full">{l.name}</span>
             </span>
           </motion.button>

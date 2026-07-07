@@ -17,7 +17,7 @@ import {
   chatUsersSummary, listUserChatsAdmin, getChatAny, listChatMsgs,
   topFreeToday, listQuarantined, liftQuarantine, freeSpendToday, dayKey,
   financeByTool, financeByMethod, recentPaymentsRaw, recentOperationsRaw, opsSinceDetailed,
-  addBalance, insertPayment, listPayments, listOperations,
+  addBalance, insertPayment, listPayments, listOperations, listPromptTrace,
 } from './db.js'
 import { sendMailCode, mailConfigured, isRussianEmail } from './mail.js'
 import { registerSocialRoutes, vkConfigured } from './social.js'
@@ -411,6 +411,13 @@ app.delete('/api/admin/errors', async (req, reply) => {
   if (!adminTokenOk(req)) return reply.code(403).send({ error: 'FORBIDDEN' })
   clearErrors.run()
   return { ok: true }
+})
+/* ход промтов: последние вызовы нейросети с полным текстом запроса/ответа (витрина в админке) */
+app.get('/api/admin/prompt-trace', async (req, reply) => {
+  if (!adminTokenOk(req)) return reply.code(403).send({ error: 'FORBIDDEN' })
+  const tool = String(req.query?.tool || '').trim()
+  const limit = Math.min(300, Math.max(1, Number(req.query?.limit) || 100))
+  return { rows: listPromptTrace(tool || null, limit) }
 })
 
 /* ── общий конфиг генераций (промпты/модели/цены задаются в админке) ── */

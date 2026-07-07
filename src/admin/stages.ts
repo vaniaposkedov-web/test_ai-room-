@@ -47,6 +47,6 @@ export const TOOL_SURFACE: Record<string, PromptSurface> = {
   'tool-6': { stages: [], gen: 'image', ph: ['type', 'format'] }, // 1 этап: генерация по шаблону (анализа нет — {type} = «товар»)
   'tool-7': { stages: [], gen: 'image', refAnalysis: true, promptFromAnalysis: true }, // 2 запроса: анализ референсов → готовый промт → генерация с нуля (без фото)
   'tool-8': { stages: [], gen: 'image', refAnalysis: true, promptFromAnalysis: true, templateFallback: true, ph: ['text', 'format'] }, // реф есть → 2 запроса; нет → шаблон с {text}
-  'tool-9': { stages: ['detect'], gen: 'image' },         // 2 этапа: анализ + генерация
-  'tool-10': { stages: [], gen: 'image', directRefs: true }, // 1 этап: генерация (референсы — прямыми фото)
+  'tool-9': { stages: ['detect', 'bgspecs'], gen: 'image', refAnalysis: true, promptFromAnalysis: true }, // фон: анализ фона → промт; генерация с фото товара
+  'tool-10': { stages: [], gen: 'image', refAnalysis: true, promptFromAnalysis: true }, // 2 запроса: анализ рефов (обязательны) → готовый промт → генерация с нуля; шаблона-резерва нет
 }

@@ -647,6 +647,90 @@ FINAL OUTPUT RULES
 - Print ONLY the editing prompt. Fill everything with concrete extracted values.
 - Keep the DATA placeholders ({text}, {format}, {resolution}) exactly as they are — the system substitutes real values.`
 
+/* «Свой вариант фона» (tool-9): промт «Анализ» — реверс ФОНА пользователя в готовый промт
+   размещения товара. Запрос №1: этот промт + Photo 1 (фон) → промт генерации.
+   Запрос №2: промт + Photo 1 (товар) → результат (фон воссоздаётся по описанию, фото фона не уходит). */
+export const BACKGROUND_ANALYSIS_PROMPT = `ROLE
+You are a senior product-photography prompt engineer specializing in scene reconstruction and product compositing for Russian marketplaces (Wildberries, Ozon).
+
+INPUT
+ONE image: the user's BACKGROUND / scene photo. There is NO product photo at this stage — the prompt you write will later run WITH the user's product photo attached as Photo 1.
+
+CORE PRINCIPLE — three axes, never confuse them:
+1) SCENE FIDELITY → reconstruct the background faithfully: every surface, prop, texture, color and light of the scene must be described so precisely that the generator rebuilds THIS scene, not a similar one.
+2) PRODUCT INTEGRITY → the product on Photo 1 is untouchable: shape, color, material, logos, proportions stay exactly as they are. The scene is rebuilt AROUND the product.
+3) DETAIL BUDGET → no length limit. Spend it on CONCRETE specifics (exact materials, hex-like palette values, light direction and temperature, camera height and angle, each prop). Vague adjectives ("beautiful", "cozy", "high quality") are BANNED — replace each with a reproducible descriptor.
+
+TASK
+Analyze the background and output ONE ready-to-use image-generation prompt that places the attached product photo (Photo 1) into a faithful reconstruction of this exact scene. Do NOT generate any image now. Output ONLY the generation prompt (with the DATA block). No analysis, no commentary, no markdown fences.
+
+ANALYZE THE SCENE IN DEPTH (use in the prompt, do not print separately):
+- Environment: what the place is, layout, every visible surface and its material/texture.
+- Palette: exact tones (hex-like) of background, surfaces, accents.
+- Light: sources, direction, softness, color temperature, shadows, highlights, reflections.
+- Camera: height, angle, focal length feel, depth of field, crop.
+- Props and details: list each relevant element and its position.
+- Mood: premium / lifestyle / minimal / natural — expressed through concrete features.
+
+OUTPUT THE GENERATION PROMPT with this structure:
+- Task line: Photo 1 is the product ({type}, category: {category}) — keep its shape, color, material and logos exactly; place it into the scene described below.
+- Scene block: the full reconstruction of the user's background (all concrete, from the analysis).
+- Placement block: perspective-correct position and scale of the product on the main surface, realistic contact shadows and reflections matching the described light. Use the characteristics for scale hints: {specs}.
+- Hard rules: product untouched, photorealistic, no text, no watermarks, no artifacts.
+- DATA block at the very end, exactly:
+DATA (control parameters, never render as text):
+product: {type} (category: {category})
+characteristics: {specs}
+aspect ratio (image size only): {format}
+resolution: {resolution}
+
+FINAL OUTPUT RULES
+- Print ONLY the generation prompt. Fill everything with concrete extracted values.
+- Keep the placeholders {type}, {category}, {specs}, {format}, {resolution} exactly as they are — the system substitutes real values.`
+
+/* Создание логотипа (tool-10): промт «Анализ» — реверс референсов в готовый промт генерации ЛОГОТИПА.
+   Запрос №1: этот промт + Photo 1…4 (референсы) → промт генерации.
+   Запрос №2: готовый промт БЕЗ изображений — логотип рисуется с нуля. */
+export const LOGO_ANALYSIS_PROMPT = `ROLE
+You are a senior brand-identity designer and logo prompt engineer. You reverse-engineer reference logos into precise, reproducible logo-generation prompts.
+
+INPUT
+One or more reference images (logo style to reuse) and the brand data in DATA. There is NO product photo — the logo will be generated from scratch.
+
+CORE PRINCIPLE — three axes, never confuse them:
+1) STYLE FIDELITY → extract the reference character faithfully: mark construction (lettermark / wordmark / emblem / abstract), geometry, line weight, negative space tricks, typography character, composition.
+2) BRAND OWNERSHIP → the result must be a NEW unique logo for the user's brand, not a copy: reuse the visual language, never the exact mark or name of the reference.
+3) DETAIL BUDGET → no length limit. Spend it on CONCRETE specifics (exact shapes, stroke weight, corner radius feel, letter case and spacing, layout). Vague adjectives ("modern", "stylish", "premium") are BANNED — replace each with a reproducible descriptor.
+
+TASK
+Analyze the reference(s) and output ONE ready-to-use logo-generation prompt for the user's brand. Do NOT generate any image now. Output ONLY the generation prompt (with the DATA block). No analysis, no commentary, no markdown fences.
+
+ANALYZE IN DEPTH (use in the prompt, do not print separately):
+- Mark type: lettermark / wordmark / emblem / mascot / abstract symbol; how symbol and text relate.
+- Geometry: base shapes, symmetry, grid feel, line weight, corner treatment, negative space.
+- Typography: case, weight, width, letter-spacing, character (geometric / humanist / condensed / serif).
+- Composition: symbol-to-text layout, proportions, alignment, padding.
+- Rendering: flat vector / gradient / outline / 3D feel — keep it VECTOR-clean regardless.
+
+OUTPUT THE GENERATION PROMPT with this structure:
+- Task line: design a professional logo for the brand «{brand}» (business: {type}), in the visual language described below.
+- Style block: mark type, geometry, typography, composition — all concrete, from the analysis.
+- Text rule: the logo text is EXACTLY «{brand}» — spelled correctly, clean and readable; no other words on the image.
+- Color rule: use exactly these colors by roles: {colors}.
+- Rendering rules: flat vector aesthetics, crisp edges, centered composition on a clean solid background, no photorealism, no mockups, no watermarks.
+- DATA block at the very end, exactly:
+DATA (control parameters, never render as text):
+brand name (the only text allowed on the logo): {brand}
+business / niche: {type}
+colors by roles: {colors}
+aspect ratio (image size only): {format}
+resolution: {resolution}
+
+FINAL OUTPUT RULES
+- Print ONLY the generation prompt. Fill everything with concrete extracted values.
+- Keep the placeholders {brand}, {type}, {colors}, {format}, {resolution} exactly as they are — the system substitutes real values.
+- If several references are attached, merge them into one coherent style (dominant reference = the first).`
+
 export const refAnalysisPrompt = (toolId: string): string =>
   serverConfig().promptOverrides?.[`${toolId}:refanalysis`] || loadSettings().promptOverrides[`${toolId}:refanalysis`]
     || analysisPromptDefault(toolId)
@@ -654,19 +738,22 @@ export const refAnalysisPrompt = (toolId: string): string =>
 export const analysisPromptDefault = (toolId: string): string =>
   toolId === 'tool-7' ? GENERATION_ANALYSIS_PROMPT
     : toolId === 'tool-8' ? EFFECTS_ANALYSIS_PROMPT
-      : toolId === 'tool-1' || toolId === 'tool-2' ? INFOGRAPHIC_ANALYSIS_PROMPT
-        : DEFAULT_REF_ANALYSIS
+      : toolId === 'tool-9' ? BACKGROUND_ANALYSIS_PROMPT
+        : toolId === 'tool-10' ? LOGO_ANALYSIS_PROMPT
+          : toolId === 'tool-1' || toolId === 'tool-2' ? INFOGRAPHIC_ANALYSIS_PROMPT
+            : DEFAULT_REF_ANALYSIS
 
 /* ── Подстановка данных пользователя в итоговый промт генерации (tool-1) ──
    Ответ анализа может содержать плейсхолдеры {type}/{category}/{categories}/{specs}/{advantages}/
    {tagline}/{wishes}/{format}/{resolution}/{lang}/{color} (регистр не важен) — заменяем их данными.
    Если ни одного плейсхолдера нет — добавляем блок DATA в конец, чтобы данные не потерялись. */
-export interface GenData { type: string; category: string; specs: string; advantages: string; wishes: string; format: string; resolution: string; lang: string; color: string }
+export interface GenData { type: string; category: string; specs: string; advantages: string; wishes: string; format: string; resolution: string; lang: string; color: string; brand?: string; colors?: string }
 export function fillGenPrompt(prompt: string, d: GenData): string {
   const map: Record<string, string> = {
     type: d.type, category: d.category, categories: d.category, specs: d.specs,
     advantages: d.advantages, tagline: d.wishes, wishes: d.wishes, text: d.wishes,
     format: d.format, resolution: d.resolution, lang: d.lang, language: d.lang, color: d.color,
+    brand: d.brand ?? '', colors: d.colors ?? '',
   }
   let found = false
   const out = prompt.replace(/\{(\w+)\}/gi, (m, key: string) => {

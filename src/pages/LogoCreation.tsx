@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { PenTool, Image as ImageIcon, Sparkles, X, Plus, Maximize2, Palette, Check, Pipette } from 'lucide-react'
+import { PenTool, Image as ImageIcon, Sparkles, X, Plus, Maximize2, Palette, Pipette } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
-import { getTool, buildPrompt, toolTotalCost } from '@/workspace/tools'
-import { generateImage, hasAIKey, maxVariantsForTool } from '@/lib/ai'
+import { getTool, toolTotalCost, fillGenPrompt, formatPhrase } from '@/workspace/tools'
+import { generateImage, analyzeReference, hasAIKey, maxVariantsForTool } from '@/lib/ai'
 import StudioToast from '@/workspace/StudioToast'
 import ImageZoom from '@/workspace/ImageZoom'
 import {
@@ -29,18 +29,14 @@ const PALETTES: Palette[] = [
 ]
 /* Расширенный набор отдельных цветов для ручного комбинирования. */
 const SWATCHES = ['#F5C800', '#FF7A00', '#FF2D78', '#E11D48', '#7C3AED', '#2563EB', '#38BDF8', '#10B981', '#00FF66', '#FFFFFF', '#9CA3AF', '#111111']
-const MAX_COLORS = 3
 
-const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((c, i) => c.toLowerCase() === b[i]?.toLowerCase())
-/* Роли цветов по порядку выбора — чтобы пользователь понимал, за что каждый отвечает */
-const ROLE = ['фон', 'цвет логотипа', 'акцент']
-/* светлый ли цвет (для контраста галочки на свотче) */
-const isLightColor = (hex: string) => {
-  const h = hex.replace('#', '')
-  if (h.length < 6) return false
-  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16)
-  return 0.299 * r + 0.587 * g + 0.114 * b > 160
-}
+/* Роли цветов — явные слоты: пользователь назначает цвет конкретной роли, а не порядку выбора.
+   Слот «Фон» обязателен; «Логотип» и «Доп. цвет» можно оставить пустыми (AI подберёт сам). */
+type ColorSlots = [string, string | null, string | null]
+const ROLES = ['Фон', 'Логотип', 'Доп. цвет'] as const
+const ROLE_HINT = ['подложка знака', 'цвет самого знака и текста', 'акцентные детали'] as const
+const slotsEqualPalette = (s: ColorSlots, p: string[]) =>
+  s.filter(Boolean).length === p.length && p.every((c, i) => (s[i] || '').toLowerCase() === c.toLowerCase())
 /* HSL ⇄ HEX — для собственного пикера цвета: нативный input type=color
    на части мобильных браузеров не открывается, поэтому пикер свой на слайдерах */
 function hslToHex(h: number, s: number, l: number): string {
@@ -67,8 +63,10 @@ function hexToHsl(hex: string): [number, number, number] {
   return [Math.round(h), Math.round(s * 100), Math.round(l * 100)]
 }
 
-/* Цветовая студия логотипа: палитры + свои цвета + комбинирование (до 3 цветов). */
-function ColorStudio({ colors, setColors }: { colors: string[]; setColors: (c: string[]) => void }) {
+/* Цветовая студия логотипа: слоты-роли (Фон / Логотип / Доп. цвет) + палитры + свои цвета.
+   Клик по роли выбирает её, клик по цвету — назначает выбранной роли и переходит к следующей пустой. */
+function ColorStudio({ slots, setSlots }: { slots: ColorSlots; setSlots: (c: ColorSlots) => void }) {
+  const [active, setActive] = useState(0) // какая роль сейчас получает цвет
   const [customColors, setCustomColors] = useState<string[]>([]) // своя палитра — добавленные пользователем цвета
   const [pickerOpen, setPickerOpen] = useState(false)
   const [hue, setHue] = useState(48)
@@ -82,28 +80,59 @@ function ColorStudio({ colors, setColors }: { colors: string[]; setColors: (c: s
     const m = /^#?([0-9a-f]{6})$/i.exec(v.trim())
     if (m) { const [h, sv, lv] = hexToHsl('#' + m[1]); setHue(h); setSat(sv); setLig(lv) }
   }
-  const has = (c: string) => colors.some((x) => x.toLowerCase() === c.toLowerCase())
-  const toggle = (c: string) => {
-    if (has(c)) { if (colors.length > 1) setColors(colors.filter((x) => x.toLowerCase() !== c.toLowerCase())) }
-    else if (colors.length < MAX_COLORS) setColors([...colors, c])
+  /* назначить цвет активной роли и перейти к следующей незаполненной */
+  const assign = (c: string) => {
+    const next = [...slots] as ColorSlots
+    next[active] = c
+    setSlots(next)
+    const empty = [0, 1, 2].find((i) => i !== active && !next[i])
+    if (empty !== undefined) setActive(empty)
   }
+  const clearSlot = (i: number) => { if (i === 0) return; const next = [...slots] as ColorSlots; next[i] = null; setSlots(next); setActive(i) }
+  const usedBy = (c: string) => slots.findIndex((x) => (x || '').toLowerCase() === c.toLowerCase())
   const addCustom = (c: string) => {
-    const lc = c.toLowerCase()
-    const known = [...SWATCHES, ...customColors].some((x) => x.toLowerCase() === lc)
+    const known = [...SWATCHES, ...customColors].some((x) => x.toLowerCase() === c.toLowerCase())
     if (!known) setCustomColors((p) => [...p, c].slice(-10)) // запоминаем в своей палитре
-    if (!has(c) && colors.length < MAX_COLORS) setColors([...colors, c])
+    assign(c)
   }
 
   return (
     <div className="space-y-4">
-      {/* готовые палитры */}
+      {/* слоты-роли: сначала выбираете роль, потом цвет */}
       <div>
-        <span className="flex items-center gap-1.5 text-[11px] text-white/40 mb-2"><Palette size={12} /> Готовые палитры</span>
+        <span className="text-[11px] text-white/40 mb-2 block">Шаг 1 — выберите роль, шаг 2 — назначьте ей цвет из палитры ниже</span>
+        <div className="grid grid-cols-3 gap-2">
+          {ROLES.map((r, i) => {
+            const on = active === i
+            const c = slots[i]
+            return (
+              <button key={r} type="button" onClick={() => setActive(i)}
+                className="relative rounded-xl border px-3 py-2.5 text-left transition-colors"
+                style={{ borderColor: on ? '#F5C800' : 'rgba(255,255,255,0.1)', background: on ? 'rgba(245,200,0,0.08)' : '#242424' }}>
+                <span className="flex items-center gap-2">
+                  {c
+                    ? <span className="w-6 h-6 rounded-full border border-black/30 shrink-0" style={{ background: c }} />
+                    : <span className="w-6 h-6 rounded-full border border-dashed border-white/25 shrink-0 flex items-center justify-center text-white/30"><Plus size={12} /></span>}
+                  <span className="min-w-0">
+                    <span className={`block text-[12.5px] font-semibold truncate ${on ? 'text-white' : 'text-white/75'}`}>{r}{i === 0 && <span className="text-[#F5C800]"> *</span>}</span>
+                    <span className="block text-[10px] text-white/35 truncate">{c ? c.toUpperCase() : i === 0 ? ROLE_HINT[0] : 'AI подберёт сам'}</span>
+                  </span>
+                </span>
+                {c && i > 0 && <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); clearSlot(i) }} title="Очистить" className="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center text-white/30 hover:text-[#EF4444]"><X size={12} /></span>}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* готовые палитры — заполняют роли разом */}
+      <div>
+        <span className="flex items-center gap-1.5 text-[11px] text-white/40 mb-2"><Palette size={12} /> Готовые палитры — заполняют все роли сразу</span>
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: 'none' }}>
           {PALETTES.map((p) => {
-            const on = sameSet(colors, p.colors)
+            const on = slotsEqualPalette(slots, p.colors)
             return (
-              <button key={p.id} type="button" onClick={() => setColors(p.colors)}
+              <button key={p.id} type="button" onClick={() => { setSlots([p.colors[0], p.colors[1] ?? null, p.colors[2] ?? null]); setActive(0) }}
                 className="snap-start shrink-0 flex items-center gap-2 rounded-xl border pl-2 pr-3 py-2 transition-colors"
                 style={{ borderColor: on ? '#F5C800' : 'rgba(255,255,255,0.1)', background: on ? 'rgba(245,200,0,0.08)' : '#242424' }}>
                 <span className="flex">{p.colors.map((c, i) => (
@@ -116,17 +145,18 @@ function ColorStudio({ colors, setColors }: { colors: string[]; setColors: (c: s
         </div>
       </div>
 
-      {/* своя палитра: базовые цвета + добавленные пользователем + свой пикер */}
+      {/* цвета: клик назначает выбранной роли */}
       <div>
-        <span className="text-[11px] text-white/40 mb-2 block">Своя палитра — до {MAX_COLORS} цветов: 1-й — фон, 2-й — цвет логотипа, 3-й — акцент</span>
+        <span className="text-[11px] text-white/40 mb-2 block">Цвет для роли «{ROLES[active]}»</span>
         <div className="flex flex-wrap gap-2.5">
           {[...SWATCHES, ...customColors].map((c) => {
-            const on = has(c)
+            const slotIdx = usedBy(c)
+            const on = slotIdx !== -1
             return (
-              <button key={c} type="button" onClick={() => toggle(c)} title={c}
+              <button key={c} type="button" onClick={() => assign(c)} title={on ? `${c} — ${ROLES[slotIdx]}` : c}
                 className="relative w-9 h-9 rounded-full transition-transform active:scale-95 sm:hover:scale-110"
                 style={{ background: c, boxShadow: on ? '0 0 0 2px #1c1c1c, 0 0 0 4px #F5C800' : 'inset 0 0 0 1px rgba(255,255,255,0.15)' }}>
-                {on && <Check size={15} strokeWidth={3} className="absolute inset-0 m-auto" style={{ color: isLightColor(c) ? '#111' : '#fff', filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.4))' }} />}
+                {on && <span className="absolute -top-1 -right-1 min-w-4 h-4 px-0.5 rounded-full bg-[#F5C800] text-[#111] text-[8.5px] font-bold flex items-center justify-center border border-[#1c1c1c]">{ROLES[slotIdx][0]}</span>}
               </button>
             )
           })}
@@ -154,30 +184,27 @@ function ColorStudio({ colors, setColors }: { colors: string[]; setColors: (c: s
               <span className="w-9 h-9 shrink-0 rounded-full border border-white/15" style={{ background: pickHex }} />
               <input value={hexText} onChange={(e) => onHexType(e.target.value)} spellCheck={false} aria-label="HEX-код цвета"
                 className="w-28 rounded-lg border border-white/10 bg-[#242424] px-3 py-2 text-[13px] uppercase text-white outline-none focus:border-[#F5C800]/60" />
-              <button type="button" onClick={() => { addCustom(pickHex); setPickerOpen(false) }} disabled={colors.length >= MAX_COLORS && !has(pickHex)}
-                className="ml-auto rounded-lg bg-[#F5C800] disabled:bg-white/10 disabled:text-white/30 text-[#111] font-semibold text-[13px] px-4 py-2 transition-colors">
-                Добавить цвет
+              <button type="button" onClick={() => { addCustom(pickHex); setPickerOpen(false) }}
+                className="ml-auto rounded-lg bg-[#F5C800] text-[#111] font-semibold text-[13px] px-4 py-2 transition-colors">
+                Назначить роли «{ROLES[active]}»
               </button>
             </div>
-            {colors.length >= MAX_COLORS && !has(pickHex) && <p className="text-[11px] text-white/35">Уже выбрано {MAX_COLORS} цвета — уберите один, чтобы добавить новый.</p>}
           </div>
         )}
       </div>
 
-      {/* выбранная комбинация */}
+      {/* итоговая комбинация по ролям */}
       <div className="rounded-xl border border-white/[0.08] bg-[#1c1c1c] p-3">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[10px] uppercase tracking-wider text-white/35">Выбранная комбинация</span>
-          <span className="text-[10px] text-white/35">{colors.length} / {MAX_COLORS}</span>
-        </div>
-        <div className="h-7 rounded-lg mb-2.5 border border-white/10" style={{ background: colors.length > 1 ? `linear-gradient(90deg, ${colors.join(', ')})` : colors[0] }} />
+        <span className="text-[10px] uppercase tracking-wider text-white/35 block mb-2">Итоговая комбинация</span>
+        <div className="h-7 rounded-lg mb-2.5 border border-white/10" style={{ background: slots.filter(Boolean).length > 1 ? `linear-gradient(90deg, ${slots.filter(Boolean).join(', ')})` : slots[0] }} />
         <div className="flex flex-wrap gap-1.5">
-          {colors.map((c, i) => (
-            <span key={i} className="inline-flex items-center gap-1.5 rounded-full bg-[#2e2e2e] border border-white/10 pl-1.5 pr-2 py-1">
-              <span className="w-3.5 h-3.5 rounded-full border border-black/30" style={{ background: c }} />
-              <span className="text-[10.5px] text-white/55">{ROLE[i]}</span>
-              <span className="text-[10.5px] text-white/35 uppercase">{c}</span>
-              {colors.length > 1 && <button type="button" onClick={() => setColors(colors.filter((_, idx) => idx !== i))} className="text-white/30 hover:text-white"><X size={11} /></button>}
+          {ROLES.map((r, i) => (
+            <span key={r} className="inline-flex items-center gap-1.5 rounded-full bg-[#2e2e2e] border border-white/10 pl-1.5 pr-2 py-1">
+              {slots[i]
+                ? <span className="w-3.5 h-3.5 rounded-full border border-black/30" style={{ background: slots[i]! }} />
+                : <span className="w-3.5 h-3.5 rounded-full border border-dashed border-white/25" />}
+              <span className="text-[10.5px] text-white/55">{r}</span>
+              <span className="text-[10.5px] text-white/35 uppercase">{slots[i] || 'AI подберёт'}</span>
             </span>
           ))}
         </div>
@@ -192,7 +219,7 @@ export default function LogoCreation() {
   const [step, setStep] = useState(1)
   const [brand, setBrand] = useState('')
   const [niche, setNiche] = useState('')
-  const [colors, setColors] = useState<string[]>(['#1C1C1C', '#F5C800'])
+  const [slots, setSlots] = useState<ColorSlots>(['#1C1C1C', '#F5C800', null])
   const [format, setFormat] = useState<Format>('1:1')
   const [quality, setQuality] = useState<Res>('2k')
   const [count, setCount] = useState(4)
@@ -213,15 +240,30 @@ export default function LogoCreation() {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
     loader.start('Создаём логотип…', 16 * count)
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
-    const base = buildPrompt('tool-10', { type: niche || 'магазин', category: '', specs: [], text: '', format, styleMode: 'inspire', hasRef: refs.length > 0 })
-      + (colors.length > 1
-        ? ` Цвета строго по ролям: ${colors.map((c, i) => `${c} — ${['фон', 'основной цвет логотипа', 'дополнительный акцент'][i]}`).join(', ')}.`
-        : ` Фон: ${colors[0]}, цвет самого логотипа подбери контрастным и гармоничным к фону.`)
-      + ` Название бренда: "${brand || 'BRAND'}" — встрой текст аккуратно и читаемо. Векторная эстетика, без фотореализма, профессиональный брендинг.`
-      + ' Стиль, формы и характер знака возьми с приложенных референсов — они главный ориентир.' + fbc
+    // цвета по ролям — единой строкой и для промта «Анализ» ({colors}), и для резервного шаблона
+    const colorsStr = [
+      `фон: ${slots[0]}`,
+      slots[1] ? `основной цвет логотипа: ${slots[1]}` : 'основной цвет логотипа: подобрать контрастным и гармоничным к фону',
+      slots[2] ? `дополнительный цвет (акценты): ${slots[2]}` : null,
+    ].filter(Boolean).join('; ')
+
+    /* Два запроса, как у Инфографики: №1 — промт «Анализ» + референсы (обязательны) →
+       готовый промт генерации; №2 — этот промт (с подставленными данными) БЕЗ изображений —
+       логотип рисуется с нуля. Резервного шаблона нет: без референсов генерация не запускается. */
+    if (!refs.length) { loader.stop(); s.setToast({ text: 'Добавьте хотя бы один референс', icon: 'cpu' }); return }
+    let basePrompt = ''
+    try { if (hasAIKey()) basePrompt = await analyzeReference(refs, 'tool-10', undefined, { guard: false }) }
+    catch { /* обработка ниже */ }
+    if (!basePrompt) { loader.stop(); s.setToast({ text: 'Анализ референса не удался — попробуйте ещё раз', icon: 'cpu' }); return }
+    const base = fillGenPrompt(basePrompt, {
+      type: niche || 'магазин', category: '', specs: '', advantages: '', wishes: '',
+      format: `${format} (${formatPhrase(format)})`, resolution: quality.toUpperCase(), lang: 'Russian (русский)', color: '',
+      brand: brand || 'BRAND', colors: colorsStr,
+    }) + fbc
+    const genImages: string[] = [] // готовый промт — изображения к запросу №2 не прикладываются
     const out: string[] = []
     for (let i = 0; i < count; i++) {
-      try { if (!hasAIKey()) throw new Error('NO'); out.push(await generateImage(base + ` Вариант концепции ${i + 1}.`, refs, { toolId: 'tool-10', stageId: 'generate', cost: toolTotalCost('tool-10'), toolName: tool.name, kind: 'image' })) }
+      try { if (!hasAIKey()) throw new Error('NO'); out.push(await generateImage(base + ` Вариант концепции ${i + 1}.`, genImages, { toolId: 'tool-10', stageId: 'generate', cost: toolTotalCost('tool-10'), toolName: tool.name, kind: 'image' }, { quality })) }
       catch { /* пропускаем неудавшийся вариант */ }
     }
     loader.stop()
@@ -269,7 +311,7 @@ export default function LogoCreation() {
                 <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { Array.from(e.target.files || []).forEach((f) => fileToDataUrl(f, (u) => setRefs((p) => [...p, u].slice(0, 4)))); e.target.value = '' }} />
               </SettingsGroup>
               <SettingsGroup label="Цвета и палитра">
-                <ColorStudio colors={colors} setColors={setColors} />
+                <ColorStudio slots={slots} setSlots={setSlots} />
               </SettingsGroup>
               <SettingsGroup label="Формат"><FormatPicker value={format} onChange={setFormat} formats={['1:1', '4:3', '16:9']} /></SettingsGroup>
               <SettingsGroup label="Качество"><QualityPicker value={quality} onChange={setQuality} /></SettingsGroup>
