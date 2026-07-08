@@ -10,6 +10,8 @@ mkdirSync(DATA_DIR, { recursive: true })
 
 export const db = new DatabaseSync(path.join(DATA_DIR, 'airoom.db'))
 db.exec('PRAGMA journal_mode = WAL;')
+db.exec('PRAGMA busy_timeout = 5000;')    // конкурентные записи не падают SQLITE_BUSY, а ждут до 5 с
+db.exec('PRAGMA synchronous = NORMAL;')   // штатный режим для WAL: быстрее, без потери целостности
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
@@ -158,6 +160,11 @@ CREATE TABLE IF NOT EXISTS video_jobs (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_video_jobs_user ON video_jobs(user_id);
+CREATE INDEX IF NOT EXISTS idx_operations_user ON operations(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_operations_created ON operations(created_at);
+CREATE INDEX IF NOT EXISTS idx_payments_user ON payments(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payments_created ON payments(created_at);
+CREATE INDEX IF NOT EXISTS idx_ai_calls_created ON ai_calls(created_at);
 `)
 export const insertVideoJob = db.prepare('INSERT INTO video_jobs (id, user_id, tool_id, model, prompt, duration, aspect, cost, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
 export const getVideoJob = db.prepare('SELECT * FROM video_jobs WHERE id = ?')

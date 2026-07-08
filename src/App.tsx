@@ -1,25 +1,27 @@
-import { useEffect } from 'react'
+import { useEffect, lazy, Suspense } from 'react'
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import { ModalProvider } from '@/components/ModalProvider'
 import Landing from '@/pages/Landing'
-import ToolSelect from '@/pages/ToolSelect'
-import Infographics from '@/pages/Infographics'
-import ProductCard from '@/pages/ProductCard'
-import PhotoModel from '@/pages/PhotoModel'
-import GptDescription from '@/pages/GptDescription'
-import VideoAnimation from '@/pages/VideoAnimation'
-import WhiteBg from '@/pages/WhiteBg'
-import Generation from '@/pages/Generation'
-import PhotoEffects from '@/pages/PhotoEffects'
-import TrendsAnalysis from '@/pages/TrendsAnalysis'
-import LogoCreation from '@/pages/LogoCreation'
-import Admin from '@/pages/Admin'
-import Privacy from '@/pages/Privacy'
-import Terms from '@/pages/Terms'
-import Billing from '@/pages/Billing'
-import Profile from '@/pages/Profile'
-import Chat from '@/pages/Chat'
+/* Страницы платформы и админки — ленивыми чанками: лендинг (первый экран) грузится быстро,
+   тяжёлые инструменты подтягиваются при заходе в них */
+const ToolSelect = lazy(() => import('@/pages/ToolSelect'))
+const Infographics = lazy(() => import('@/pages/Infographics'))
+const ProductCard = lazy(() => import('@/pages/ProductCard'))
+const PhotoModel = lazy(() => import('@/pages/PhotoModel'))
+const GptDescription = lazy(() => import('@/pages/GptDescription'))
+const VideoAnimation = lazy(() => import('@/pages/VideoAnimation'))
+const WhiteBg = lazy(() => import('@/pages/WhiteBg'))
+const Generation = lazy(() => import('@/pages/Generation'))
+const PhotoEffects = lazy(() => import('@/pages/PhotoEffects'))
+const TrendsAnalysis = lazy(() => import('@/pages/TrendsAnalysis'))
+const LogoCreation = lazy(() => import('@/pages/LogoCreation'))
+const Admin = lazy(() => import('@/pages/Admin'))
+const Privacy = lazy(() => import('@/pages/Privacy'))
+const Terms = lazy(() => import('@/pages/Terms'))
+const Billing = lazy(() => import('@/pages/Billing'))
+const Profile = lazy(() => import('@/pages/Profile'))
+const Chat = lazy(() => import('@/pages/Chat'))
 // ОТКЛЮЧЕНО: подписки «Для организаций»
 // import Subscription from '@/pages/Subscription'
 import AppLayout from '@/workspace/AppLayout'
@@ -58,6 +60,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
     <ModalProvider>
+      <Suspense fallback={<div className="min-h-screen bg-[#1c1c1c]" />}>
       <Routes>
         <Route path="/" element={<LandingGate />} />
         <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
@@ -81,6 +84,7 @@ export default function App() {
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
       </Routes>
+      </Suspense>
     </ModalProvider>
     </MotionConfig>
   )

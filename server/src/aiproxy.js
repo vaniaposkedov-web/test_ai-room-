@@ -163,6 +163,7 @@ async function zvenoCall(body, log) {
     method: 'POST',
     headers: { Authorization: `Bearer ${ZVENO_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(240_000), // зависший upstream не держит соединение вечно (nginx ждёт 300 с)
   })
   if (!res.ok) {
     const t = await res.text().catch(() => '')

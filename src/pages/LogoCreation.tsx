@@ -9,7 +9,7 @@ import StudioToast from '@/workspace/StudioToast'
 import ImageZoom from '@/workspace/ImageZoom'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, QualityPicker, SettingsGroup, GenerateButton, ResetButton,
-  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, downloadUrl, fileToDataUrl,
+  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, downloadImageAtRes, fileToDataUrl,
   RATIO_CSS, FeedbackModal, variantCounts, CountPicker, type Res, type Feedback,
 } from '@/workspace/wizardKit'
 
@@ -317,7 +317,6 @@ export default function LogoCreation() {
               <SettingsGroup label="Качество"><QualityPicker value={quality} onChange={setQuality} /></SettingsGroup>
               <SettingsGroup label="Количество концепций">
                 <CountPicker value={count} onChange={setCount} counts={COUNTS} />
-                <p className="text-[12px] text-white/40 mt-2.5 text-center">До {maxV} вариантов — зависит от модели, выбранной в админке</p>
               </SettingsGroup>
               <div className="flex flex-col items-end mt-9">
                 <GenerateButton onClick={() => run()} disabled={!brand.trim() || !refs.length} icon={Sparkles}>Создать логотип · {cost} ★</GenerateButton>
@@ -340,7 +339,7 @@ export default function LogoCreation() {
                 </div>
               ) : <p className="text-center text-white/40 text-sm">Не удалось сгенерировать — попробуйте ещё раз.</p>}
               <RateRow rate={fbFlow.rate} onLike={fbFlow.like} onDislike={fbFlow.dislike} />
-              <ResultActions onDownload={() => results[0] && downloadUrl(results[0], 'airoom-logo.png')} onShare={() => { navigator.clipboard?.writeText(location.href); s.setToast({ text: 'Ссылка скопирована', icon: 'link-2' }) }} onRetry={startOver} />
+              <ResultActions onDownload={() => results[0] && downloadImageAtRes(results[0], quality, `airoom-logo-${quality}.png`)} onShare={() => { navigator.clipboard?.writeText(location.href); s.setToast({ text: 'Ссылка скопирована', icon: 'link-2' }) }} onRetry={startOver} />
             </motion.div>
           )}
         </div>
