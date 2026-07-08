@@ -13,7 +13,7 @@ import {
   bumpTokenVersion, listUsers, countUsers, getOtp, upsertOtp, bumpOtpAttempts, deleteOtp,
   publicUser, getConfig, setConfig, insertLead, listLeads, setLeadStatus, insertSupport, respondLead, listSupportMine,
   listErrors, clearErrors, recordError,
-  setUserStatus, listOperationsRich, countOpsNonChat, listUserOpsAdmin, getOperationMedia, listAllPayments, financeTotals, operationTotals,
+  setUserStatus, listOperationsRich, countOpsNonChat, listUserOpsAdmin, getOperationMedia, loadMediaValue, makeDbSnapshot, dataDirPath, dbFileSize, listAllPayments, financeTotals, operationTotals,
   chatUsersSummary, listUserChatsAdmin, getChatAny, listChatMsgs,
   topFreeToday, listQuarantined, liftQuarantine, freeSpendToday, dayKey,
   financeByTool, financeByMethod, recentPaymentsRaw, recentOperationsRaw, opsSinceDetailed,
@@ -498,12 +498,52 @@ app.get('/api/admin/operations', async (req, reply) => {
   const offset = Math.max(Number(req.query?.offset ?? 0), 0)
   return { operations: listOperationsRich.all(limit, offset), total: countOpsNonChat.get().n }
 })
+/* ── Бекапы: скачать базу (или базу + фото) прямо из админки ──
+   Снапшот делается VACUUM INTO (консистентно при живом WAL), затем стримится gzip/tar.gz. */
+app.get('/api/admin/backup/info', async (req, reply) => {
+  if (!adminGuard(req, reply)) return
+  const { readdirSync, statSync } = await import('node:fs')
+  const pathMod = await import('node:path')
+  let mediaBytes = 0, mediaFiles = 0
+  try { for (const f of readdirSync(pathMod.join(dataDirPath(), 'media'))) { mediaBytes += statSync(pathMod.join(dataDirPath(), 'media', f)).size; mediaFiles++ } } catch { /* папки может не быть */ }
+  return { dbBytes: dbFileSize(), mediaBytes, mediaFiles }
+})
+app.get('/api/admin/backup/db', async (req, reply) => {
+  if (!adminGuard(req, reply)) return
+  const { createReadStream, unlink } = await import('node:fs')
+  const { createGzip } = await import('node:zlib')
+  const snap = makeDbSnapshot()
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')
+  reply.header('Content-Type', 'application/gzip')
+  reply.header('Content-Disposition', `attachment; filename="airoom-db-${stamp}.db.gz"`)
+  const stream = createReadStream(snap).pipe(createGzip())
+  stream.on('close', () => unlink(snap, () => {}))
+  return reply.send(stream)
+})
+app.get('/api/admin/backup/full', async (req, reply) => {
+  if (!adminGuard(req, reply)) return
+  const { unlink } = await import('node:fs')
+  const { spawn } = await import('node:child_process')
+  const pathMod = await import('node:path')
+  const snap = makeDbSnapshot()
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')
+  reply.header('Content-Type', 'application/gzip')
+  reply.header('Content-Disposition', `attachment; filename="airoom-full-${stamp}.tar.gz"`)
+  // tar: снапшот БД (под именем airoom.db) + папка media
+  const tar = spawn('tar', ['czf', '-', '-C', dataDirPath(), `--transform=s|${pathMod.basename(snap)}|airoom.db|`, pathMod.basename(snap), 'media'], { stdio: ['ignore', 'pipe', 'ignore'] })
+  tar.on('close', () => unlink(snap, () => {}))
+  return reply.send(tar.stdout)
+})
+
 /* фото операции (base64) — отдаются отдельно по клику, а не в общем списке */
 app.get('/api/admin/operations/:id/media', async (req, reply) => {
   if (!adminGuard(req, reply)) return
   const row = getOperationMedia.get(Number(req.params.id))
   if (!row) return reply.code(404).send({ error: 'NOT_FOUND' })
-  return { id: row.id, src_images: row.src_images, result_image: row.result_image }
+  // маркеры file:<имя> раскрываются в data:-URL из data/media; legacy-base64 идёт как есть
+  let src = []
+  try { src = JSON.parse(row.src_images || '[]').map(loadMediaValue).filter(Boolean) } catch { /* битый JSON — пусто */ }
+  return { id: row.id, src_images: JSON.stringify(src), result_image: loadMediaValue(row.result_image) }
 })
 
 /* ── админ-просмотр переписок «Чата с ИИ» ── */

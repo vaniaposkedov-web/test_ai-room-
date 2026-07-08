@@ -106,6 +106,20 @@ export interface PromptTraceRow {
 export const adminPromptTrace = (t: string, tool?: string, limit = 100) =>
   req<{ rows: PromptTraceRow[] }>(t, `/admin/prompt-trace?limit=${limit}${tool ? `&tool=${encodeURIComponent(tool)}` : ''}`)
 
+/* бэкапы: сводка размеров + скачивание файлов с токеном (fetch → blob → сохранение) */
+export interface BackupInfo { dbBytes: number; mediaBytes: number; mediaFiles: number }
+export const adminBackupInfo = (t: string) => req<BackupInfo>(t, '/admin/backup/info')
+export async function adminDownloadBackup(t: string, kind: 'db' | 'full'): Promise<void> {
+  const res = await fetch(`${API}/admin/backup/${kind}`, { headers: { 'X-Admin-Token': t } })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1]
+    || `airoom-${kind}-${Date.now()}.gz`
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 4000)
+}
+
 /* антифрод бесплатных AI-вызовов: мониторинг дня + карантин */
 export interface AntifraudUserRow { user_id: number; calls: number; last_at: number; user_public_id: string | null; user_name: string | null; user_email: string | null }
 export interface AntifraudInfo {

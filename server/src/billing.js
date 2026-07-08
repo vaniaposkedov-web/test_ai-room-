@@ -3,7 +3,7 @@
    звёзды зачисляются сразу с пометкой «Тест». Баланс — серверный (источник истины). */
 import { randomUUID, createHash } from 'node:crypto'
 import {
-  addBalance, insertPayment, insertPaymentPurpose, updatePaymentStatus, findPaymentByYk, findPaymentById,
+  addBalance, insertPayment, insertPaymentPurpose, updatePaymentStatus, findPaymentByYk, findPaymentById, tx,
   listPayments, insertOperation, listOperations, countOperations, findUserById, getConfig,
   chargeStars, canSpend, getOrgPlan, activateSubscription,
   listUserOpsPage, countUserOpsNonChat, listUserPaymentsPage, countUserPayments,
@@ -117,11 +117,9 @@ export function registerBillingRoutes(app, { auth }) {
     const rub = pkg && pkg.rub > 0 ? pkg.rub : Math.round(stars * rate)
 
     if (!liveBilling()) {
-      // тестовый режим до подключения провайдера оплаты
-      addBalance.run(credit, user.id)
-      insertPayment.run(user.id, credit, rub, 'Тест', 'Успешно', null, Date.now())
-      const fresh = findUserById.get(user.id)
-      return { dev: true, credited: credit, balance: fresh.balance }
+      // ПРЕДОХРАНИТЕЛЬ: платёжный провайдер не настроен (например, не подхватился .env) —
+      // никаких бесплатных зачислений, честная ошибка. Тестовые звёзды начисляет админ вручную.
+      return reply.code(503).send({ error: 'BILLING_UNAVAILABLE', message: 'Оплата временно недоступна — попробуйте позже' })
     }
 
     // Robokassa (приоритетный провайдер): InvId = id записи платежа, зачисление — после ResultURL.
@@ -188,15 +186,18 @@ export function registerBillingRoutes(app, { auth }) {
     }
     const rec = findPaymentById.get(Number(invId))
     if (rec && rec.method === 'Robokassa' && rec.status === 'Ожидание') {
-      updatePaymentStatus.run('Успешно', rec.id)
-      if (rec.purpose && String(rec.purpose).startsWith('sub:')) {
-        // оплата подписки «Для организаций» — активируем период вместо зачисления звёзд
-        const planId = Number(String(rec.purpose).slice(4))
-        if (getOrgPlan.get(planId)) { activateSubscription(rec.user_id, planId); req.log.info(`robokassa payment ${invId}: subscription plan ${planId} user ${rec.user_id}`) }
-      } else {
-        addBalance.run(rec.stars, rec.user_id)
-        req.log.info(`robokassa payment ${invId}: +${rec.stars}★ user ${rec.user_id}`)
-      }
+      // статус и зачисление — одной транзакцией: не бывает «Успешно» без звёзд и наоборот
+      tx(() => {
+        updatePaymentStatus.run('Успешно', rec.id)
+        if (rec.purpose && String(rec.purpose).startsWith('sub:')) {
+          // оплата подписки «Для организаций» — активируем период вместо зачисления звёзд
+          const planId = Number(String(rec.purpose).slice(4))
+          if (getOrgPlan.get(planId)) activateSubscription(rec.user_id, planId)
+        } else {
+          addBalance.run(rec.stars, rec.user_id)
+        }
+      })
+      req.log.info(`robokassa payment ${invId}: processed for user ${rec.user_id}`)
     }
     return reply.send(`OK${invId}`)
   })

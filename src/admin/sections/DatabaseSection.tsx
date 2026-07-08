@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Star, Wallet, BarChart3, Ban, CheckCircle2, Plus, Mail, Smartphone, Calendar, Image as ImageIcon, FileText, ChevronRight, ArrowLeft, Loader2, ShieldCheck, Bot } from 'lucide-react'
+import { X, Star, Wallet, BarChart3, Ban, CheckCircle2, Plus, Mail, Smartphone, Calendar, Image as ImageIcon, FileText, ChevronRight, ArrowLeft, Loader2, ShieldCheck, Bot, DatabaseBackup, Download } from 'lucide-react'
 import { Card, SearchBox, SectionTitle, Pill, Stat, TokenBar } from '../ui'
 import {
   adminUsers, adminUserDetail, adminTopup, adminSetStatus, adminUserChats, adminChatMessages,
+  adminBackupInfo, adminDownloadBackup, type BackupInfo,
   fmtDate, fmtDateTime, fmtRub, userLabel,
   type SrvUser, type SrvPayment, type SrvOperation, type ChatStats, type AdminChatInfo, type AdminChatMsg,
 } from '../api'
@@ -17,6 +18,17 @@ export default function DatabaseSection({ token, setToken, rate, onOpenMetrika }
   token: string; setToken: (t: string) => void; rate: number; onOpenMetrika: (userId: number) => void
 }) {
   const [users, setUsers] = useState<SrvUser[]>([])
+  /* бэкапы: сводка размеров + скачивание базы (или базы с фото) на компьютер */
+  const [bk, setBk] = useState<BackupInfo | null>(null)
+  const [bkBusy, setBkBusy] = useState<'db' | 'full' | null>(null)
+  const [bkMsg, setBkMsg] = useState('')
+  const fmtMb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} МБ`
+  const downloadBk = async (kind: 'db' | 'full') => {
+    setBkBusy(kind); setBkMsg('')
+    try { await adminDownloadBackup(token, kind); setBkMsg('Скачивание началось — файл в загрузках браузера') }
+    catch (e) { setBkMsg(`Ошибка: ${(e as Error).message}`) }
+    finally { setBkBusy(null) }
+  }
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
@@ -37,7 +49,7 @@ export default function DatabaseSection({ token, setToken, rate, onOpenMetrika }
     try { setUsers((await adminUsers(token)).users) } catch (e) { setError((e as Error).message) }
     finally { setLoading(false) }
   }
-  useEffect(() => { load() }, [token]) // eslint-disable-line
+  useEffect(() => { load(); if (token) adminBackupInfo(token).then(setBk).catch(() => {}) }, [token]) // eslint-disable-line
 
   const openUser = async (id: number) => {
     setSelId(id); setDetail(null); setDet(null)
@@ -74,6 +86,24 @@ export default function DatabaseSection({ token, setToken, rate, onOpenMetrika }
     <div>
       <SectionTitle title="База данных" desc="Реальные пользователи сервиса: профиль, история пополнений и генераций. Данные с сервера." right={<SearchBox value={q} onChange={setQ} placeholder="Имя, email, телефон…" />} />
       <TokenBar token={token} setToken={setToken} onLoad={load} loading={loading} error={error} />
+
+      {/* ── Бекапы: скачать базу на компьютер ── */}
+      <Card className="mb-5">
+        <div className="flex items-center gap-2 mb-1"><DatabaseBackup size={15} className="text-[#F5C800]" /><span className="font-semibold text-sm">Бекапы</span></div>
+        <p className="text-[12px] text-white/40 mb-3">Сервер сам делает копию базы каждый день в 03:30. Здесь можно скачать актуальную копию на компьютер — консистентный снимок живой базы.</p>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button onClick={() => downloadBk('db')} disabled={bkBusy !== null || !token}
+            className="flex items-center gap-1.5 rounded-lg bg-[#F5C800] text-[#111] font-semibold px-4 py-2.5 text-sm disabled:opacity-40">
+            {bkBusy === 'db' ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Скачать базу (.db.gz)
+          </button>
+          <button onClick={() => downloadBk('full')} disabled={bkBusy !== null || !token}
+            className="flex items-center gap-1.5 rounded-lg border border-white/12 text-white/75 hover:border-[#F5C800]/40 hover:text-[#F5C800] font-semibold px-4 py-2.5 text-sm transition-colors disabled:opacity-40">
+            {bkBusy === 'full' ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} База + фото (.tar.gz)
+          </button>
+          {bk && <span className="text-[12px] text-white/40">база {fmtMb(bk.dbBytes)}{bk.mediaFiles ? ` · фото ${fmtMb(bk.mediaBytes)} (${bk.mediaFiles} шт)` : ''}</span>}
+          {bkMsg && <span className={`text-[12px] ${bkMsg.startsWith('Ошибка') ? 'text-[#EF4444]' : 'text-[#22C55E]'}`}>{bkMsg}</span>}
+        </div>
+      </Card>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         <Stat icon={BarChart3} label="Пользователей" value={users.length} accent />

@@ -486,7 +486,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                   <StageBlock key="card" n={++n} title="Анализ: товар + сверка фото"
                     badge={<><Pill tone="yellow"><Eye size={10} /> vision</Pill><Pill tone="neutral">сверка</Pill></>}>
                     <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['card']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('card', { model: v })} /></Field>
-                    <Field label="Промт «Товар + сверка ракурсов»"><PromptArea value={settings.stages['card']?.prompt || SYSTEM_CARD} onChange={(v) => setStage('card', { prompt: v })} rows={6} /></Field>
+                    <Field label="Промт «Товар + сверка ракурсов»"><PromptArea value={settings.stages['card']?.prompt ?? SYSTEM_CARD} onChange={(v) => setStage('card', { prompt: v })} rows={6} /></Field>
                   </StageBlock>
                 )
                 if (sid === 'bgspecs') return (
@@ -507,7 +507,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                   <StageBlock key="detect" n={++n} title="Анализ"
                     badge={<Pill tone="yellow"><Eye size={10} /> vision</Pill>}>
                     <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['detect']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('detect', { model: v })} /></Field>
-                    <Field label="Промт «Анализ»"><PromptArea value={settings.stages['detect']?.prompt || (stageById('detect')?.defaultPrompt ?? '')} onChange={(v) => setStage('detect', { prompt: v })} rows={4} /></Field>
+                    <Field label="Промт «Анализ»"><PromptArea value={settings.stages['detect']?.prompt ?? (stageById('detect')?.defaultPrompt ?? '')} onChange={(v) => setStage('detect', { prompt: v })} rows={4} /></Field>
                   </StageBlock>
                 )
                 if (sid === 'detail') {
@@ -516,7 +516,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                     <StageBlock key="detail" n={++n} title={isInfo ? 'Характеристики + О чём рассказать' : 'Анализ: характеристики'}
                       badge={<Pill tone="yellow"><Eye size={10} /> vision</Pill>}>
                       <Field label="Модель нейросети"><ModelSelect kind="vision" value={settings.stages['detail']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('detail', { model: v })} /></Field>
-                      <Field label={isInfo ? 'Промт «Характеристики + текст карточки»' : 'Промт «Характеристики»'}><PromptArea value={settings.stages['detail']?.prompt || SYSTEM_DETAILED} onChange={(v) => setStage('detail', { prompt: v })} rows={5} /></Field>
+                      <Field label={isInfo ? 'Промт «Характеристики + текст карточки»' : 'Промт «Характеристики»'}><PromptArea value={settings.stages['detail']?.prompt ?? SYSTEM_DETAILED} onChange={(v) => setStage('detail', { prompt: v })} rows={5} /></Field>
                     </StageBlock>
                   )
                 }
@@ -527,7 +527,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                   <StageBlock key={sid} n={++n} title={st.step}
                     badge={<><Pill tone={st.kind === 'vision' ? 'yellow' : 'neutral'}>{st.kind === 'vision' ? <><Eye size={10} /> vision</> : <><FileText size={10} /> текст</>}</Pill><Pill tone="neutral">общий этап</Pill></>}>
                     <Field label="Модель нейросети этапа"><ModelSelect kind={st.kind} value={cfg.model} fallback={st.defaultModel} onChange={(v) => setStage(sid, { model: v })} /></Field>
-                    <Field label="Промпт этапа"><PromptArea value={cfg.prompt || st.defaultPrompt} onChange={(v) => setStage(sid, { prompt: v })} rows={4} /></Field>
+                    <Field label="Промпт этапа"><PromptArea value={cfg.prompt ?? st.defaultPrompt} onChange={(v) => setStage(sid, { prompt: v })} rows={4} /></Field>
                   </StageBlock>
                 )
               }
@@ -557,7 +557,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                       {surface.promptFromAnalysis ? (
                         <>
                           <Field label="Модель анализа (запрос №1)"><ModelSelect kind="vision" value={settings.stages['refanalysis']?.model || ''} fallback="google/gemini-2.5-flash-lite" onChange={(v) => setStage('refanalysis', { model: v })} /></Field>
-                          <Field label="Промт «Анализ»"><PromptArea value={settings.promptOverrides[`${t.id}:refanalysis`] || analysisPromptDefault(t.id)} onChange={(v) => set({ promptOverrides: { ...settings.promptOverrides, [`${t.id}:refanalysis`]: v } })} rows={10} /></Field>
+                          <Field label="Промт «Анализ»"><PromptArea value={settings.promptOverrides[`${t.id}:refanalysis`] ?? analysisPromptDefault(t.id)} onChange={(v) => set({ promptOverrides: { ...settings.promptOverrides, [`${t.id}:refanalysis`]: v } })} rows={10} /></Field>
                           <Field label="Модель генерации (запрос №2)"><ModelSelect kind={genKind} value={settings.toolModels[t.id] || ''} fallback={fallbackModel} onChange={(v) => set({ toolModels: { ...settings.toolModels, [t.id]: v } })} /></Field>
                           {surface.templateFallback && (
                             <Field label="Шаблон промпта генерации (если референса нет)"><PromptArea value={settings.promptOverrides[t.id] ?? t.defaultTemplate} onChange={(v) => set({ promptOverrides: { ...settings.promptOverrides, [t.id]: v } })} rows={4} /></Field>

@@ -2,13 +2,44 @@
    Используется встроенный node:sqlite (Node ≥ 22.5) — без нативных зависимостей.
    Идентичности пользователя: телефон РФ, российская почта, VK ID, MAX. */
 import { DatabaseSync } from 'node:sqlite'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync, statSync, copyFileSync, unlinkSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 
 const DATA_DIR = process.env.DATA_DIR || './data'
 mkdirSync(DATA_DIR, { recursive: true })
 
 export const db = new DatabaseSync(path.join(DATA_DIR, 'airoom.db'))
+
+/* ── Медиа генераций — ФАЙЛАМИ на диске, не в БД ──
+   base64-картинки раздували SQLite (сотни МБ). Теперь в колонках operations хранится
+   маркер "file:<имя>", сами байты — в data/media/. Старые base64-записи читаются как раньше. */
+export const MEDIA_DIR = path.join(DATA_DIR, 'media')
+mkdirSync(MEDIA_DIR, { recursive: true })
+const MEDIA_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
+/** data:-URL → файл на диске, возвращает маркер "file:<имя>" (не-URL значения возвращаются как есть). */
+export function saveMediaFile(dataUrl) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return dataUrl ?? null
+  try {
+    const m = /^data:(image\/[a-z+]+);base64,(.+)$/s.exec(dataUrl)
+    if (!m) return null
+    const name = `${Date.now().toString(36)}-${randomUUID().slice(0, 8)}.${MEDIA_EXT[m[1]] || 'bin'}`
+    writeFileSync(path.join(MEDIA_DIR, name), Buffer.from(m[2], 'base64'))
+    return `file:${name}`
+  } catch { return null }
+}
+/** маркер "file:<имя>" → data:-URL (для админ-витрины); base64-legacy отдаётся как есть. */
+export function loadMediaValue(v) {
+  if (typeof v !== 'string' || !v.startsWith('file:')) return v ?? null
+  const name = v.slice(5)
+  if (!/^[\w.-]+$/.test(name)) return null // защита от обхода пути
+  try {
+    const buf = readFileSync(path.join(MEDIA_DIR, name))
+    const ext = name.split('.').pop()
+    const mime = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`
+    return `data:${mime};base64,${buf.toString('base64')}`
+  } catch { return null }
+}
 db.exec('PRAGMA journal_mode = WAL;')
 db.exec('PRAGMA busy_timeout = 5000;')    // конкурентные записи не падают SQLITE_BUSY, а ждут до 5 с
 db.exec('PRAGMA synchronous = NORMAL;')   // штатный режим для WAL: быстрее, без потери целостности
@@ -353,6 +384,11 @@ export const logSms = db.prepare('INSERT INTO sms_log (phone, status, provider_i
 
 /* ── биллинг ── */
 export const addBalance = db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?')
+/** Транзакция: несколько записей атомарно (зачисление платежа = статус + баланс одним куском). */
+export function tx(fn) {
+  db.exec('BEGIN IMMEDIATE')
+  try { const r = fn(); db.exec('COMMIT'); return r } catch (e) { db.exec('ROLLBACK'); throw e }
+}
 // атомарное списание: пройдёт только при достаточном балансе
 export const deductBalance = db.prepare('UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?')
 export const insertPayment = db.prepare('INSERT INTO payments (user_id, stars, rub, method, status, yk_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -605,9 +641,13 @@ export function chargeStarsCapped(userId, cost) {
     if (take > 0 && spendSubStmt.run(take, s.id, take, s.stars_limit).changes > 0) charged += take
   }
   if (charged < cost) {
-    const u = findUserById.get(userId)
-    const take = Math.min(cost - charged, Math.max(0, u.balance))
-    if (take > 0) { addBalance.run(-take, userId); charged += take }
+    // атомарно: UPDATE с guard WHERE balance >= take; при гонке перечитываем и пробуем ещё раз
+    for (let attempt = 0; attempt < 3 && charged < cost; attempt++) {
+      const u = findUserById.get(userId)
+      const take = Math.min(cost - charged, Math.max(0, u.balance))
+      if (take <= 0) break
+      if (deductBalance.run(take, userId, take).changes > 0) { charged += take; break }
+    }
   }
   return charged
 }
@@ -620,6 +660,15 @@ export function activateSubscription(userId, planId, days = 30, custom = null) {
     custom?.name ?? null, custom?.priceRub ?? null, custom?.starsLimit ?? null, custom?.discount ?? null)
   return getActiveSub(userId)
 }
+
+/* ── бэкапы: консистентный снапшот живой базы (WAL вливается в один файл) ── */
+export function makeDbSnapshot() {
+  const tmp = path.join(DATA_DIR, `backup-live-${Date.now()}.db`)
+  db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`)
+  return tmp
+}
+export const dataDirPath = () => DATA_DIR
+export const dbFileSize = () => { try { return statSync(path.join(DATA_DIR, 'airoom.db')).size } catch { return 0 } }
 
 /* ── журнал ошибок ── */
 const insertError = db.prepare('INSERT INTO errors (scope, stage, kind, message, detail, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')

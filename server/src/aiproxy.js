@@ -8,7 +8,7 @@ import { Readable } from 'node:stream'
 import {
   findUserById, insertOperation, getConfig, insertAiCall, setAiCallCost,
   aiCostByTool, aiCostByModel, aiCostTotals, recordError, canSpend, chargeStars, chargeStarsCapped,
-  getFreeUsage, bumpFreeUsage, getFreeStageUsage, bumpFreeStageUsage, addStrike, isQuarantined, freeSpendToday, insertPromptTrace,
+  getFreeUsage, bumpFreeUsage, getFreeStageUsage, bumpFreeStageUsage, addStrike, isQuarantined, freeSpendToday, insertPromptTrace, saveMediaFile,
   insertVideoJob, getVideoJob, updateVideoJob,
 } from './db.js'
 
@@ -341,8 +341,8 @@ export function registerAiRoutes(app, { auth }) {
         insertOperation.run({
           user_id: user.id, pid: genPid(), tool_id: toolId, tool_name: toolName, kind: opKind, cost, status: 'Успешно',
           prompt: io.prompt, params: JSON.stringify({ quality, kind, model, cost }),
-          src_images: JSON.stringify(io.imgs.map(okMedia).filter(Boolean)),
-          result_image: okMedia(image), created_at: Date.now(),
+          src_images: JSON.stringify(io.imgs.map(okMedia).filter(Boolean).map(saveMediaFile).filter(Boolean)), // файлы на диске, в БД — маркеры
+          result_image: saveMediaFile(okMedia(image)), created_at: Date.now(),
         })
       } catch { /* журнал операции не критичен для ответа пользователю */ }
       balance = findUserById.get(user.id).balance
