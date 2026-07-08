@@ -40,7 +40,7 @@ const HISTORY_LIMIT = 24   // сколько последних сообщени
 /* Потолок длины ответа. Раньше 2000 — длинные ответы ОБРЕЗАЛИСЬ на полуслове.
    8000 токенов ≈ 20+ тыс. символов; тарификация и так по фактическим токенам
    (usage × тариф модели × наценка), поэтому длинный ответ сам списывает больше звёзд. */
-const MAX_TOKENS = 8000
+const MAX_TOKENS = 16000
 
 const genPid = () => 'PID' + String(Math.floor(10_000_000 + Math.random() * 89_999_999))
 const parseImgs = (s) => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : [] } catch { return [] } }

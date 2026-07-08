@@ -171,7 +171,7 @@ export async function analyzeReference(refImage: string | string[] | null, toolI
     ],
     /* у tool-1/2 ответ = ГОТОВЫЙ промт генерации (бывает 5–8 тыс. символов) + reasoning-модели
        тратят токены из того же лимита — 6000, чтобы промт не обрезался (серверный потолок 8000) */
-    { kind: 'vision', stageId: 'refanalysis', maxTokens: 6000, bill: bill ?? { toolId, stageId: 'refanalysis', cost: 0, toolName: 'Анализ референса', kind: 'text' } },
+    { kind: 'vision', stageId: 'refanalysis', maxTokens: 24000, bill: bill ?? { toolId, stageId: 'refanalysis', cost: 0, toolName: 'Анализ референса', kind: 'text' } },
   )
   return plainText(out)
 }

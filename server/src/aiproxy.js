@@ -23,7 +23,7 @@ const DEFAULTS = {
 // лимит токенов ответа: админский лимит работает как ПОЛ (не даёт reasoning-моделям обрезать
 // JSON), потолок — защита от абсурдных значений. Настраивается в админке (aiconfig.maxTokens).
 const DEFAULT_MAX_TOKENS = 4000
-const MAX_TOKENS_CEIL = 8000
+const MAX_TOKENS_CEIL = 32000 // потолок ответа: длинные промты-ответы (10k+ символов) и reasoning-бюджет не должны резаться
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
 
 /* ── Антифрод бесплатных (cost 0) обращений к нейросети («Начать анализ», «AI идея» и т.п.) ──
@@ -136,7 +136,7 @@ function extractIO(messages) {
       else if (p?.type === 'image_url' && p.image_url?.url) imgs.push(p.image_url.url)
     }
   }
-  return { prompt: prompt.slice(0, 8000), imgs: imgs.slice(0, 4) }
+  return { prompt: prompt.slice(0, 100000), imgs: imgs.slice(0, 4) } // журнал/трейс держат длинные промты целиком
 }
 /* не храним аномально большие картинки (защита от раздувания БД) */
 const okMedia = (sIMG) => (typeof sIMG === 'string' && sIMG.length <= 7_000_000 ? sIMG : null)
@@ -396,7 +396,7 @@ export function registerAiRoutes(app, { auth }) {
     if (!user) return reply.code(401).send({ error: 'UNAUTHORIZED' })
     if (!ZVENO_KEY) return reply.code(503).send({ error: 'AI_DISABLED', message: 'Генерация временно недоступна' })
     const b = req.body || {}
-    const prompt = String(b.prompt || '').slice(0, 4000)
+    const prompt = String(b.prompt || '').slice(0, 10000)
     if (!prompt) return reply.code(400).send({ error: 'BAD_INPUT', message: 'Опишите движение' })
     const duration = clamp(Math.round(Number(b.duration) || 5), 3, 15)
     const aspect = ['16:9', '9:16', '1:1'].includes(b.aspect) ? b.aspect : '9:16'

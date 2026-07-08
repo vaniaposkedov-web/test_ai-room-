@@ -877,7 +877,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
         <div className="flex items-center gap-3 mb-4 flex-wrap rounded-xl border border-white/[0.08] bg-[#262626] px-3.5 py-3">
           <Gauge size={16} className="text-[#F5C800] shrink-0" />
           <span className="text-[13px] font-semibold text-white/85">Лимит токенов на ответ</span>
-          <StarInput value={settings.maxTokens} onCommit={(n) => set({ maxTokens: Math.max(256, Math.min(8000, n)) })} />
+          <StarInput value={settings.maxTokens} onCommit={(n) => set({ maxTokens: Math.max(256, Math.min(32000, n)) })} />
           <span className="text-[11.5px] text-white/40 flex-1 min-w-[200px] leading-snug">Общий пол для этапов анализа и текста — любой модели (включая reasoning) хватит, чтобы не обрезать ответ. На генерацию картинок не влияет. Применяется после «Опубликовать».</span>
         </div>
 
