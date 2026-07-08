@@ -105,7 +105,6 @@ export default function Billing() {
               </div>
               <div className="text-white/45 text-[13px] mt-2">{p.hint}</div>
               <div className="mt-4 text-2xl font-bold">{fmtRub(p.rub)}</div>
-              {p.bonus > 0 && <div className="text-[11px] text-white/35 mt-0.5">≈ {(p.rub / (p.stars + p.bonus)).toFixed(2)} ₽ за звезду</div>}
               <button onClick={() => buy({ packageId: p.id }, p.id)} disabled={paying !== null}
                 className="mt-5 w-full flex items-center justify-center gap-2 rounded-xl py-3 font-['Unbounded'] font-bold text-sm transition-colors disabled:opacity-50"
                 style={{ background: p.popular ? ACCENT : 'rgba(255,255,255,0.06)', color: p.popular ? '#111' : '#fff', border: p.popular ? 'none' : '1px solid rgba(255,255,255,0.1)' }}>
