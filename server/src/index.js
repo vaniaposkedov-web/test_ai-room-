@@ -13,7 +13,7 @@ import {
   bumpTokenVersion, listUsers, countUsers, getOtp, upsertOtp, bumpOtpAttempts, deleteOtp,
   publicUser, getConfig, setConfig, insertLead, listLeads, setLeadStatus, insertSupport, respondLead, listSupportMine,
   listErrors, clearErrors, recordError,
-  setUserStatus, listOperationsRich, countOpsNonChat, listUserOpsAdmin, listAllPayments, financeTotals, operationTotals,
+  setUserStatus, listOperationsRich, countOpsNonChat, listUserOpsAdmin, getOperationMedia, listAllPayments, financeTotals, operationTotals,
   chatUsersSummary, listUserChatsAdmin, getChatAny, listChatMsgs,
   topFreeToday, listQuarantined, liftQuarantine, freeSpendToday, dayKey,
   financeByTool, financeByMethod, recentPaymentsRaw, recentOperationsRaw, opsSinceDetailed,
@@ -497,6 +497,13 @@ app.get('/api/admin/operations', async (req, reply) => {
   const limit = Math.min(Math.max(Number(req.query?.limit ?? 50), 1), 200)
   const offset = Math.max(Number(req.query?.offset ?? 0), 0)
   return { operations: listOperationsRich.all(limit, offset), total: countOpsNonChat.get().n }
+})
+/* фото операции (base64) — отдаются отдельно по клику, а не в общем списке */
+app.get('/api/admin/operations/:id/media', async (req, reply) => {
+  if (!adminGuard(req, reply)) return
+  const row = getOperationMedia.get(Number(req.params.id))
+  if (!row) return reply.code(404).send({ error: 'NOT_FOUND' })
+  return { id: row.id, src_images: row.src_images, result_image: row.result_image }
 })
 
 /* ── админ-просмотр переписок «Чата с ИИ» ── */

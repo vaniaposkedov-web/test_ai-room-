@@ -2,13 +2,39 @@
    Все запросы — с заголовком X-Admin-Token (ADMIN_TOKEN из .env сервера). */
 const API = (import.meta.env.VITE_API_BASE as string | undefined) || 'http://localhost:8717/api'
 
-async function req<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+/* one-shot префетч-кэш: prefetchAdmin() при входе греет ключевые GET-ручки, и первый
+   заход в секцию берёт готовый ответ мгновенно (запись потребляется один раз —
+   дальше секции ходят в сеть как обычно, рассинхрона нет). */
+const prefetchCache = new Map<string, Promise<unknown>>()
+
+async function doReq<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token, ...(init.headers || {}) },
   })
   if (!res.ok) throw new Error(res.status === 403 ? 'Неверный API-токен' : `HTTP ${res.status}`)
   return res.json()
+}
+async function req<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+  const method = String(init.method || 'GET').toUpperCase()
+  if (method !== 'GET') { prefetchCache.clear(); return doReq<T>(token, path, init) } // мутация — прогретое может устареть
+  const key = `${token}:${path}`
+  const hit = prefetchCache.get(key)
+  if (hit) { prefetchCache.delete(key); return hit as Promise<T> }
+  return doReq<T>(token, path, init)
+}
+/** Прогрев админки при входе: страницы открываются уже с данными. Ошибки глотаем — это только ускорение. */
+export function prefetchAdmin(token: string): void {
+  if (!token) return
+  const warm = (path: string) => { const p = doReq(token, path); p.catch(() => prefetchCache.delete(`${token}:${path}`)); prefetchCache.set(`${token}:${path}`, p) }
+  warm('/admin/users')
+  warm('/admin/operations?limit=50')
+  warm('/admin/finance')
+  warm('/admin/errors')
+  warm('/admin/antifraud')
+  warm('/admin/leads')
+  warm('/admin/prompt-trace?limit=300')
+  warm('/admin/chat-users')
 }
 
 export interface SrvUser {
@@ -20,9 +46,15 @@ export interface SrvPayment { id: number; user_id?: number; stars: number; rub: 
 export interface SrvOperation {
   id: number; pid?: string | null; user_id: number; user_public_id?: string | null; tool_id: string; tool_name: string
   kind: string; cost: number; status: string; created_at: number
-  prompt?: string | null; params?: string | null; src_images?: string | null; result_image?: string | null
+  prompt?: string | null; params?: string | null
+  /* фото в списке НЕ приходят (страница весила ~48 МБ) — только флаги; сами фото тянет adminOperationMedia */
+  has_src?: number; has_result?: number
+  src_images?: string | null; result_image?: string | null
   user_name?: string; user_email?: string; user_phone?: string
 }
+/** base64-фото одной операции — грузятся по клику на миниатюру */
+export const adminOperationMedia = (t: string, id: number) =>
+  req<{ id: number; src_images: string | null; result_image: string | null }>(t, `/admin/operations/${id}/media`)
 export interface MonthlyFinance {
   curMonth: string; prevMonth: string
   income: { cur: number; prev: number }

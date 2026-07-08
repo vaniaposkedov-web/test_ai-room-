@@ -4,7 +4,8 @@ import { SectionTitle, Field, input, Pill, Card } from '../ui'
 import { TOOLS, type ToolDef, defaultCost as defCost, TOOL_STAGES, DEFAULT_REF_ANALYSIS, analysisPromptDefault } from '@/workspace/tools'
 import { modelsForKind, ZVENO_MODELS } from '../models'
 import { TOOL_SURFACE, stageById, type PromptSurface } from '../stages'
-import { adminZveno, type ZvenoSummary } from '../api'
+import { adminZveno, adminErrors, type ZvenoSummary } from '../api'
+import type { ServerConfig } from '@/lib/config'
 import { fetchAdminConfig, saveAdminConfig } from '@/lib/config'
 import { SYSTEM_DETAILED, SYSTEM_CARD, SYSTEM_MODEL_SPECS, SYSTEM_BG_SPECS } from '@/lib/ai'
 import { type AISettings, configPayload } from '@/workspace/settings'
@@ -387,18 +388,51 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
     return typeof v === 'number' && v >= 0 ? v : fallback
   }
   const billTotal = (t: ToolDef) => billStages(t).reduce((a, st) => a + billCostOf(t, st.id, st.cost), 0)
-  /* инструмент настроен вручную (промпт/модель/цена этапа отличается от дефолта) — для маркера на вкладке */
-  const isCustomized = (t: ToolDef) =>
-    !!settings.promptOverrides[t.id]?.trim() ||
-    !!settings.systemOverrides[t.id]?.trim() ||
-    !!settings.toolModels[t.id]?.trim() ||
-    Object.keys(settings.stageCost).some((k) => k.startsWith(`${t.id}:`))
+  /* ── маркеры на вкладках инструментов ──
+     жёлтая точка = локальные правки ОТЛИЧАЮТСЯ от опубликованного серверного конфига
+     (гаснет сразу после «Опубликовать»/«Загрузить»); красная = у инструмента есть
+     ошибки за последние 24 часа (журнал «Ошибки»). */
+  const [srvCfg, setSrvCfg] = useState<ServerConfig | null>(null)
+  const [errTools, setErrTools] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    if (!settings.serverToken) return
+    fetchAdminConfig(settings.serverToken).then(setSrvCfg).catch(() => {})
+    adminErrors(settings.serverToken).then((r) => {
+      const dayAgo = Date.now() - 24 * 3600 * 1000
+      setErrTools(new Set(r.errors.filter((e) => e.created_at > dayAgo && /^tool-/.test(e.scope)).map((e) => e.scope)))
+    }).catch(() => {})
+  }, [settings.serverToken]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const norm = (v: unknown) => (v == null ? '' : String(v).trim())
+  /* есть ли у инструмента НЕопубликованные правки (сравнение с серверным снапшотом) */
+  const hasUnpublished = (t: ToolDef): boolean => {
+    if (!srvCfg) return false
+    const sp = srvCfg.promptOverrides ?? {}, ss = srvCfg.systemOverrides ?? {}, sm = srvCfg.toolModels ?? {}
+    const sc = srvCfg.toolCost ?? {}, sst = srvCfg.stageCost ?? {}, sstg = srvCfg.stages ?? {}
+    if (norm(settings.promptOverrides[t.id]) !== norm(sp[t.id])) return true
+    if (norm(settings.promptOverrides[`${t.id}:refanalysis`]) !== norm(sp[`${t.id}:refanalysis`])) return true
+    if (norm(settings.systemOverrides[t.id]) !== norm(ss[t.id])) return true
+    if (norm(settings.toolModels[t.id]) !== norm(sm[t.id])) return true
+    if (norm(settings.toolCost[t.id]) !== norm(sc[t.id])) return true
+    const costKeys = new Set([...Object.keys(settings.stageCost), ...Object.keys(sst)].filter((k) => k.startsWith(`${t.id}:`)))
+    for (const k of costKeys) if (norm(settings.stageCost[k]) !== norm(sst[k])) return true
+    const surf = TOOL_SURFACE[t.id]
+    const stageIds = [...(surf?.stages ?? []), ...(surf?.refAnalysis ? ['refanalysis'] : [])]
+    for (const sid of stageIds) {
+      const loc = settings.stages[sid] ?? { model: '', prompt: '' }
+      const sv = sstg[sid] ?? {}
+      if (norm(loc.model) !== norm(sv.model) || norm(loc.prompt) !== norm(sv.prompt)) return true
+    }
+    return false
+  }
 
   /* публикация конфига на сервер — применяется ко ВСЕМ пользователям */
   const push = async () => {
     setBusy('push'); setSyncMsg('')
     try {
-      await saveAdminConfig(settings.serverToken, configPayload(settings))
+      const payload = configPayload(settings)
+      await saveAdminConfig(settings.serverToken, payload)
+      setSrvCfg(payload) // сервер теперь совпадает с локальным — жёлтые точки гаснут
       setSyncMsg('Опубликовано: настройки действуют для всех пользователей')
     } catch (e) { setSyncMsg(`Ошибка: ${(e as Error).message}`) }
     finally { setBusy(null) }
@@ -407,6 +441,7 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
     setBusy('pull'); setSyncMsg('')
     try {
       const cfg = await fetchAdminConfig(settings.serverToken)
+      setSrvCfg(cfg) // свежий серверный снапшот — точки пересчитаются
       set({
         promptOverrides: cfg.promptOverrides ?? {}, systemOverrides: cfg.systemOverrides ?? {},
         toolModels: cfg.toolModels ?? {}, toolCost: cfg.toolCost ?? {}, stageCost: cfg.stageCost ?? {},
@@ -438,7 +473,8 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
           <Pill tone={t.kind === 'image' ? 'yellow' : 'neutral'}>{t.kind === 'image' ? 'изображение' : 'текст'}</Pill>
           <Pill tone="neutral">{steps} этап{steps === 1 ? '' : steps < 5 ? 'а' : 'ов'}</Pill>
           <Pill tone="green"><Star size={10} /> {billTotal(t)} ★</Pill>
-          {isCustomized(t) && <Pill tone="yellow">изменено</Pill>}
+          {hasUnpublished(t) && <Pill tone="yellow">не опубликовано</Pill>}
+          {errTools.has(t.id) && <Pill tone="red">ошибки за 24 ч</Pill>}
         </div>
         <div>
             {(() => {
@@ -918,7 +954,8 @@ export default function PromptsSection({ settings, setSettings }: { settings: AI
                 style={{ borderColor: on ? '#F5C800' : 'rgba(255,255,255,0.1)', color: on ? '#F5C800' : 'rgba(255,255,255,0.65)', background: on ? 'rgba(245,200,0,0.1)' : '#242424' }}>
                 <t.icon size={15} className={on ? 'text-[#F5C800]' : 'text-white/40'} />
                 {t.name}
-                {isCustomized(t) && <span className="w-1.5 h-1.5 rounded-full bg-[#F5C800] shrink-0" title="настроено вручную" />}
+                {errTools.has(t.id) && <span className="w-1.5 h-1.5 rounded-full bg-[#EF4444] shrink-0" title="Есть ошибки за последние 24 часа — см. раздел «Ошибки»" />}
+                {hasUnpublished(t) && <span className="w-1.5 h-1.5 rounded-full bg-[#F5C800] shrink-0" title="Есть неопубликованные правки — нажмите «Опубликовать»" />}
               </button>
             )
           })}

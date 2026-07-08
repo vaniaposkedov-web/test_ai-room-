@@ -211,6 +211,28 @@ function captureCost(callId) {
     lastUsage = c.totalUsage
   }).catch(() => {})
 }
+/* Точная себестоимость text/vision вызова: токены × прайс модели (₽/1k, кэш 10 мин).
+   Это лечит корневую проблему дельта-механики: при параллельной работе (видео, второй
+   админ, пробы к API) чужие траты размазывались по бесплатным вызовам и ложно
+   исчерпывали дневной антифрод-бюджет — все анализы падали у ВСЕХ пользователей. */
+async function tokenCost(model, ptok, ctok) {
+  try {
+    const list = await fetchModelPricing()
+    const m = list.find((x) => x.id === model)
+    if (!m || (m.in == null && m.out == null)) return null
+    return +((((ptok || 0) / 1000) * (m.in ?? 0)) + (((ctok || 0) / 1000) * (m.out ?? 0))).toFixed(4)
+  } catch { return null }
+}
+/* text/vision — считаем точно по токенам; image — по дельте (цена картинки не в токенах) */
+function captureCostSmart(callId, kind, model, ptok, ctok) {
+  if (kind !== 'image' && (ptok || ctok)) {
+    tokenCost(model, ptok, ctok).then((rub) => {
+      if (rub != null) { try { setAiCallCost.run(rub, callId) } catch { /* не критично */ } }
+      else captureCost(callId) // прайса нет — старый путь по дельте
+    }).catch(() => captureCost(callId))
+  } else captureCost(callId)
+}
+
 /* Видео списывает total_usage мимо captureCost (своя цена в usage.cost) — после завершения
    задачи пересинхронизируем lastUsage, иначе стоимость клипа прилипнет к следующему chat-вызову. */
 function resyncUsage() {
@@ -329,7 +351,7 @@ export function registerAiRoutes(app, { auth }) {
     try {
       const u = json?.usage || {}
       const callId = Number(insertAiCall.run(user.id, toolId, stageId, kind, model, u.prompt_tokens ?? null, u.completion_tokens ?? null, cost === 0 ? 1 : 0, Date.now()).lastInsertRowid)
-      if (callId) captureCost(callId)
+      if (callId) captureCostSmart(callId, kind, model, u.prompt_tokens, u.completion_tokens)
     } catch { /* учёт не критичен для ответа пользователю */ }
 
     // ход промтов: полный текст запроса/ответа для админ-витрины (base64-картинки не пишем, только счёт)

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Star, Coins, Plus, ArrowRightLeft, Loader2, Wallet, Gift } from 'lucide-react'
+import { Star, Coins, Plus, ArrowRightLeft, Loader2, Wallet, Gift, CloudUpload, Check } from 'lucide-react'
 import { Card, SectionTitle, Stat, SearchBox, Field, input, TokenBar } from '../ui'
 import { adminUsers, adminTopup, fmtRub, userLabel, type SrvUser } from '../api'
 import { DEFAULT_PLANS, type AISettings } from '@/workspace/settings'
-import type { PlanCfg } from '@/lib/config'
+import { fetchAdminConfig, saveAdminConfig, type PlanCfg } from '@/lib/config'
 // ОТКЛЮЧЕНО: подписки «Для организаций» (вернуть импорт + тумблер при включении)
 // import { Crown } from 'lucide-react'
 // import SubscriptionsSection from './SubscriptionsSection'
@@ -24,6 +24,23 @@ export default function StarsSection({ token, setToken, settings, setSettings }:
   const plans: PlanCfg[] = settings.plans?.length ? settings.plans : DEFAULT_PLANS
   const setPlan = (i: number, patch: Partial<PlanCfg>) => setSettings({ ...settings, plans: plans.map((p, idx) => (idx === i ? { ...p, ...patch } : p)) })
   const setPopular = (i: number, on: boolean) => setSettings({ ...settings, plans: plans.map((p, idx) => ({ ...p, popular: idx === i ? on : (on ? false : p.popular) })) })
+
+  /* публикация курса и тарифов на сервер — иначе клиенты изменений не увидят
+     (правки без публикации живут только в localStorage этого браузера) */
+  const [pubBusy, setPubBusy] = useState(false)
+  const [pubMsg, setPubMsg] = useState('')
+  const publish = async () => {
+    if (!token) { setPubMsg('Ошибка: нет API-токена — войдите в админку заново'); return }
+    setPubBusy(true); setPubMsg('')
+    try {
+      // мёржим ТОЛЬКО курс и тарифы поверх текущего серверного конфига —
+      // промты и другие настройки не затрагиваются
+      const srv = await fetchAdminConfig(token)
+      await saveAdminConfig(token, { ...srv, starRate: settings.starRate, plans })
+      setPubMsg('Опубликовано: курс и тарифы действуют для всех пользователей')
+    } catch (e) { setPubMsg(`Ошибка: ${(e as Error).message}`) }
+    finally { setPubBusy(false) }
+  }
   const load = async () => {
     if (!token) return
     setLoading(true); setError('')
@@ -70,7 +87,7 @@ export default function StarsSection({ token, setToken, settings, setSettings }:
             <div className="font-['Unbounded'] font-bold text-2xl text-[#F5C800]">1 ★ = {rate} ₽</div>
             <div className="text-[12px] text-white/40 mt-2">100 ★ = {fmtRub(100 * rate)} · 1000 ₽ = {Math.round(1000 / rate)} ★</div>
           </div>
-          <p className="text-[11px] text-white/30 mt-3">Курс сохраняется кнопкой «Сохранить» вверху и публикуется на сервер в разделе «Промты».</p>
+          <p className="text-[11px] text-white/30 mt-3">Изменения курса применяются к клиентам после кнопки «Опубликовать» ниже.</p>
         </Card>
 
         <div className="lg:col-span-2 grid grid-cols-2 gap-4 content-start">
@@ -84,11 +101,12 @@ export default function StarsSection({ token, setToken, settings, setSettings }:
       {/* редактор тарифных планов — карточки оплаты на лендинге и в профиле */}
       <Card className="mb-5">
         <div className="flex items-center gap-2 mb-1"><Wallet size={15} className="text-[#F5C800]" /><span className="font-semibold text-sm">Тарифные планы оплаты</span></div>
-        <p className="text-[12px] text-white/40 mb-4">Карточки «Старт / Студия / Бизнес» — на лендинге и в профиле (/billing). Изменения применяются после кнопки «Опубликовать» в разделе «Промты».</p>
+        <p className="text-[12px] text-white/40 mb-4">Карточки «Старт / Студия / Бизнес» — на лендинге и в профиле (/billing). Чтобы клиенты увидели изменения, нажмите «Опубликовать» под карточками.</p>
         <div className="grid md:grid-cols-3 gap-3">
           {plans.map((p, i) => (
             <div key={p.id} className="rounded-2xl border p-4" style={{ borderColor: p.popular ? '#F5C800' : 'rgba(255,255,255,0.08)', background: p.popular ? 'rgba(245,200,0,0.05)' : '#262626' }}>
               <Field label="Название карточки"><input value={p.name} onChange={(e) => setPlan(i, { name: e.target.value })} className={input} /></Field>
+              <div className="mt-2"><Field label="Подробности (подпись на карточке)"><input value={p.hint ?? ''} onChange={(e) => setPlan(i, { hint: e.target.value.slice(0, 60) })} placeholder="Например: Для регулярных карточек" className={input} /></Field></div>
               <div className="grid grid-cols-2 gap-2 mt-2">
                 <Field label="Звёзды"><input type="number" min={0} value={p.stars} onChange={(e) => setPlan(i, { stars: Math.max(0, Math.round(+e.target.value || 0)) })} className={input} /></Field>
                 <Field label="Цена, ₽"><input type="number" min={0} value={p.rub} onChange={(e) => setPlan(i, { rub: Math.max(0, Math.round(+e.target.value || 0)) })} className={input} /></Field>
@@ -108,6 +126,14 @@ export default function StarsSection({ token, setToken, settings, setSettings }:
               <div className="mt-3 pt-3 border-t border-white/[0.06] text-[11px] text-white/40">Превью: <span className="text-[#F5C800] font-semibold">{p.stars}★{p.bonusOn && p.bonus > 0 ? ` +${p.bonus}` : ''}</span> за {p.rub.toLocaleString('ru-RU')} ₽</div>
             </div>
           ))}
+        </div>
+        <div className="mt-4 pt-4 border-t border-white/[0.06] flex items-center gap-3 flex-wrap">
+          <button onClick={publish} disabled={pubBusy || !token}
+            className="flex items-center gap-1.5 rounded-lg bg-[#F5C800] text-[#111] font-semibold px-4 py-2.5 text-sm disabled:opacity-40">
+            {pubBusy ? <Loader2 size={14} className="animate-spin" /> : <CloudUpload size={14} />} Опубликовать курс и тарифы
+          </button>
+          <span className="text-[11.5px] text-white/35">Публикует курс обмена и карточки — сразу видно всем пользователям</span>
+          {pubMsg && <span className={`flex items-center gap-1.5 text-[12.5px] ${pubMsg.startsWith('Ошибка') ? 'text-[#EF4444]' : 'text-[#22C55E]'}`}>{!pubMsg.startsWith('Ошибка') && <Check size={13} />}{pubMsg}</span>}
         </div>
       </Card>
 

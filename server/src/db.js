@@ -362,8 +362,11 @@ export const listOperations = db.prepare('SELECT id, pid, tool_id, tool_name, ki
 /* пагинация для профиля: списания БЕЗ сообщений чата (tool-11) + постраничные платежи */
 export const listUserOpsPage = db.prepare("SELECT id, tool_id, tool_name, kind, cost, status, created_at FROM operations WHERE user_id = ? AND COALESCE(tool_id, '') != 'tool-11' ORDER BY created_at DESC LIMIT ? OFFSET ?")
 export const countUserOpsNonChat = db.prepare("SELECT COUNT(*) AS n FROM operations WHERE user_id = ? AND COALESCE(tool_id, '') != 'tool-11'")
-export const listUserPaymentsPage = db.prepare('SELECT id, stars, rub, method, status, created_at FROM payments WHERE user_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?')
-export const countUserPayments = db.prepare('SELECT COUNT(*) AS n FROM payments WHERE user_id = ?')
+/* история пополнений в профиле: только реально ЗАЧИСЛЕННЫЕ платежи — брошенные
+   инвойсы «Ожидание» (нажал «оплатить» и ушёл) пользователю не показываем,
+   иначе история выглядит как куча пополнений, которых не было. Админ-«Финансы» видит всё. */
+export const listUserPaymentsPage = db.prepare("SELECT id, stars, rub, method, status, created_at FROM payments WHERE user_id = ? AND status = 'Успешно' ORDER BY created_at DESC LIMIT ? OFFSET ?")
+export const countUserPayments = db.prepare("SELECT COUNT(*) AS n FROM payments WHERE user_id = ? AND status = 'Успешно'")
 export const countOperations = db.prepare('SELECT COUNT(*) AS n FROM operations WHERE user_id = ?')
 
 /* ── чаты ── */
@@ -492,14 +495,19 @@ export const listAllOperations = db.prepare(`
 `)
 /* расширенная история операций для админки (с PID, исходниками/результатом, промптом и параметрами).
    Сообщения «Чата с ИИ» (tool-11) сюда НЕ попадают — для них отдельный просмотр переписок. */
+/* Список БЕЗ base64-фото: страница на 50 строк весила ~48 МБ и вешала всю админку.
+   Вместо блобов — флаги has_src/has_result; сами фото отдаёт getOperationMedia по клику. */
 export const listOperationsRich = db.prepare(`
   SELECT o.id, o.pid, o.user_id, o.tool_id, o.tool_name, o.kind, o.cost, o.status,
-         o.prompt, o.params, o.src_images, o.result_image, o.created_at,
+         o.prompt, o.params, o.created_at,
+         CASE WHEN LENGTH(COALESCE(o.src_images, '')) > 4 THEN 1 ELSE 0 END AS has_src,
+         CASE WHEN o.result_image IS NOT NULL THEN 1 ELSE 0 END AS has_result,
          u.public_id AS user_public_id, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
   FROM operations o LEFT JOIN users u ON u.id = o.user_id
   WHERE COALESCE(o.tool_id, '') != 'tool-11'
   ORDER BY o.created_at DESC LIMIT ? OFFSET ?
 `)
+export const getOperationMedia = db.prepare('SELECT id, src_images, result_image FROM operations WHERE id = ?')
 export const countOpsNonChat = db.prepare("SELECT COUNT(*) AS n FROM operations WHERE COALESCE(tool_id, '') != 'tool-11'")
 /* операции пользователя для админ-карточки — без чат-сообщений */
 export const listUserOpsAdmin = db.prepare("SELECT id, pid, tool_id, tool_name, kind, cost, status, created_at FROM operations WHERE user_id = ? AND COALESCE(tool_id, '') != 'tool-11' ORDER BY created_at DESC LIMIT 100")

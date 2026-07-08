@@ -26,9 +26,9 @@ export const DEFAULT_CHAT_VISIBLE: string[] = [
 
 /* Тарифные планы по умолчанию (пока админ не задал свои). Цена ₽ — явная. */
 export const DEFAULT_PLANS: PlanCfg[] = [
-  { id: 'start', name: 'Старт', stars: 100, bonus: 0, bonusOn: false, rub: 100, popular: false },
-  { id: 'studio', name: 'Студия', stars: 300, bonus: 30, bonusOn: true, rub: 300, popular: true },
-  { id: 'business', name: 'Бизнес', stars: 1000, bonus: 200, bonusOn: true, rub: 1000, popular: false },
+  { id: 'start', name: 'Старт', stars: 100, bonus: 0, bonusOn: false, rub: 100, popular: false, hint: 'Попробовать все инструменты' },
+  { id: 'studio', name: 'Студия', stars: 300, bonus: 30, bonusOn: true, rub: 300, popular: true, hint: 'Для регулярных карточек' },
+  { id: 'business', name: 'Бизнес', stars: 1000, bonus: 200, bonusOn: true, rub: 1000, popular: false, hint: 'Максимальная выгода для магазина' },
 ]
 
 export interface AISettings {

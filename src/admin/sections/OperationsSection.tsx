@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CheckCircle2, XCircle, Star, ListChecks, X as XIcon, Bot, MessageSquare, ChevronRight, ArrowLeft, Users, Image as ImageIcon } from 'lucide-react'
 import { Card, SectionTitle, Stat, SearchBox, TokenBar } from '../ui'
 import {
-  adminOperations, adminChatUsers, adminUserChats, adminChatMessages, fmtDateTimeFull, fmtDateTime,
+  adminOperations, adminOperationMedia, adminChatUsers, adminUserChats, adminChatMessages, fmtDateTimeFull, fmtDateTime,
   type SrvOperation, type ChatUserSummary, type AdminChatInfo, type AdminChatMsg,
 } from '../api'
 import { TOOLS } from '@/workspace/tools'
 
-type Modal = { kind: 'prompt' | 'params' | 'image'; op: SrvOperation; src?: string } | null
+/* media: фото операции грузятся отдельным запросом при открытии модалки (в списке — только флаги) */
+type Modal = { kind: 'prompt' | 'params' | 'media'; op: SrvOperation; srcs?: string[]; result?: string | null; mediaLoading?: boolean } | null
 
 /* безопасный разбор JSON-массива data-URL исходников */
 function parseImgs(s?: string | null): string[] {
@@ -19,10 +20,12 @@ function prettyParams(s?: string | null): string {
   try { return JSON.stringify(JSON.parse(s), null, 2) } catch { return s }
 }
 
-function Thumb({ src, onClick, green }: { src: string; onClick: () => void; green?: boolean }) {
+/* кнопка «есть фото»: сами картинки в списке не приходят — грузятся по клику */
+function MediaBtn({ count, green, onClick }: { count?: number; green?: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="w-12 h-12 rounded-lg overflow-hidden shrink-0 border bg-[#1c1c1c]" style={{ borderColor: green ? '#22C55E' : 'rgba(255,255,255,0.12)' }}>
-      <img src={src} alt="" className="w-full h-full object-cover" />
+    <button onClick={onClick} title="Открыть фото" className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] transition-colors hover:bg-white/[0.04]"
+      style={{ borderColor: green ? 'rgba(34,197,94,0.5)' : 'rgba(255,255,255,0.15)', color: green ? '#22C55E' : 'rgba(255,255,255,0.65)' }}>
+      <ImageIcon size={13} /> {count && count > 1 ? `×${count}` : 'фото'}
     </button>
   )
 }
@@ -57,6 +60,19 @@ export default function OperationsSection({ token, setToken }: { token: string; 
     setLoading(true); setError('')
     try { const r = await adminOperations(token, lim); setOps(r.operations); setTotal(r.total) } catch (e) { setError((e as Error).message) }
     finally { setLoading(false) }
+  }
+
+  /* фото операции: модалка открывается сразу, base64 дозагружается отдельным запросом */
+  const openMedia = async (op: SrvOperation) => {
+    setModal({ kind: 'media', op, mediaLoading: true })
+    try {
+      const m = await adminOperationMedia(token, op.id)
+      setModal((cur) => cur && cur.kind === 'media' && cur.op.id === op.id
+        ? { kind: 'media', op, srcs: parseImgs(m.src_images), result: m.result_image, mediaLoading: false }
+        : cur)
+    } catch {
+      setModal((cur) => cur && cur.kind === 'media' && cur.op.id === op.id ? { ...cur, mediaLoading: false } : cur)
+    }
   }
   useEffect(() => { load(50) }, [token]) // eslint-disable-line
 
@@ -140,7 +156,6 @@ export default function OperationsSection({ token, setToken }: { token: string; 
                 </thead>
                 <tbody className="divide-y divide-white/[0.05]">
                   {filtered.map((o) => {
-                    const srcs = parseImgs(o.src_images)
                     return (
                       <tr key={o.id} className="hover:bg-white/[0.02]">
                         <td className="px-4 py-3 whitespace-nowrap font-medium text-[#EC4899]">{o.pid || `#${o.id}`}</td>
@@ -149,10 +164,10 @@ export default function OperationsSection({ token, setToken }: { token: string; 
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-white/75">{o.tool_name || o.tool_id}</td>
                         <td className="px-4 py-3">
-                          {srcs.length ? <div className="flex gap-1.5">{srcs.map((s, i) => <Thumb key={i} src={s} onClick={() => setModal({ kind: 'image', op: o, src: s })} />)}</div> : <span className="text-white/25">—</span>}
+                          {o.has_src ? <MediaBtn onClick={() => openMedia(o)} /> : <span className="text-white/25">—</span>}
                         </td>
                         <td className="px-4 py-3">
-                          {o.result_image ? <Thumb src={o.result_image} green onClick={() => setModal({ kind: 'image', op: o, src: o.result_image! })} /> : <span className="text-white/25">—</span>}
+                          {o.has_result ? <MediaBtn green onClick={() => openMedia(o)} /> : <span className="text-white/25">—</span>}
                         </td>
                         <td className="px-4 py-3"><MiniBtn onClick={() => setModal({ kind: 'prompt', op: o })} disabled={!o.prompt}>Промпт</MiniBtn></td>
                         <td className="px-4 py-3"><MiniBtn onClick={() => setModal({ kind: 'params', op: o })} disabled={!o.params}>Параметры</MiniBtn></td>
@@ -261,8 +276,28 @@ export default function OperationsSection({ token, setToken }: { token: string; 
         <div onClick={() => setModal(null)} className="fixed inset-0 z-[4500] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div onClick={(e) => e.stopPropagation()} className="relative max-w-2xl w-full max-h-[85vh] overflow-auto rounded-2xl border border-white/10 bg-[#1f1f1f] p-5">
             <button onClick={() => setModal(null)} className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70"><XIcon size={16} /></button>
-            <div className="text-[12px] uppercase tracking-wider text-white/45 mb-3">{modal.kind === 'prompt' ? 'Промпт' : modal.kind === 'params' ? 'Параметры' : 'Изображение'} · {modal.op.pid || `#${modal.op.id}`}</div>
-            {modal.kind === 'image' && modal.src && <img src={modal.src} alt="" className="w-full rounded-xl" />}
+            <div className="text-[12px] uppercase tracking-wider text-white/45 mb-3">{modal.kind === 'prompt' ? 'Промпт' : modal.kind === 'params' ? 'Параметры' : 'Фото операции'} · {modal.op.pid || `#${modal.op.id}`}</div>
+            {modal.kind === 'media' && (
+              modal.mediaLoading ? (
+                <div className="flex items-center justify-center gap-2 py-14 text-white/45 text-sm"><span className="w-4 h-4 border-2 border-white/20 border-t-[#F5C800] rounded-full animate-spin" /> Загружаем фото…</div>
+              ) : (
+                <div className="space-y-4">
+                  {modal.srcs && modal.srcs.length > 0 && (
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wider text-white/40 mb-2">До (исходники)</div>
+                      <div className="grid grid-cols-2 gap-2">{modal.srcs.map((s, i) => <img key={i} src={s} alt="" className="w-full rounded-xl border border-white/10" />)}</div>
+                    </div>
+                  )}
+                  {modal.result && (
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wider text-[#22C55E]/80 mb-2">После (результат)</div>
+                      <img src={modal.result} alt="" className="w-full rounded-xl border border-[#22C55E]/30" />
+                    </div>
+                  )}
+                  {!modal.srcs?.length && !modal.result && <div className="text-center text-sm text-white/35 py-8">Фото не сохранились</div>}
+                </div>
+              )
+            )}
             {modal.kind === 'prompt' && <pre className="whitespace-pre-wrap break-words text-[13px] text-white/80 leading-relaxed font-['Onest']">{modal.op.prompt || '—'}</pre>}
             {modal.kind === 'params' && <pre className="whitespace-pre-wrap break-words text-[13px] text-white/80 leading-relaxed">{prettyParams(modal.op.params)}</pre>}
           </div>

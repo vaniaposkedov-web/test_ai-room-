@@ -15,6 +15,7 @@ export interface PlanCfg {
   bonusOn: boolean   // показывать ли бонус
   rub: number        // цена пакета в рублях
   popular?: boolean
+  hint?: string      // подпись-подробности на карточке (клиент видит под звёздами)
 }
 
 export interface ServerConfig {

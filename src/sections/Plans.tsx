@@ -82,15 +82,17 @@ export default function Plans() {
   // редактируемые в админке данные пакетов (название/звёзды/бонус/цена) тянем с сервера,
   // маркетинговые буллеты/описание оставляем из базового шаблона
   const [plans, setPlans] = useState<Plan[]>(PLANS)
+  const [rate, setRate] = useState(1) // курс 1★ в ₽ — правится в админ-«Звёздах»
   // ОТКЛЮЧЕНО: подписки «Для организаций» — планы не загружаем, блок ниже скрыт (false &&)
   const [orgPlans] = useState<OrgPlan[]>([])
   // useEffect(() => { fetchOrgPlans().then(setOrgPlans).catch(() => {}) }, [])
   useEffect(() => {
     getBillingInfo().then((info) => {
+      if (info.rate > 0) setRate(info.rate)
       setPlans(PLANS.map((base) => {
         const o = info.packages.find((p) => p.id === base.id)
         if (!o) return base
-        return { ...base, name: o.name || base.name, stars: o.stars, bonus: o.bonus, price: `${Math.round(o.rub).toLocaleString('ru-RU')} ₽`, popular: !!o.popular }
+        return { ...base, name: o.name || base.name, stars: o.stars, bonus: o.bonus, price: `${Math.round(o.rub).toLocaleString('ru-RU')} ₽`, popular: !!o.popular, tagline: o.hint || base.tagline }
       }))
     }).catch(() => { /* офлайн — показываем базовые тарифы */ })
   }, [])
@@ -120,7 +122,7 @@ export default function Plans() {
             Простые тарифы <span className="text-gradient">без подписки</span>
           </h2>
           <p className="text-white/60 mt-5 max-w-md mx-auto">
-            25 ★ — бесплатно при регистрации. Дальше — разовые пакеты звёзд, курс 1 ★ = 1 ₽. Звёзды не сгорают.
+            25 ★ — бесплатно при регистрации. Дальше — разовые пакеты звёзд, курс 1 ★ = {rate.toLocaleString('ru-RU')} ₽. Звёзды не сгорают.
           </p>
         </motion.div>
 

@@ -5,7 +5,7 @@ import {
   Wallet, ListChecks, Star, Inbox, Loader2, AlertTriangle, Bot, Route,
 } from 'lucide-react'
 import { loadSettings, saveSettings, type AISettings } from '@/workspace/settings'
-import { adminLogin } from '@/admin/api'
+import { adminLogin, prefetchAdmin } from '@/admin/api'
 import { fetchAdminConfig } from '@/lib/config'
 import { initYandexMetrika } from '@/lib/ym'
 import DatabaseSection from '@/admin/sections/DatabaseSection'
@@ -97,6 +97,7 @@ export default function Admin() {
     try {
       const tkn = await adminLogin(pass)
       setToken(tkn)
+      prefetchAdmin(tkn) // греем данные всех секций — страницы открываются уже загруженными
       await pullConfig(tkn)
       sessionStorage.setItem(AUTH_KEY, '1'); setAuthed(true)
     } catch { setErr(true) }
@@ -104,7 +105,7 @@ export default function Admin() {
   }
 
   // уже авторизованы (sessionStorage) и есть токен — подтянуть свежий общий конфиг при загрузке страницы
-  useEffect(() => { if (authed && token) pullConfig(token) }, []) // eslint-disable-line
+  useEffect(() => { if (authed && token) { prefetchAdmin(token); pullConfig(token) } }, []) // eslint-disable-line
   const logout = () => { sessionStorage.removeItem(AUTH_KEY); setAuthed(false); setLogin(''); setPass('') }
   const save = () => { saveSettings(settings); initYandexMetrika(settings.ym); setSaved(true); setTimeout(() => setSaved(false), 1800) }
 
