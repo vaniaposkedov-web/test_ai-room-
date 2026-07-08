@@ -238,7 +238,7 @@ export default function LogoCreation() {
 
   const run = async (fb?: Feedback) => {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
-    loader.start('Создаём логотип…', 16 * count)
+    loader.start('Создаём логотип…', 16 * count, { phase: 'analyze', image: refs[0] })
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     // цвета по ролям — единой строкой и для промта «Анализ» ({colors}), и для резервного шаблона
     const colorsStr = [
@@ -255,6 +255,7 @@ export default function LogoCreation() {
     try { if (hasAIKey()) basePrompt = await analyzeReference(refs, 'tool-10', undefined, { guard: false }) }
     catch { /* обработка ниже */ }
     if (!basePrompt) { loader.stop(); s.setToast({ text: 'Анализ референса не удался — попробуйте ещё раз', icon: 'cpu' }); return }
+    loader.setVisual({ phase: 'prompt', promptText: basePrompt })
     const base = fillGenPrompt(basePrompt, {
       type: niche || 'магазин', category: '', specs: '', advantages: '', wishes: '',
       format: `${format} (${formatPhrase(format)})`, resolution: quality.toUpperCase(), lang: 'Russian (русский)', color: '',
@@ -262,6 +263,7 @@ export default function LogoCreation() {
     }) + fbc
     const genImages: string[] = [] // готовый промт — изображения к запросу №2 не прикладываются
     const out: string[] = []
+    window.setTimeout(() => loader.setVisual({ phase: 'render', image: refs[0] }), 2200)
     for (let i = 0; i < count; i++) {
       try { if (!hasAIKey()) throw new Error('NO'); out.push(await generateImage(base + ` Вариант концепции ${i + 1}.`, genImages, { toolId: 'tool-10', stageId: 'generate', cost: toolTotalCost('tool-10'), toolName: tool.name, kind: 'image' }, { quality })) }
       catch { /* пропускаем неудавшийся вариант */ }
@@ -347,7 +349,7 @@ export default function LogoCreation() {
 
       <ImageZoom src={zoom} onClose={() => setZoom(null)} alt="Логотип" />
 
-      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} />
+      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} />
       <FeedbackModal open={fbFlow.open} onClose={fbFlow.close} onSubmit={fbFlow.submit} />
       <StudioToast />
     </div>

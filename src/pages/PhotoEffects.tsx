@@ -46,7 +46,7 @@ export default function PhotoEffects() {
 
   const run = async (fb?: Feedback) => {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
-    loader.start('Применяем эффект…', 16)
+    loader.start('Применяем эффект…', 16, refImage ? { phase: 'analyze', image: refImage } : { phase: 'render', image: photo })
     // С референсом — два запроса, как у Инфографики: №1 промт «Анализ» + Photo 1 (референс) →
     // готовый промт обработки; №2 этот промт + Photo 1 (фото товара). Без референса — один
     // запрос по шаблону: выбранный эффект и свои слова подставляются в {text}.
@@ -56,11 +56,13 @@ export default function PhotoEffects() {
       try { basePrompt = await analyzeReference(refImage, 'tool-8', undefined, { guard: false }) }
       catch { /* анализ не удался — обработаем по шаблону */ }
     }
+    if (basePrompt) loader.setVisual({ phase: 'prompt', promptText: basePrompt })
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     const prompt = basePrompt
       ? fillGenPrompt(basePrompt, { type: '', category: '', specs: '', advantages: '', wishes: effText, format: `${format} (${formatPhrase(format)})`, resolution: quality.toUpperCase(), lang: 'Russian (русский)', color: '' }) + fbc
       : buildPrompt('tool-8', { type: '', category: '', specs: [], text: effText, format, styleMode: 'inspire', hasRef: false }) + fbc
     let out: string | null = null
+    window.setTimeout(() => loader.setVisual({ phase: 'render', image: photo }), basePrompt ? 2200 : 0)
     try { if (!hasAIKey() || !photo) throw new Error('NO'); out = await generateImage(prompt, [photo], { toolId: 'tool-8', stageId: 'generate', cost, toolName: tool.name, kind: 'image' }, { quality }) }
     catch { out = photo }
     finally {
@@ -151,7 +153,7 @@ export default function PhotoEffects() {
           )}
         </div>
       </div>
-      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} />
+      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} />
       <FeedbackModal open={fbFlow.open} onClose={fbFlow.close} onSubmit={fbFlow.submit} />
       <StudioToast />
     </div>

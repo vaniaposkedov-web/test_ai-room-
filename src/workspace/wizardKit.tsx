@@ -12,6 +12,7 @@ import type { Format } from '@/workspace/studioStore'
 import type { Lang } from '@/lib/ai'
 import { toolStages, toolTotalCost } from '@/workspace/tools'
 import GenLoader from '@/workspace/GenLoader'
+import GenVisual, { type GenVisualState } from '@/workspace/GenVisual'
 import FeedbackModal, { type Feedback } from '@/workspace/FeedbackModal'
 import { shouldAskFeedback } from '@/workspace/feedbackGate'
 
@@ -299,12 +300,12 @@ export function CostBreakdown({ toolId, count = 1 }: { toolId: string; count?: n
    крадёмся к 99% и не «застреваем»; при завершении генерации внешне выставляется 100%. */
 export const etaProgress = (elapsedSec: number, eta: number) => Math.min(99, (1 - Math.exp(-elapsedSec / (Math.max(2, eta) * 0.45))) * 99)
 
-export function GenOverlay({ loading, title, msg, progress }: { loading: boolean; title: string; msg: string; progress: number }) {
+export function GenOverlay({ loading, title, msg, progress, visual }: { loading: boolean; title: string; msg: string; progress: number; visual?: GenVisualState | null }) {
   return (
     <AnimatePresence>
       {loading && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[2000] bg-[#1c1c1c] flex flex-col items-center justify-center gap-6 px-8" style={GRID_BG}>
-          <GenLoader />
+          {visual ? <GenVisual {...visual} /> : <GenLoader />}
           <h3 className="font-['Unbounded'] font-bold text-xl sm:text-2xl text-center">{title}</h3>
           <div className="w-72 max-w-full">
             <div className="flex items-end justify-between mb-2 gap-3">
@@ -325,16 +326,18 @@ export function useLoader(msgs: string[]) {
   const [progress, setProgress] = useState(0)
   const [msg, setMsg] = useState(msgs[0])
   const [title, setTitle] = useState('Генерируем…')
+  /* визуализация работы: фаза (анализ/промт/генерация) + изображение + текст промта */
+  const [visual, setVisual] = useState<GenVisualState | null>(null)
   const refs = useRef<{ p?: number; m?: number }>({})
-  const start = (t = 'Генерируем…', eta = 20) => {
-    setTitle(t); setLoading(true); setProgress(0); setMsg(msgs[0])
+  const start = (t = 'Генерируем…', eta = 20, v: GenVisualState | null = null) => {
+    setTitle(t); setLoading(true); setProgress(0); setMsg(msgs[0]); setVisual(v)
     const t0 = performance.now()
     refs.current.p = window.setInterval(() => setProgress(etaProgress((performance.now() - t0) / 1000, eta)), 150)
     let i = 0; refs.current.m = window.setInterval(() => { i = Math.min(i + 1, msgs.length - 1); setMsg(msgs[i]) }, Math.max(1100, (eta * 1000) / Math.max(msgs.length, 1)))
   }
   const stop = () => { if (refs.current.p) clearInterval(refs.current.p); if (refs.current.m) clearInterval(refs.current.m); setProgress(100); setTimeout(() => setLoading(false), 350) }
   useEffect(() => () => { if (refs.current.p) clearInterval(refs.current.p); if (refs.current.m) clearInterval(refs.current.m) }, [])
-  return { loading, progress, msg, title, start, stop }
+  return { loading, progress, msg, title, start, stop, visual, setVisual }
 }
 
 /* хук оценки результата: лайк / опрос «Не нравится» с гейтом + перегенерация */

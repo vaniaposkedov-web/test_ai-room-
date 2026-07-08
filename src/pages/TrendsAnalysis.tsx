@@ -131,7 +131,7 @@ export default function BackgroundSwap() {
   const run = async (fb?: Feedback) => {
     if (generateCost > 0 && s.balance + s.subLeft < generateCost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
     if (!bg || !product) return
-    loader.start('Помещаем товар на ваш фон…', 30)
+    loader.start('Помещаем товар на ваш фон…', 30, { phase: 'analyze', image: bg }); window.setTimeout(() => loader.setVisual({ phase: 'render', image: product }), 2600)
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` ВАЖНО, исправь по замечаниям: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     const subj = type || category || 'товар'
     const specsStr = params.filter((p) => p.label && p.value.trim()).map((p) => `${p.label}: ${p.value}`).join(', ')
@@ -307,7 +307,7 @@ export default function BackgroundSwap() {
           </AnimatePresence>
         </div>
       </div>
-      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} />
+      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} />
       <FeedbackModal open={fbFlow.open} onClose={fbFlow.close} onSubmit={fbFlow.submit} />
       <StudioToast />
     </div>

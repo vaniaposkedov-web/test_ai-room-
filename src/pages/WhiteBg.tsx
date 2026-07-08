@@ -35,7 +35,7 @@ export default function WhiteBg() {
 
   const run = async (fb?: Feedback) => {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
-    loader.start('Убираем фон…', 14)
+    loader.start('Убираем фон…', 14, { phase: 'render', image: photo })
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     const prompt = buildPrompt('tool-6', { type: '', category: '', specs: [], text: '', format, styleMode: 'inspire', hasRef: false }) + fbc
     let out: string | null = null
@@ -113,7 +113,7 @@ export default function WhiteBg() {
           )}
         </div>
       </div>
-      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} />
+      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} />
       <ImageZoom src={zoom} onClose={() => setZoom(null)} alt="Фото без фона" />
       <FeedbackModal open={fbFlow.open} onClose={fbFlow.close} onSubmit={fbFlow.submit} />
       <StudioToast />

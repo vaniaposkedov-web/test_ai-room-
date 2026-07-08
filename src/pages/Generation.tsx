@@ -50,19 +50,21 @@ export default function Generation() {
   const run = async (fb?: Feedback) => {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
     if (!refs.length) { s.setToast({ text: 'Добавьте хотя бы один референс', icon: 'cpu' }); return }
-    loader.start(`Создаём ${count > 1 ? count + ' варианта' : 'изображение'}…`, 14 * count)
+    loader.start(`Создаём ${count > 1 ? count + ' варианта' : 'изображение'}…`, 14 * count, { phase: 'analyze', image: refs[0] })
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     // Два запроса, как у Инфографики: №1 — промт «Анализ» + референсы → готовый промт генерации;
     // №2 — этот промт (с подставленными данными) БЕЗ изображений — фото создаётся с нуля.
     let basePrompt = ''
     try { basePrompt = await analyzeReference(refs, 'tool-7', undefined, { guard: false }) }
     catch { /* анализ не удался — резервный шаблон с прямыми референсами */ }
+    loader.setVisual(basePrompt ? { phase: 'prompt', promptText: basePrompt } : { phase: 'render', image: refs[0] })
     const scene = prompt.trim() || 'красивая премиальная сцена'
     const base = basePrompt
       ? fillGenPrompt(basePrompt, { type: '', category: '', specs: '', advantages: '', wishes: scene, format: `${format} (${formatPhrase(format)})`, resolution: quality.toUpperCase(), lang: 'Russian (русский)', color: '' }) + fbc
       : buildPrompt('tool-7', { type: '', category: '', specs: [], text: scene, format, styleMode: 'inspire', hasRef: refs.length > 0 }) + fbc
     const genImages = basePrompt ? [] : refs // при готовом промте фото не прикладываются
     const out: string[] = []
+    window.setTimeout(() => loader.setVisual({ phase: 'render', image: refs[0] }), 2200) // даём фазе «промт» побыть на экране
     for (let i = 0; i < count; i++) {
       try { if (!hasAIKey()) throw new Error('NO'); out.push(await generateImage(base + (count > 1 ? ` Вариант ${i + 1}, отличается ракурсом и деталями.` : ''), genImages, { toolId: 'tool-7', stageId: 'generate', cost: toolTotalCost('tool-7'), toolName: tool.name, kind: 'image' }, { quality })) }
       catch { if (refs[0]) out.push(refs[0]) }
@@ -139,7 +141,7 @@ export default function Generation() {
 
       <ImageZoom src={zoom} onClose={() => setZoom(null)} alt="Сгенерированное изображение" />
 
-      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} />
+      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} />
       <FeedbackModal open={fbFlow.open} onClose={fbFlow.close} onSubmit={fbFlow.submit} />
       <StudioToast />
     </div>

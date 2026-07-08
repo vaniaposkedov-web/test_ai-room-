@@ -11,7 +11,7 @@ import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, buildSystem, toolStages, formatPhrase, fillGenPrompt } from '@/workspace/tools'
 import { FormatPicker, QualityPicker, LangPicker, etaProgress, upscaleToRes } from '@/workspace/wizardKit'
 import { detectGeneral, analyzeDetailed, infographicIdea, generateImage, generateText, analyzeReference, suggestVariantOptions, hasAIKey, langClause, type Lang } from '@/lib/ai'
-import GenLoader from '@/workspace/GenLoader'
+import GenVisual, { type GenVisualState } from '@/workspace/GenVisual'
 import StudioToast from '@/workspace/StudioToast'
 import ImageZoom from '@/workspace/ImageZoom'
 import FeedbackModal, { type Feedback } from '@/workspace/FeedbackModal'
@@ -119,6 +119,7 @@ export default function Infographics() {
   const [loading, setLoading] = useState(false)
   const [progress, setProgress] = useState(0)
   const [loaderMsg, setLoaderMsg] = useState(LOADER_MSGS[0])
+  const [visual, setVisual] = useState<GenVisualState>({ phase: 'render' }) // визуализация работы в лоадере
   const [feedback, setFeedback] = useState<'like' | 'dislike' | null>(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [resultText, setResultText] = useState<string | null>(null)
@@ -241,6 +242,7 @@ export default function Infographics() {
     setStep(2.5); setLoading(true); setProgress(0); setFeedback(null); setResultText(null)
     const t0 = performance.now(); const pi = window.setInterval(() => setProgress(etaProgress((performance.now() - t0) / 1000, 24)), 150)
     let mi2 = 0; setLoaderMsg(LOADER_MSGS[0]); const mi = window.setInterval(() => { mi2 = Math.min(mi2 + 1, LOADER_MSGS.length - 1); setLoaderMsg(LOADER_MSGS[mi2]) }, 1300)
+    setVisual({ phase: 'analyze', image: s.refImage || s.productImage })
     // Два запроса в нейросеть: №1 — промт «Анализ» из админки + фото референса (если загружен) →
     // ответ нейросети становится ПРОМТОМ генерации; №2 — этот промт + данные всех этапов +
     // фото товара → итоговое изображение. Референс в генерацию изображением не уходит.
@@ -255,6 +257,7 @@ export default function Infographics() {
     const advList = s.infographicText.split('\n').map((l) => l.replace(/^[✦•\-\s]+/, '').trim()).filter(Boolean)
     const LANG_EN: Record<string, string> = { ru: 'Russian (русский)', en: 'English', zh: 'Chinese (中文)', fr: 'French (français)' }
     const colorSpec = s.specs.find((x) => /цвет|color/i.test(x.label) && x.value)
+    if (basePrompt) setVisual({ phase: 'prompt', promptText: basePrompt })
     const finalPrompt = fillGenPrompt(basePrompt, {
       type: s.type || s.category,
       category: s.category,
@@ -273,6 +276,7 @@ export default function Infographics() {
       if (!hasAIKey()) throw new Error('NO_KEY')
       if (tool.kind === 'image') {
         const inputs = s.productImage ? [s.productImage] : [] // в генерацию уходит ТОЛЬКО фото товара
+        window.setTimeout(() => setVisual({ phase: 'render', image: s.productImage }), basePrompt ? 2200 : 0)
         outImage = await generateImage(finalPrompt + fbClause, inputs, { toolId: s.tool, stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'image' }, { quality: s.resolution })
         s.setResultImage(outImage); setResultText(null)
       } else {
@@ -500,7 +504,7 @@ export default function Infographics() {
           {/* LOADING — полноэкранный оверлей (как у остальных инструментов): шапка и степпер скрыты */}
           {loading && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-[2000] bg-[#1c1c1c] flex flex-col items-center justify-center text-center px-8" style={GRID_BG}>
-              <div className="mb-5"><GenLoader /></div>
+              <div className="mb-6"><GenVisual {...visual} /></div>
               <h3 className="font-['Unbounded'] font-bold text-xl mb-5">Генерируем…</h3>
               <div className="w-full max-w-md">
                 <div className="flex items-end justify-between mb-2 gap-3">
