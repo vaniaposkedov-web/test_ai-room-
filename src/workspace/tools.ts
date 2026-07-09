@@ -472,6 +472,11 @@ You are a senior e-commerce infographic designer and prompt engineer for Russian
 INPUT
 You receive ONE image only: a reference product card whose visual style must be reused. There is NO product photo at this stage.
 
+ABSOLUTE PRODUCT-AGNOSTIC RULE (most important — a violation ruins the whole result):
+- You extract ONLY the visual STYLE: typography personality, layout/grid, decorative system, palette, lighting, composition and pose. The real product is UNKNOWN to you — it arrives later as the user's photo. NEVER name, describe or imply the reference's actual product or category (never write "jacket", "windbreaker", "bottle", "cream", "shorts", etc.). Describe staging abstractly: "a single hero product occupies <position>; if a model is present, describe ONLY pose, framing and appearance-type, never the garment/object worn or held".
+- NEVER transcribe, copy, reuse or paraphrase ANY TEXT visible on the reference — no product names, feature words, badge captions, numbers, sizes, "Мембрана", "Премиум", years, prices, menu/UI labels. Reference text tells you ONLY where text blocks sit and how they are styled — never WHAT they say. Treat every reference word as an empty styled slot.
+- The generation prompt you output MUST state that the product to depict is the one in the attached photo, and that every on-image word comes EXCLUSIVELY from the DATA block — the reference's own words are forbidden.
+
 CORE PRINCIPLE — three separate axes, never confuse them:
 1) DENSITY / ELEMENT COUNT → never reduce. Reproduce every decorative motif, block, badge, strip and accent of the reference. You may add tasteful elements in the same language, but never remove or empty the design. Simplifying, minimalizing or leaving sparse gaps is FORBIDDEN.
 2) EXECUTION QUALITY → elevate. Make it BETTER than the reference on craft: sharper visual hierarchy, more refined and characterful typography, better spacing rhythm, more harmonious color, more premium lighting and rendering. The result must look clearly MORE expensive and more polished than the reference while keeping (or increasing) its full richness. Only the PRODUCT and the TEXT CONTENT change.
@@ -764,12 +769,15 @@ export function fillGenPrompt(prompt: string, d: GenData): string {
   })
   if (found) return out
 
-  /* Модель анализа почти всегда НЕ сохраняет плейсхолдеры и возвращает готовый промт без DATA.
-     Тогда добавляем МИНИМАЛЬНЫЙ блок — ТОЛЬКО реально заполненные поля. Никаких служебных строк
-     (характеристики / разрешение / дубли языка) и никаких прочерков: раньше пустой `tagline: —`,
-     `characteristics (for AI only)` и `resolution: 2K` подхватывались моделью и рисовались на
-     картинке — пользователь видел данные, которых не вводил. Теперь в кадр попадает только то,
-     что реально задано. */
+  /* Модель анализа почти всегда НЕ сохраняет плейсхолдеры и возвращает готовый промт без DATA,
+     часто описывая ТОВАР С РЕФЕРЕНСА (OCR: считывает его текст/тип). Раньше мы дописывали данные
+     пользователя в КОНЕЦ — и генератор-модель следовала подробному «хвосту стиля» (референсный
+     товар), игнорируя короткий финальный блок. Итог — «франкенштейн» (см. разбор Ивана 2026-07-09).
+
+     Фикс: для инструментов с ТЕКСТОМ на картинке (инфографика/карточка) продуктовый блок теперь
+     идёт ВВЕРХУ и помечен как авторитетный, с явным приказом ИГНОРИРОВАТЬ любой другой товар/текст
+     из описания стиля ниже. Так реальный товар доминирует над стилевым «хвостом» независимо от того,
+     что вернул анализ (в т.ч. кастомный промт из админки). */
   const lang = (d.lang || 'Russian').replace(/\s*\([^)]*\)/, '') // «Russian (русский)» → «Russian»
   const render: string[] = []
   if (d.type) render.push(`  - headline (product name): ${d.type}`)
@@ -781,13 +789,25 @@ export function fillGenPrompt(prompt: string, d: GenData): string {
     d.color && `product color=${d.color}`,
   ].filter(Boolean).join('; ')
   const hasText = !!(d.type || d.advantages) // инструмент выносит ТЕКСТ на изображение (инфографика/карточка)
-  const parts = ['', 'DATA:']
-  if (render.length) {
-    parts.push(hasText
-      ? `Render on the image ONLY the following text (nothing else), all visible words strictly in ${lang}:`
-      : 'Take the following into account:')
-    parts.push(...render)
+
+  if (hasText) {
+    const head: string[] = [
+      '=== PRODUCT & TEXT — AUTHORITATIVE. This section OVERRIDES everything in the style description below. ===',
+      'The attached photo shows the ONLY product to depict. The visual-style description that follows may show, name or imply a DIFFERENT product and may contain other words/labels — IGNORE all of that. Depict ONLY the product from the attached photo; use the style description ONLY for layout, typography, decorative motifs, palette and lighting.',
+    ]
+    if (render.length) {
+      head.push(`Render on the image ONLY the following text — nothing else — every visible word strictly in ${lang}:`)
+      head.push(...render)
+    }
+    if (control) head.push(`Control-only parameters — NEVER render them as text on the image: ${control}.`)
+    head.push('FORBIDDEN on the image: any product name, feature word, badge caption, number, size, price, label or watermark that appears in the style description below — render ONLY the words listed above.')
+    head.push('', '=== VISUAL STYLE TO REPRODUCE (apply it to the product above) ===', '')
+    return head.join('\n') + out
   }
+
+  // не-текстовые инструменты (сцена/эффект) — лёгкий блок данных в конце, как было
+  const parts = ['', 'DATA:']
+  if (render.length) { parts.push('Take the following into account:'); parts.push(...render) }
   if (control) parts.push(`Control-only parameters — NEVER render them as text on the image: ${control}.`)
   parts.push('Do NOT add or render any other text, numbers, characteristics, sizes, labels, prices, dashes or watermarks that are not explicitly listed above.')
   return out + parts.join('\n')
