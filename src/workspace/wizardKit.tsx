@@ -35,6 +35,53 @@ export const variantCounts = (max: number, min = 1): number[] => {
 }
 
 export const fileToDataUrl = (file: File, cb: (url: string) => void) => { const r = new FileReader(); r.onload = () => cb(r.result as string); r.readAsDataURL(file) }
+
+/* ── Удобная вставка фото в любое поле: перетаскивание (drag&drop) + Ctrl/⌘+V ──
+   useImageDrop(onFile, filled) возвращает { dropProps, isOver }:
+   • dropProps — навесить на дропзону (drag&drop + отметка наведения для вставки);
+   • isOver — true, когда над полем тащат файл (для подсветки рамки).
+   Вставка из буфера — один глобальный слушатель paste: картинка идёт в НАВЕДЁННОЕ курсором поле,
+   иначе в первое ПУСТОЕ, иначе в первое зарегистрированное. Ввод в текстовые поля не перехватываем. */
+type DropEntry = { filled: boolean; onFile: (f: File) => void; hovered: boolean }
+const dropRegistry: DropEntry[] = []
+let pasteBound = false
+const firstImage = (files?: FileList | null): File | null =>
+  files ? Array.from(files).find((f) => f.type.startsWith('image/')) ?? null : null
+function bindGlobalPaste() {
+  if (pasteBound || typeof document === 'undefined') return
+  pasteBound = true
+  document.addEventListener('paste', (e: ClipboardEvent) => {
+    if (!dropRegistry.length) return
+    const el = document.activeElement as HTMLElement | null
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return // не мешаем набору текста
+    const items = e.clipboardData?.items
+    let file: File | null = null
+    for (const it of items ? Array.from(items) : []) if (it.kind === 'file' && it.type.startsWith('image/')) { file = it.getAsFile(); if (file) break }
+    if (!file) return
+    const target = dropRegistry.find((r) => r.hovered) || dropRegistry.find((r) => !r.filled) || dropRegistry[0]
+    if (target) { e.preventDefault(); target.onFile(file) }
+  })
+}
+export function useImageDrop(onFile: (file: File) => void, filled = false) {
+  const [isOver, setIsOver] = useState(false)
+  const entry = useRef<DropEntry>({ filled, onFile, hovered: false })
+  entry.current.filled = filled; entry.current.onFile = onFile // держим актуальными
+  useEffect(() => {
+    bindGlobalPaste()
+    const e = entry.current
+    dropRegistry.push(e)
+    return () => { const i = dropRegistry.indexOf(e); if (i >= 0) dropRegistry.splice(i, 1) }
+  }, [])
+  const dropProps = {
+    onDragEnter: (e: React.DragEvent) => { e.preventDefault(); setIsOver(true) },
+    onDragOver: (e: React.DragEvent) => { e.preventDefault(); setIsOver(true) },
+    onDragLeave: (e: React.DragEvent) => { e.preventDefault(); setIsOver(false) },
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); setIsOver(false); const f = firstImage(e.dataTransfer.files); if (f) onFile(f) },
+    onMouseEnter: () => { entry.current.hovered = true },
+    onMouseLeave: () => { entry.current.hovered = false },
+  }
+  return { dropProps, isOver }
+}
 export const downloadUrl = (url: string, name: string) => { const a = document.createElement('a'); a.href = url; a.download = name; a.click() }
 
 /* Апскейл изображения под выбранное качество для СКАЧИВАНИЯ (нативно провайдер больше ~1.4K

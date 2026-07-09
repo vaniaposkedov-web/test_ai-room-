@@ -14,7 +14,7 @@ import ToolGuide from '@/workspace/GenGuide'
 import { ZoomableImage } from '@/workspace/ImageZoom'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, QualityPicker, SettingsGroup, GenerateButton, ResetButton,
-  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, fileToDataUrl, downloadUrl,
+  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, fileToDataUrl, useImageDrop, downloadUrl,
   RATIO_CSS, FeedbackModal, type Res, type Feedback,
 } from '@/workspace/wizardKit'
 
@@ -27,7 +27,8 @@ const STEP_DEF = [
 const MSGS = ['Анализируем фон и товар…', 'Согласуем перспективу и масштаб…', 'Подбираем свет и тени под фон…', 'Помещаем товар на фон…', 'Финальная обработка кадра…']
 
 /* зона загрузки одного фото (фон / товар) — лаконичный стиль рабочей области */
-function Slot({ chip, icon: Icon, subtitle, value, onPick, onClear }: { chip: string; icon: typeof Layers; subtitle: string; value: string | null; onPick: () => void; onClear: () => void }) {
+function Slot({ chip, icon: Icon, subtitle, value, onPick, onClear, onFile }: { chip: string; icon: typeof Layers; subtitle: string; value: string | null; onPick: () => void; onClear: () => void; onFile?: (f: File) => void }) {
+  const { dropProps, isOver } = useImageDrop((f) => onFile?.(f), !!value)
   if (value) {
     return (
       <motion.div initial={{ scale: 0.97, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="relative h-[260px] flex flex-col rounded-2xl border border-[#F5C800]/40 bg-[#242424] p-3">
@@ -41,10 +42,11 @@ function Slot({ chip, icon: Icon, subtitle, value, onPick, onClear }: { chip: st
     )
   }
   return (
-    <div onClick={onPick} className="group h-[260px] rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] hover:bg-[#F5C800]/[0.06] transition-colors flex flex-col items-center justify-center gap-3 text-center px-5 cursor-pointer">
+    <div {...dropProps} onClick={onPick} className={`group h-[260px] rounded-2xl border-2 border-dashed transition-colors flex flex-col items-center justify-center gap-3 text-center px-5 cursor-pointer ${isOver ? 'border-[#F5C800] bg-[#F5C800]/[0.1]' : 'border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] hover:bg-[#F5C800]/[0.06]'}`}>
       <Icon size={56} className="text-[#F5C800]" />
       <h3 className="font-['Unbounded'] font-bold text-lg text-white">{chip}</h3>
       <p className="text-[14px] text-white/55">{subtitle}</p>
+      <p className="text-[12px] text-white/35">перетащите или Ctrl+V</p>
       <span className="mt-1 bg-[#F5C800] text-[#111] font-semibold text-[15px] px-6 py-2.5 rounded-lg">Выбрать фото</span>
     </div>
   )
@@ -197,8 +199,8 @@ export default function BackgroundSwap() {
                 </div>
 
                 <div data-guide="main" className="grid sm:grid-cols-2 gap-4 items-start">
-                  <Slot chip="Ваш фон" icon={Layers} subtitle="Сцена, на которую поставим товар" value={bg} onPick={() => bgInput.current?.click()} onClear={() => setBg(null)} />
-                  <Slot chip="Фото товара" icon={Package} subtitle="Товар, который разместим на фоне" value={product} onPick={() => prodInput.current?.click()} onClear={() => { setProduct(null); setAnalyzed(false); setCategory(''); setType(''); setParams([]) }} />
+                  <Slot chip="Ваш фон" icon={Layers} subtitle="Сцена, на которую поставим товар" value={bg} onPick={() => bgInput.current?.click()} onClear={() => setBg(null)} onFile={(f) => onBg(f)} />
+                  <Slot chip="Фото товара" icon={Package} subtitle="Товар, который разместим на фоне" value={product} onPick={() => prodInput.current?.click()} onClear={() => { setProduct(null); setAnalyzed(false); setCategory(''); setType(''); setParams([]) }} onFile={(f) => onProduct(f)} />
                 </div>
                 <input ref={bgInput} type="file" accept="image/*" className="hidden" onChange={(e) => { onBg(e.target.files?.[0]); e.target.value = '' }} />
                 <input ref={prodInput} type="file" accept="image/*" className="hidden" onChange={(e) => { onProduct(e.target.files?.[0]); e.target.value = '' }} />

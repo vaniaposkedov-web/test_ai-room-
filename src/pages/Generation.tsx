@@ -12,7 +12,7 @@ import ToolGuide from '@/workspace/GenGuide'
 import ImageZoom from '@/workspace/ImageZoom'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, QualityPicker, SettingsGroup, GenerateButton, ResetButton,
-  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, fileToDataUrl, downloadImageAtRes,
+  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, fileToDataUrl, useImageDrop, downloadImageAtRes,
   RATIO_CSS, FeedbackModal, variantCounts, CountPicker, type Res, type Feedback,
 } from '@/workspace/wizardKit'
 
@@ -47,6 +47,8 @@ export default function Generation() {
   const loader = useLoader(MSGS)
   useEffect(() => { s.setTool('tool-7') }, []) // eslint-disable-line
   useEffect(() => { window.scrollTo({ top: 0 }) }, [step])
+  const addRef = (f: File) => fileToDataUrl(f, (u) => setRefs((p) => [...p, u].slice(0, 5)))
+  const { dropProps, isOver } = useImageDrop(addRef, refs.length >= 5)
 
   const togglePreset = (t: string) => setPrompt((p) => (p.includes(t) ? p : (p.trim() ? p.trim() + ', ' : '') + t))
 
@@ -102,7 +104,7 @@ export default function Generation() {
               </SettingsGroup>
               <SettingsGroup label="Референсы — минимум 1, до 5">
                 <p className="text-[12px] text-white/40 -mt-1.5 mb-2.5">Фото для стиля, настроения или композиции — нейросеть проанализирует их и соберёт промт генерации</p>
-                <div className="flex flex-wrap gap-3 sm:items-start">
+                <div className="flex flex-wrap gap-3 sm:items-start" {...dropProps}>
                   {refs.map((r, i) => (
                     <div key={i} className="w-20 sm:w-32">
                       <div className="relative w-20 h-20 sm:w-full sm:h-32 rounded-xl overflow-hidden border border-white/10 bg-[#1c1c1c]">
@@ -112,8 +114,9 @@ export default function Generation() {
                       <div className="hidden sm:block"><ResetButton onClick={() => setRefs(refs.filter((_, idx) => idx !== i))} /></div>
                     </div>
                   ))}
-                  {refs.length < 5 && <button onClick={() => input.current?.click()} className="w-20 h-20 sm:w-32 sm:h-32 rounded-xl border-2 border-dashed border-white/15 hover:border-[#F5C800]/50 flex flex-col items-center justify-center gap-1 text-white/40 transition-colors"><Plus size={26} className="text-[#F5C800]/80" /><span className="font-['Unbounded'] font-semibold text-[11px] text-white/80">{refs.length}/5</span></button>}
+                  {refs.length < 5 && <button onClick={() => input.current?.click()} className={`w-20 h-20 sm:w-32 sm:h-32 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 text-white/40 transition-colors ${isOver ? 'border-[#F5C800] bg-[#F5C800]/[0.08]' : 'border-white/15 hover:border-[#F5C800]/50'}`}><Plus size={26} className="text-[#F5C800]/80" /><span className="font-['Unbounded'] font-semibold text-[11px] text-white/80">{refs.length}/5</span></button>}
                 </div>
+                <p className="text-[11px] text-white/30 mt-2">Можно перетащить файлы сюда или вставить из буфера (Ctrl+V)</p>
                 <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { Array.from(e.target.files || []).forEach((f) => fileToDataUrl(f, (u) => setRefs((p) => [...p, u].slice(0, 5)))); e.target.value = '' }} />
               </SettingsGroup>
               <SettingsGroup label="Формат"><FormatPicker value={format} onChange={setFormat} /></SettingsGroup>

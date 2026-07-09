@@ -9,7 +9,7 @@ import {
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, buildSystem, toolStages, formatPhrase, fillGenPrompt } from '@/workspace/tools'
-import { FormatPicker, QualityPicker, LangPicker, etaProgress, upscaleToRes } from '@/workspace/wizardKit'
+import { FormatPicker, QualityPicker, LangPicker, etaProgress, upscaleToRes, useImageDrop } from '@/workspace/wizardKit'
 import { detectGeneral, analyzeDetailed, infographicIdea, generateImage, generateText, analyzeReference, suggestVariantOptions, hasAIKey, langClause, type Lang } from '@/lib/ai'
 import GenVisual, { playPhases, type GenVisualState, type PhaseTimeline } from '@/workspace/GenVisual'
 import StudioToast from '@/workspace/StudioToast'
@@ -171,6 +171,8 @@ export default function Infographics() {
   // Загрузка фото НЕ запускает анализ автоматически — только сохраняет (с ужатием).
   const onProduct = (f?: File | null) => f && readFile(f, async (url) => { s.setProductImage(await downscaleImage(url)); setAnalyzed(false) })
   const onRef = (f?: File | null) => f && readFile(f, async (url) => s.setRefImage(await downscaleImage(url)))
+  const productDrop = useImageDrop((f) => onProduct(f), !!s.productImage)
+  const refDrop = useImageDrop((f) => onRef(f), !!s.refImage)
 
   const aiIdea = async () => {
     if (!hasAIKey()) { s.setToast({ text: 'AI-ключ не задан', icon: 'cpu' }); return }
@@ -350,10 +352,11 @@ export default function Infographics() {
           {step === 1 && (
             <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>
               {!s.productImage ? (
-                <div data-guide="main" onClick={() => productInput.current?.click()} className="rounded-2xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/50 transition-colors py-16 flex flex-col items-center text-center cursor-pointer">
+                <div data-guide="main" {...productDrop.dropProps} onClick={() => productInput.current?.click()} className={`rounded-2xl border-2 border-dashed transition-colors py-16 flex flex-col items-center text-center cursor-pointer ${productDrop.isOver ? 'border-[#F5C800] bg-[#F5C800]/[0.08]' : 'border-white/12 hover:border-[#F5C800]/50'}`}>
                   <UploadCloud size={56} className="text-[#F5C800] mb-4" />
                   <p className="font-['Unbounded'] font-bold text-xl sm:text-2xl">Загрузите фото товара</p>
-                  <p className="text-white/55 text-[15px] mt-2">JPG, PNG, WEBP · до 20 МБ</p>
+                  <p className="text-white/55 text-[15px] mt-2">Перетащите, вставьте (Ctrl+V) или выберите</p>
+                  <p className="text-white/40 text-[13px] mt-1">JPG, PNG, WEBP · до 20 МБ</p>
                   <span className="mt-6 bg-[#F5C800] text-[#111] font-semibold text-[15px] px-7 py-3 rounded-xl">Выбрать файл</span>
                 </div>
               ) : (
@@ -367,9 +370,10 @@ export default function Infographics() {
                     <button onClick={() => { s.setProductImage(null); s.setRefImage(null); setAnalyzedKey(''); setAnalyzed(false) }} className="mt-2 w-full text-xs text-white/45 hover:text-white py-1.5 rounded-lg border border-white/10">Сбросить</button>
                   </div>
                   {!s.refImage ? (
-                    <div onClick={() => refInput.current?.click()} className="relative rounded-2xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/50 transition-colors p-3 flex flex-col items-center justify-center cursor-pointer">
+                    <div {...refDrop.dropProps} onClick={() => refInput.current?.click()} className={`relative rounded-2xl border-2 border-dashed transition-colors p-3 flex flex-col items-center justify-center cursor-pointer ${refDrop.isOver ? 'border-[#F5C800] bg-[#F5C800]/[0.08]' : 'border-white/12 hover:border-[#F5C800]/50'}`}>
                       <ImagePlus size={48} className="text-[#F5C800] mt-2" />
                       <span className="font-['Unbounded'] font-bold text-lg mt-2">Добавить референс</span>
+                      <span className="text-[11px] text-white/40 mt-1">перетащите или Ctrl+V</span>
                       <span className="mt-2 text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/[0.06] text-white/50">{tool.needsRef ? 'Рекомендуется' : 'По желанию'}</span>
                     </div>
                   ) : (

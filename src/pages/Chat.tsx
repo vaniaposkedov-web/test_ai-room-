@@ -98,6 +98,13 @@ export default function Chat() {
     const arr = Array.from(files || []).slice(0, 4 - attached.length)
     arr.forEach((f) => fileToDataUrl(f, (u) => setAttached((p) => [...p, u].slice(0, 4))))
   }
+  // вставка фото в поле чата (Ctrl+V) и перетаскивание — фото уходят во вложения, текст вставляется как обычно
+  const onPasteChat = (e: React.ClipboardEvent) => {
+    const imgs = Array.from(e.clipboardData.items).filter((i) => i.kind === 'file' && i.type.startsWith('image/')).map((i) => i.getAsFile()).filter(Boolean) as File[]
+    if (imgs.length) { e.preventDefault(); const dt = new DataTransfer(); imgs.forEach((f) => dt.items.add(f)); pickFiles(dt.files) }
+  }
+  const [dropOver, setDropOver] = useState(false)
+  const onDropChat = (e: React.DragEvent) => { e.preventDefault(); setDropOver(false); const imgs = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('image/')); if (imgs.length) { const dt = new DataTransfer(); imgs.forEach((f) => dt.items.add(f)); pickFiles(dt.files) } }
 
   const send = async () => {
     const text = input.trim()
@@ -214,10 +221,11 @@ export default function Chat() {
               ))}
             </div>
           )}
-          <div className="flex items-end gap-2 rounded-[28px] border border-white/12 bg-[#242424] px-2.5 py-2 focus-within:border-[#F5C800]/40 transition-colors shadow-xl">
+          <div onDragOver={(e) => { e.preventDefault(); setDropOver(true) }} onDragLeave={() => setDropOver(false)} onDrop={onDropChat}
+            className={`flex items-end gap-2 rounded-[28px] border bg-[#242424] px-2.5 py-2 transition-colors shadow-xl ${dropOver ? 'border-[#F5C800]' : 'border-white/12 focus-within:border-[#F5C800]/40'}`}>
             <button onClick={() => fileRef.current?.click()} disabled={attached.length >= 4} className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center text-white/55 hover:text-[#F5C800] hover:bg-white/[0.06] disabled:opacity-30 transition-colors" title="Прикрепить фото"><Plus size={20} /></button>
             <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { pickFiles(e.target.files); e.target.value = '' }} />
-            <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
+            <textarea value={input} onChange={(e) => setInput(e.target.value)} onPaste={onPasteChat} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
               rows={1} placeholder="Спросите ИИ…" className="flex-1 bg-transparent resize-none outline-none text-[15px] py-2 max-h-40 placeholder:text-white/35" />
             <motion.button whileTap={{ scale: 0.9 }} onClick={send} disabled={sending || (!input.trim() && !attached.length)} className="shrink-0 w-9 h-9 rounded-full bg-[#F5C800] text-[#111] flex items-center justify-center disabled:opacity-30 transition-opacity"><Send size={16} /></motion.button>
           </div>

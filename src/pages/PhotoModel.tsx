@@ -14,7 +14,7 @@ import GenLoader from '@/workspace/GenLoader'
 import StudioToast from '@/workspace/StudioToast'
 import ToolGuide from '@/workspace/GenGuide'
 import { ZoomableImage } from '@/workspace/ImageZoom'
-import { FormatPicker, QualityPicker, ResetButton, etaProgress } from '@/workspace/wizardKit'
+import { FormatPicker, QualityPicker, ResetButton, etaProgress, useImageDrop } from '@/workspace/wizardKit'
 import FeedbackModal, { type Feedback } from '@/workspace/FeedbackModal'
 import { shouldAskFeedback } from '@/workspace/feedbackGate'
 
@@ -81,7 +81,8 @@ function Badge({ icon: Icon, children }: { icon: typeof UserRound; children: Rea
 }
 
 /* ───────── зона загрузки одного фото ───────── */
-function UploadZone({ icon: Icon, chip, subtitle, value, onPick, onReset }: { icon: typeof UserRound; chip: string; subtitle: string; value: string | null; onPick: () => void; onReset: () => void }) {
+function UploadZone({ icon: Icon, chip, subtitle, value, onPick, onReset, onFile }: { icon: typeof UserRound; chip: string; subtitle: string; value: string | null; onPick: () => void; onReset: () => void; onFile?: (f: File) => void }) {
+  const { dropProps, isOver } = useImageDrop((f) => onFile?.(f), !!value)
   return (
     <div className="flex flex-col">
       {value ? (
@@ -94,10 +95,11 @@ function UploadZone({ icon: Icon, chip, subtitle, value, onPick, onReset }: { ic
           <ResetButton onClick={onReset} />
         </motion.div>
       ) : (
-        <div onClick={onPick} className="group h-[300px] rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] hover:bg-[#F5C800]/[0.06] transition-colors flex flex-col items-center justify-center gap-3 text-center px-5 cursor-pointer">
+        <div {...dropProps} onClick={onPick} className={`group h-[300px] rounded-2xl border-2 border-dashed transition-colors flex flex-col items-center justify-center gap-3 text-center px-5 cursor-pointer ${isOver ? 'border-[#F5C800] bg-[#F5C800]/[0.1]' : 'border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] hover:bg-[#F5C800]/[0.06]'}`}>
           <Icon size={56} className="text-[#F5C800]" />
           <h3 className="font-['Unbounded'] font-bold text-lg">{chip}</h3>
           <p className="text-[15px] text-white/55">{subtitle}</p>
+          <p className="text-[12px] text-white/35">перетащите или вставьте (Ctrl+V)</p>
           <span className="mt-1 bg-[#F5C800] text-[#111] font-semibold text-[15px] px-6 py-2.5 rounded-lg">Выбрать фото</span>
         </div>
       )}
@@ -266,8 +268,8 @@ export default function PhotoModel() {
                 </div>
 
                 <div data-guide="main" className="grid sm:grid-cols-2 gap-4 items-start">
-                  <UploadZone icon={UserRound} chip="Модель" subtitle="На кого хотите «одеть» товар" value={modelPhoto} onPick={() => modelInput.current?.click()} onReset={() => setModelPhoto(null)} />
-                  <UploadZone icon={Package} chip="Товар" subtitle="Одежда, обувь или аксессуар" value={productPhoto} onPick={() => productInput.current?.click()} onReset={() => { setProductPhoto(null); setAnalyzed(false); setCategory(''); setType(''); setParams([]) }} />
+                  <UploadZone icon={UserRound} chip="Модель" subtitle="На кого хотите «одеть» товар" value={modelPhoto} onPick={() => modelInput.current?.click()} onReset={() => setModelPhoto(null)} onFile={(f) => onModel(f)} />
+                  <UploadZone icon={Package} chip="Товар" subtitle="Одежда, обувь или аксессуар" value={productPhoto} onPick={() => productInput.current?.click()} onReset={() => { setProductPhoto(null); setAnalyzed(false); setCategory(''); setType(''); setParams([]) }} onFile={(f) => onProduct(f)} />
                 </div>
                 <input ref={modelInput} type="file" accept="image/*" className="hidden" onChange={(e) => { onModel(e.target.files?.[0]); e.target.value = '' }} />
                 <input ref={productInput} type="file" accept="image/*" className="hidden" onChange={(e) => { onProduct(e.target.files?.[0]); e.target.value = '' }} />

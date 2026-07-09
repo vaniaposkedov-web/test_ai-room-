@@ -11,7 +11,7 @@ import ToolGuide from '@/workspace/GenGuide'
 import ImageZoom from '@/workspace/ImageZoom'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, QualityPicker, SettingsGroup, GenerateButton, ResetButton,
-  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, downloadImageAtRes, fileToDataUrl,
+  GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, downloadImageAtRes, fileToDataUrl, useImageDrop,
   RATIO_CSS, FeedbackModal, variantCounts, CountPicker, type Res, type Feedback,
 } from '@/workspace/wizardKit'
 
@@ -238,6 +238,7 @@ export default function LogoCreation() {
   const loader = useLoader(MSGS)
   useEffect(() => { s.setTool('tool-10') }, []) // eslint-disable-line
   useEffect(() => { window.scrollTo({ top: 0 }) }, [step])
+  const { dropProps, isOver } = useImageDrop((f) => fileToDataUrl(f, (u) => setRefs((p) => [...p, u].slice(0, 4))), refs.length >= 4)
 
   const run = async (fb?: Feedback) => {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
@@ -298,7 +299,7 @@ export default function LogoCreation() {
               </div>
               <SettingsGroup label="Референсы — от 1 до 4 (обязательно)">
                 <p className="text-[12px] text-white/40 -mt-1.5 mb-2.5">Загрузите хотя бы один пример логотипа или фирменного стиля — нейросеть возьмёт с него формы и характер знака</p>
-                <div className="flex flex-wrap gap-3 sm:items-start">
+                <div className="flex flex-wrap gap-3 sm:items-start" {...dropProps}>
                   {refs.map((r, i) => (
                     <div key={i} className="w-20 sm:w-32">
                       <div className="relative w-20 h-20 sm:w-full sm:h-32 rounded-xl overflow-hidden border border-white/10 bg-white">
@@ -309,7 +310,7 @@ export default function LogoCreation() {
                     </div>
                   ))}
                   {refs.length < 4 && (
-                    <button onClick={() => input.current?.click()} className="w-20 h-20 sm:w-32 sm:h-32 rounded-xl border-2 border-dashed border-white/15 hover:border-[#F5C800]/50 flex flex-col items-center justify-center gap-1 text-white/40 transition-colors">
+                    <button onClick={() => input.current?.click()} className={`w-20 h-20 sm:w-32 sm:h-32 rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1 text-white/40 transition-colors ${isOver ? 'border-[#F5C800] bg-[#F5C800]/[0.08]' : 'border-white/15 hover:border-[#F5C800]/50'}`}>
                       <Plus size={26} className="text-[#F5C800]/80" /><span className="font-['Unbounded'] font-semibold text-[11px] text-white/80">{refs.length}/4</span>
                     </button>
                   )}

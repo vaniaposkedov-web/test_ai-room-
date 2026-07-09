@@ -10,7 +10,7 @@ import {
 import { PageBack } from '@/workspace/WorkNav'
 import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, toolStages, fillGenPrompt, formatPhrase } from '@/workspace/tools'
-import { FormatPicker, QualityPicker, CountPicker, LangPicker, ResetButton, etaProgress, downloadImageAtRes } from '@/workspace/wizardKit'
+import { FormatPicker, QualityPicker, CountPicker, LangPicker, ResetButton, etaProgress, downloadImageAtRes, useImageDrop } from '@/workspace/wizardKit'
 import {
   analyzeProductCard, analyzeDetailed, generateSeo, regenerateDescription, generateImage, analyzeReference, suggestVariantOptions, hasAIKey,
   maxVariantsForTool, langLabel, type ProductSpec, type SeoText, type CardAngleCheck, type Lang,
@@ -249,6 +249,9 @@ export default function ProductCard() {
 
   const onRefFile = (f?: File | null) => { if (!f) return; setRefName(f.name); readFile(f, async (url) => setRefImage(await downscaleImage(url))) }
   const resetRef = () => { setRefImage(null); setRefName('') }
+  // drag&drop + Ctrl+V для доп. ракурсов и референса
+  const extraDrop = useImageDrop((f) => { const dt = new DataTransfer(); dt.items.add(f); onExtras(dt.files) }, extras.length >= MAX_EXTRAS)
+  const refDrop = useImageDrop((f) => onRefFile(f), !!refImage)
 
   /* ── этап 1: анализ набора фото (категория/тип + единство товара + сверка ракурсов) ── */
   const detect = async () => {
@@ -482,8 +485,8 @@ export default function ProductCard() {
                     <AlertTriangle size={13} /> Обязательные кадры
                   </div>
                   <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                    <MainSlot label="Спереди" img={front} onPick={() => frontInput.current?.click()} onClear={() => { setFront(null); resetAnalysis() }} />
-                    <MainSlot label="Сзади" img={back} onPick={() => backInput.current?.click()} onClear={() => { setBack(null); resetAnalysis() }} />
+                    <MainSlot label="Спереди" img={front} onPick={() => frontInput.current?.click()} onClear={() => { setFront(null); resetAnalysis() }} onFile={(f) => onFront(f)} />
+                    <MainSlot label="Сзади" img={back} onPick={() => backInput.current?.click()} onClear={() => { setBack(null); resetAnalysis() }} onFile={(f) => onBack(f)} />
                   </div>
                 </div>
 
@@ -506,8 +509,9 @@ export default function ProductCard() {
                       </motion.div>
                     ))}
                     {extras.length < MAX_EXTRAS && (
-                      <button onClick={() => extraInput.current?.click()} className="aspect-square rounded-xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/40 bg-[#242424] flex flex-col items-center justify-center gap-1.5 text-white/55 hover:text-white transition-colors min-h-[120px]">
+                      <button {...extraDrop.dropProps} onClick={() => extraInput.current?.click()} className={`aspect-square rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-1.5 text-white/55 hover:text-white transition-colors min-h-[120px] ${extraDrop.isOver ? 'border-[#F5C800] bg-[#F5C800]/[0.08]' : 'border-white/12 hover:border-[#F5C800]/40 bg-[#242424]'}`}>
                         <Plus size={32} className="text-[#F5C800]/80" /><span className="font-['Unbounded'] font-semibold text-[13px] text-white/80">Добавить ракурс</span>
+                        <span className="text-[10px] text-white/35">перетащите / Ctrl+V</span>
                       </button>
                     )}
                   </div>
@@ -528,9 +532,10 @@ export default function ProductCard() {
                     <div className="pointer-events-none absolute bottom-full left-0 mb-2 w-60 rounded-lg border border-white/10 bg-[#111] px-3 py-2 text-[11px] text-white/60 leading-relaxed opacity-0 group-hover:opacity-100 transition-opacity z-30">Фото карточки, которая вам нравится — стиль съёмки, фон, композиция</div>
                   </div>
                   {!refImage ? (
-                    <div onClick={() => refInput.current?.click()} className="rounded-2xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/40 bg-[#242424] hover:bg-[#2a2a2a] transition-colors py-8 flex flex-col items-center gap-2.5 cursor-pointer">
+                    <div {...refDrop.dropProps} onClick={() => refInput.current?.click()} className={`rounded-2xl border-2 border-dashed transition-colors py-8 flex flex-col items-center gap-2.5 cursor-pointer ${refDrop.isOver ? 'border-[#F5C800] bg-[#F5C800]/[0.08]' : 'border-white/12 hover:border-[#F5C800]/40 bg-[#242424] hover:bg-[#2a2a2a]'}`}>
                       <ImagePlus size={48} className="text-[#F5C800]" />
                       <span className="font-['Unbounded'] font-bold text-lg text-white">Добавить референс</span>
+                      <span className="text-[11px] text-white/40">перетащите или вставьте (Ctrl+V)</span>
                       <span className="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/[0.06] text-white/55">По желанию</span>
                     </div>
                   ) : (
@@ -869,13 +874,14 @@ export default function ProductCard() {
 }
 
 /* ───────── мелкие подкомпоненты ───────── */
-function MainSlot({ label, img, onPick, onClear }: { label: string; img: string | null; onPick: () => void; onClear: () => void }) {
+function MainSlot({ label, img, onPick, onClear, onFile }: { label: string; img: string | null; onPick: () => void; onClear: () => void; onFile?: (f: File) => void }) {
+  const { dropProps, isOver } = useImageDrop((f) => onFile?.(f), !!img)
   if (!img) {
     return (
-      <button onClick={onPick} className="aspect-square rounded-xl border-2 border-dashed border-[#F5C800]/40 hover:border-[#F5C800]/70 bg-[#1c1c1c]/40 hover:bg-[#F5C800]/[0.04] transition-colors flex flex-col items-center justify-center gap-3 text-white">
+      <button {...dropProps} onClick={onPick} className={`aspect-square rounded-xl border-2 border-dashed transition-colors flex flex-col items-center justify-center gap-3 text-white ${isOver ? 'border-[#F5C800] bg-[#F5C800]/[0.08]' : 'border-[#F5C800]/40 hover:border-[#F5C800]/70 bg-[#1c1c1c]/40 hover:bg-[#F5C800]/[0.04]'}`}>
         <ImagePlus size={48} className="text-[#F5C800]" />
         <span className="font-['Unbounded'] font-bold text-lg sm:text-xl">{label}</span>
-        <span className="text-[13px] text-white/55">обязательно · нажмите</span>
+        <span className="text-[13px] text-white/55">перетащите, Ctrl+V или нажмите</span>
       </button>
     )
   }
