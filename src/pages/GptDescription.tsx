@@ -6,6 +6,7 @@ import { useStudio } from '@/workspace/studioStore'
 import { getTool, toolTotalCost } from '@/workspace/tools'
 import { detectProduct, generateSeo, regenerateDescription, suggestVariantOptions, hasAIKey, type ProductSpec, type SeoText, type Lang } from '@/lib/ai'
 import StudioToast from '@/workspace/StudioToast'
+import ToolGuide from '@/workspace/GenGuide'
 import {
   GRID_BG, Glow, Badge, Steps, SettingsGroup, LangPicker, ResetButton,
   GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, fileToDataUrl,
@@ -123,7 +124,7 @@ export default function GptDescription() {
     <div className="min-h-screen text-white font-['Onest'] relative overflow-hidden" style={GRID_BG}>
       <Glow />
       <div className="relative max-w-2xl mx-auto px-4 sm:px-6 pt-24 pb-28 md:pb-20">
-        <div className="mb-5"><PageBack /></div>
+        <div className="mb-5 flex items-center justify-between gap-3"><PageBack /><ToolGuide toolId="tool-4" toolName={tool.name} onRestart={() => setStep(1)} /></div>
         <div className="text-center mb-7"><Badge icon={tool.icon}>{tool.name}</Badge></div>
         <Steps step={step} defs={STEP_DEF} />
 
@@ -134,7 +135,7 @@ export default function GptDescription() {
 
               {/* фото товара — как в инфографике: дропзона → карточки */}
               {photos.length === 0 ? (
-                <div onClick={() => input.current?.click()} className="rounded-2xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/50 transition-colors py-16 flex flex-col items-center text-center cursor-pointer">
+                <div data-guide="main" onClick={() => input.current?.click()} className="rounded-2xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/50 transition-colors py-16 flex flex-col items-center text-center cursor-pointer">
                   <UploadCloud size={56} className="text-[#F5C800] mb-4" />
                   <p className="font-['Unbounded'] font-bold text-xl sm:text-2xl">Загрузите 3 фото товара</p>
                   <p className="text-white/55 text-[15px] mt-2">Разные ракурсы · JPG, PNG, WEBP · до 20 МБ</p>

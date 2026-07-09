@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import WorkNav from '@/workspace/WorkNav'
+import BgGenBar from '@/workspace/BgGenBar'
 // ОТКЛЮЧЕНО: подписки «Для организаций» (вернуть при включении фичи)
 // import { useEffect } from 'react'
 // import { useStudio } from '@/workspace/studioStore'
@@ -28,6 +29,8 @@ export default function AppLayout() {
       >
         <Outlet />
       </motion.div>
+      {/* плашка фоновой генерации — переживает переходы между разделами */}
+      <BgGenBar />
     </>
   )
 }

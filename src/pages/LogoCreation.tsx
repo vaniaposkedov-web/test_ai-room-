@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { PenTool, Image as ImageIcon, Sparkles, X, Plus, Maximize2, Palette, Pipette } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
@@ -6,6 +7,7 @@ import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, toolTotalCost, fillGenPrompt, formatPhrase } from '@/workspace/tools'
 import { generateImage, analyzeReference, hasAIKey, maxVariantsForTool } from '@/lib/ai'
 import StudioToast from '@/workspace/StudioToast'
+import ToolGuide from '@/workspace/GenGuide'
 import ImageZoom from '@/workspace/ImageZoom'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, QualityPicker, SettingsGroup, GenerateButton, ResetButton,
@@ -215,6 +217,7 @@ function ColorStudio({ slots, setSlots }: { slots: ColorSlots; setSlots: (c: Col
 
 export default function LogoCreation() {
   const s = useStudio()
+  const navigate = useNavigate()
   const tool = getTool('tool-10')
   const [step, setStep] = useState(1)
   const [brand, setBrand] = useState('')
@@ -238,7 +241,9 @@ export default function LogoCreation() {
 
   const run = async (fb?: Feedback) => {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
-    loader.start('Создаём логотип…', 16 * count, { phase: 'analyze', image: refs[0] })
+    if (!refs.length) { s.setToast({ text: 'Добавьте хотя бы один референс', icon: 'cpu' }); return }
+    if (!s.beginBgGen('tool-10', tool.name)) { s.setToast({ text: 'Уже идёт генерация в фоне — дождитесь её завершения', icon: 'cpu' }); return }
+    loader.start('Создаём логотип…', 16 * count, { phase: 'analyze', image: refs[0], renderImage: refs[0] })
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     // цвета по ролям — единой строкой и для промта «Анализ» ({colors}), и для резервного шаблона
     const colorsStr = [
@@ -250,12 +255,11 @@ export default function LogoCreation() {
     /* Два запроса, как у Инфографики: №1 — промт «Анализ» + референсы (обязательны) →
        готовый промт генерации; №2 — этот промт (с подставленными данными) БЕЗ изображений —
        логотип рисуется с нуля. Резервного шаблона нет: без референсов генерация не запускается. */
-    if (!refs.length) { loader.stop(); s.setToast({ text: 'Добавьте хотя бы один референс', icon: 'cpu' }); return }
     let basePrompt = ''
     try { if (hasAIKey()) basePrompt = await analyzeReference(refs, 'tool-10', undefined, { guard: false }) }
     catch { /* обработка ниже */ }
-    if (!basePrompt) { loader.stop(); s.setToast({ text: 'Анализ референса не удался — попробуйте ещё раз', icon: 'cpu' }); return }
-    loader.setVisual({ phase: 'prompt', promptText: basePrompt })
+    if (!basePrompt) { loader.stop(); s.cancelBgGen(); s.setToast({ text: 'Анализ референса не удался — попробуйте ещё раз', icon: 'cpu' }); return }
+    loader.setPrompt(basePrompt)
     const base = fillGenPrompt(basePrompt, {
       type: niche || 'магазин', category: '', specs: '', advantages: '', wishes: '',
       format: `${format} (${formatPhrase(format)})`, resolution: quality.toUpperCase(), lang: 'Russian (русский)', color: '',
@@ -263,7 +267,6 @@ export default function LogoCreation() {
     }) + fbc
     const genImages: string[] = [] // готовый промт — изображения к запросу №2 не прикладываются
     const out: string[] = []
-    window.setTimeout(() => loader.setVisual({ phase: 'render', image: refs[0] }), 2200)
     for (let i = 0; i < count; i++) {
       try { if (!hasAIKey()) throw new Error('NO'); out.push(await generateImage(base + ` Вариант концепции ${i + 1}.`, genImages, { toolId: 'tool-10', stageId: 'generate', cost: toolTotalCost('tool-10'), toolName: tool.name, kind: 'image' }, { quality })) }
       catch { /* пропускаем неудавшийся вариант */ }
@@ -271,6 +274,7 @@ export default function LogoCreation() {
     loader.stop()
     setResults(out)
     if (out.length) setGenId(s.addGeneration({ toolId: 'tool-10', toolName: tool.name, kind: 'image', image: out[0], images: out, meta: { format, quality, count } }))
+    s.endBgGen(out.length > 0)
     setStep(2); s.setToast({ text: 'Логотипы готовы!', icon: 'sparkles' })
   }
   const fbFlow = useFeedbackFlow((fb) => { s.setToast({ text: 'Генерируем заново…', icon: 'refresh-cw' }); setTimeout(() => run(fb), 300) }, () => { if (genId) s.toggleLike(genId); s.setToast({ text: 'Спасибо за оценку!', icon: 'thumbs-up' }) })
@@ -280,7 +284,7 @@ export default function LogoCreation() {
     <div className="min-h-screen text-white font-['Onest'] relative overflow-hidden" style={GRID_BG}>
       <Glow />
       <div className="relative max-w-2xl mx-auto px-4 sm:px-6 pt-24 pb-28 md:pb-20">
-        <div className="mb-5"><PageBack /></div>
+        <div className="mb-5 flex items-center justify-between gap-3"><PageBack /><ToolGuide toolId="tool-10" toolName={tool.name} onRestart={() => setStep(1)} /></div>
         <div className="text-center mb-7"><Badge icon={tool.icon}>{tool.name}</Badge></div>
         <Steps step={step} defs={STEP_DEF} />
 
@@ -289,7 +293,7 @@ export default function LogoCreation() {
             <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }}>
               <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Логотип для вашего бренда</h2><p className="text-white/50 text-sm mt-2 max-w-md mx-auto">Задайте название и загрузите референсы — нейросеть нарисует несколько концепций</p></div>
               <div className="grid sm:grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-white/[0.08] bg-[#242424] p-4"><label className="block text-[13px] font-semibold uppercase tracking-wider text-white/75 mb-2">Название бренда <span className="text-[#F5C800]">*</span></label><input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Например, NORDVIK" className="w-full bg-transparent outline-none text-[15px] placeholder:text-white/30" /></div>
+                <div data-guide="main" className="rounded-2xl border border-white/[0.08] bg-[#242424] p-4"><label className="block text-[13px] font-semibold uppercase tracking-wider text-white/75 mb-2">Название бренда <span className="text-[#F5C800]">*</span></label><input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Например, NORDVIK" className="w-full bg-transparent outline-none text-[15px] placeholder:text-white/30" /></div>
                 <div className="rounded-2xl border border-white/[0.08] bg-[#242424] p-4"><label className="block text-[13px] font-semibold uppercase tracking-wider text-white/75 mb-2">Ниша / товар — необязательно</label><input value={niche} onChange={(e) => setNiche(e.target.value)} placeholder="Например, одежда" className="w-full bg-transparent outline-none text-[15px] placeholder:text-white/30" /></div>
               </div>
               <SettingsGroup label="Референсы — от 1 до 4 (обязательно)">
@@ -321,7 +325,7 @@ export default function LogoCreation() {
                 <CountPicker value={count} onChange={setCount} counts={COUNTS} />
               </SettingsGroup>
               <div className="flex flex-col items-end mt-9">
-                <GenerateButton onClick={() => run()} disabled={!brand.trim() || !refs.length} icon={Sparkles}>Создать логотип · {cost} ★</GenerateButton>
+                <GenerateButton dataGuide="cta" onClick={() => run()} disabled={!brand.trim() || !refs.length} icon={Sparkles}>Создать логотип · {cost} ★</GenerateButton>
                 {(!brand.trim() || !refs.length) && <p className="text-[11.5px] text-white/35 mt-2">{!brand.trim() ? 'Укажите название бренда' : 'Загрузите хотя бы один референс'}</p>}
               </div>
             </motion.div>
@@ -349,7 +353,7 @@ export default function LogoCreation() {
 
       <ImageZoom src={zoom} onClose={() => setZoom(null)} alt="Логотип" />
 
-      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} />
+      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} onBack={() => navigate('/app')} />
       <FeedbackModal open={fbFlow.open} onClose={fbFlow.close} onSubmit={fbFlow.submit} />
       <StudioToast />
     </div>

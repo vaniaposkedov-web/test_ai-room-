@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Shield, Lock, Save, Check, LogOut, Database, BarChart3, MessageSquareText,
-  Wallet, ListChecks, Star, Inbox, Loader2, AlertTriangle, Bot, Route,
+  Wallet, ListChecks, Star, Inbox, Loader2, AlertTriangle, Bot, Route, Sparkles,
 } from 'lucide-react'
 import { loadSettings, saveSettings, type AISettings } from '@/workspace/settings'
 import { adminLogin, prefetchAdmin } from '@/admin/api'
@@ -18,6 +18,7 @@ import LeadsSection from '@/admin/sections/LeadsSection'
 import ErrorsSection from '@/admin/sections/ErrorsSection'
 import ChatSection from '@/admin/sections/ChatSection'
 import PromptTraceSection from '@/admin/sections/PromptTraceSection'
+import GitSection from '@/admin/sections/GitSection'
 
 const ADMIN_LOGIN = 'admin'
 const AUTH_KEY = 'airoom_admin_auth_v2' // v2: вход теперь получает токен с сервера (сброс старых сессий)
@@ -38,6 +39,7 @@ const NAV = [
   { id: 'leads', label: 'Заявки', icon: Inbox },
   { id: 'errors', label: 'Ошибки', icon: AlertTriangle },
   { id: 'trace', label: 'Ход промтов', icon: Route },
+  { id: 'git', label: 'Гит', icon: Sparkles },
 ] as const
 type SectionId = (typeof NAV)[number]['id']
 
@@ -83,6 +85,7 @@ export default function Admin() {
           chatMaxChats: typeof cfg.chatMaxChats === 'number' && cfg.chatMaxChats >= 1 ? cfg.chatMaxChats : s.chatMaxChats,
           chatVisible: Array.isArray(cfg.chatVisible) ? cfg.chatVisible : s.chatVisible,
           antifraud: { ...s.antifraud, ...(cfg.antifraud && typeof cfg.antifraud === 'object' ? cfg.antifraud : {}) },
+          git: { ...s.git, ...(cfg.git && typeof cfg.git === 'object' ? cfg.git : {}) },
         }
         saveSettings(next)
         return next
@@ -181,6 +184,7 @@ export default function Admin() {
           {active === 'leads' && <LeadsSection token={token} setToken={setToken} />}
           {active === 'errors' && <ErrorsSection token={token} setToken={setToken} settings={settings} setSettings={setSettings} />}
           {active === 'trace' && <PromptTraceSection token={token} />}
+          {active === 'git' && <GitSection token={token} settings={settings} setSettings={setSettings} />}
         </main>
       </div>
     </div>

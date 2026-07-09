@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Scan, ImageUp, Image as ImageIcon, Eraser, Sun, Wand2, Layers, Sparkles, Maximize2 } from 'lucide-react'
 import { PageBack } from '@/workspace/WorkNav'
@@ -6,6 +7,7 @@ import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, toolTotalCost } from '@/workspace/tools'
 import { generateImage, hasAIKey } from '@/lib/ai'
 import StudioToast from '@/workspace/StudioToast'
+import ToolGuide from '@/workspace/GenGuide'
 import ImageZoom from '@/workspace/ImageZoom'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, QualityPicker, SettingsGroup, GenerateButton, ResetButton,
@@ -19,6 +21,7 @@ const CHIPS = [['Удаление фона', Eraser], ['Выравнивание
 
 export default function WhiteBg() {
   const s = useStudio()
+  const navigate = useNavigate()
   const tool = getTool('tool-6')
   const cost = toolTotalCost('tool-6')
   const [step, setStep] = useState(1)
@@ -35,6 +38,7 @@ export default function WhiteBg() {
 
   const run = async (fb?: Feedback) => {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
+    if (!s.beginBgGen('tool-6', tool.name)) { s.setToast({ text: 'Уже идёт генерация в фоне — дождитесь её завершения', icon: 'cpu' }); return }
     loader.start('Убираем фон…', 14, { phase: 'render', image: photo })
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     const prompt = buildPrompt('tool-6', { type: '', category: '', specs: [], text: '', format, styleMode: 'inspire', hasRef: false }) + fbc
@@ -44,6 +48,7 @@ export default function WhiteBg() {
     finally {
       loader.stop(); setResult(out)
       if (out) setGenId(s.addGeneration({ toolId: 'tool-6', toolName: tool.name, kind: 'image', image: out, meta: { format, quality } }))
+      s.endBgGen(!!out)
       setStep(2); s.setToast({ text: 'Фон удалён!', icon: 'sparkles' })
     }
   }
@@ -55,7 +60,7 @@ export default function WhiteBg() {
     <div className="min-h-screen text-white font-['Onest'] relative overflow-hidden" style={GRID_BG}>
       <Glow />
       <div className="relative max-w-2xl mx-auto px-4 sm:px-6 pt-24 pb-28 md:pb-20">
-        <div className="mb-5"><PageBack /></div>
+        <div className="mb-5 flex items-center justify-between gap-3"><PageBack /><ToolGuide toolId="tool-6" toolName={tool.name} onRestart={() => setStep(1)} /></div>
         <div className="text-center mb-7"><Badge icon={tool.icon}>{tool.name}</Badge></div>
         <Steps step={step} defs={STEP_DEF} />
 
@@ -64,7 +69,7 @@ export default function WhiteBg() {
             <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }}>
               <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Чистый белый фон за секунды</h2><p className="text-white/50 text-sm mt-2 max-w-md mx-auto">Загрузите фото — нейросеть удалит фон, выровняет свет и подготовит под стандарты маркетплейсов</p></div>
               {!photo ? (
-                <div onClick={() => input.current?.click()} className="rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] hover:bg-[#F5C800]/[0.06] transition-colors py-14 flex flex-col items-center text-center cursor-pointer">
+                <div data-guide="main" onClick={() => input.current?.click()} className="rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] hover:bg-[#F5C800]/[0.06] transition-colors py-14 flex flex-col items-center text-center cursor-pointer">
                   <ImageUp size={56} className="text-[#F5C800]/80 mb-4" /><p className="font-['Unbounded'] font-bold text-xl sm:text-2xl">Загрузите фото товара</p><p className="text-white/55 text-[15px] mt-2">Фон удалится автоматически</p><p className="text-white/40 text-[13px] mt-1">JPG, PNG, WEBP · до 20 МБ</p><span className="mt-6 bg-[#F5C800] text-[#111] font-semibold text-[15px] px-7 py-3 rounded-xl">Выбрать фото</span>
                 </div>
               ) : (
@@ -90,7 +95,7 @@ export default function WhiteBg() {
                 </div>
               )}
               <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) fileToDataUrl(f, setPhoto); e.target.value = '' }} />
-              <div className="flex justify-end mt-9"><GenerateButton onClick={() => run()} disabled={!photo} icon={Sparkles}>Убрать фон · {cost} ★</GenerateButton></div>
+              <div className="flex justify-end mt-9"><GenerateButton dataGuide="cta" onClick={() => run()} disabled={!photo} icon={Sparkles}>Убрать фон · {cost} ★</GenerateButton></div>
             </motion.div>
           )}
 
@@ -113,7 +118,7 @@ export default function WhiteBg() {
           )}
         </div>
       </div>
-      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} />
+      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} onBack={() => navigate('/app')} />
       <ImageZoom src={zoom} onClose={() => setZoom(null)} alt="Фото без фона" />
       <FeedbackModal open={fbFlow.open} onClose={fbFlow.close} onSubmit={fbFlow.submit} />
       <StudioToast />

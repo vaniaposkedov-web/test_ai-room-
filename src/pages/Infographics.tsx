@@ -11,8 +11,9 @@ import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, buildSystem, toolStages, formatPhrase, fillGenPrompt } from '@/workspace/tools'
 import { FormatPicker, QualityPicker, LangPicker, etaProgress, upscaleToRes } from '@/workspace/wizardKit'
 import { detectGeneral, analyzeDetailed, infographicIdea, generateImage, generateText, analyzeReference, suggestVariantOptions, hasAIKey, langClause, type Lang } from '@/lib/ai'
-import GenVisual, { type GenVisualState } from '@/workspace/GenVisual'
+import GenVisual, { playPhases, type GenVisualState, type PhaseTimeline } from '@/workspace/GenVisual'
 import StudioToast from '@/workspace/StudioToast'
+import ToolGuide from '@/workspace/GenGuide'
 import ImageZoom from '@/workspace/ImageZoom'
 import FeedbackModal, { type Feedback } from '@/workspace/FeedbackModal'
 import { shouldAskFeedback } from '@/workspace/feedbackGate'
@@ -239,10 +240,12 @@ export default function Infographics() {
 
   const runGeneration = async (fb?: Feedback) => {
     if (generateCost > 0 && s.balance + s.subLeft < generateCost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
+    if (!s.beginBgGen(s.tool, tool.name)) { s.setToast({ text: 'Уже идёт генерация в фоне — дождитесь её завершения', icon: 'cpu' }); return }
     setStep(2.5); setLoading(true); setProgress(0); setFeedback(null); setResultText(null)
     const t0 = performance.now(); const pi = window.setInterval(() => setProgress(etaProgress((performance.now() - t0) / 1000, 24)), 150)
     let mi2 = 0; setLoaderMsg(LOADER_MSGS[0]); const mi = window.setInterval(() => { mi2 = Math.min(mi2 + 1, LOADER_MSGS.length - 1); setLoaderMsg(LOADER_MSGS[mi2]) }, 1300)
-    setVisual({ phase: 'analyze', image: s.refImage || s.productImage })
+    // фазы визуализации идут авто-таймлайном (analyze→palette→prompt→compose→render)
+    const tl: PhaseTimeline = playPhases(setVisual, { inspect: s.refImage || s.productImage, render: s.productImage, eta: 24 })
     // Два запроса в нейросеть: №1 — промт «Анализ» из админки + фото референса (если загружен) →
     // ответ нейросети становится ПРОМТОМ генерации; №2 — этот промт + данные всех этапов +
     // фото товара → итоговое изображение. Референс в генерацию изображением не уходит.
@@ -257,7 +260,7 @@ export default function Infographics() {
     const advList = s.infographicText.split('\n').map((l) => l.replace(/^[✦•\-\s]+/, '').trim()).filter(Boolean)
     const LANG_EN: Record<string, string> = { ru: 'Russian (русский)', en: 'English', zh: 'Chinese (中文)', fr: 'French (français)' }
     const colorSpec = s.specs.find((x) => /цвет|color/i.test(x.label) && x.value)
-    if (basePrompt) setVisual({ phase: 'prompt', promptText: basePrompt })
+    if (basePrompt) tl.setPrompt(basePrompt) // фаза «промт» покажет реальный текст
     const finalPrompt = fillGenPrompt(basePrompt, {
       type: s.type || s.category,
       category: s.category,
@@ -268,7 +271,7 @@ export default function Infographics() {
       resolution: s.resolution.toUpperCase(),
       lang: LANG_EN[lang] || LANG_EN.ru,
       color: colorSpec?.value || '',
-    }) + `\n\nLanguage of ALL visible text on the image: strictly ${LANG_EN[lang] || LANG_EN.ru}.`
+    })
     const fbClause = fb && (fb.aspects.length || fb.comment) ? ` ВАЖНО, исправь по замечаниям пользователя: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     let outImage: string | null = null
     let outText: string | null = null
@@ -276,7 +279,6 @@ export default function Infographics() {
       if (!hasAIKey()) throw new Error('NO_KEY')
       if (tool.kind === 'image') {
         const inputs = s.productImage ? [s.productImage] : [] // в генерацию уходит ТОЛЬКО фото товара
-        window.setTimeout(() => setVisual({ phase: 'render', image: s.productImage }), basePrompt ? 2200 : 0)
         outImage = await generateImage(finalPrompt + fbClause, inputs, { toolId: s.tool, stageId: 'generate', cost: generateCost, toolName: tool.name, kind: 'image' }, { quality: s.resolution })
         s.setResultImage(outImage); setResultText(null)
       } else {
@@ -289,11 +291,12 @@ export default function Infographics() {
       if (tool.kind === 'image') { outImage = await compose().catch(() => null); s.setResultImage(outImage); if (!outImage) s.setToast({ text: 'Не удалось сгенерировать', icon: 'cpu' }) }
       else { s.setToast({ text: 'Не удалось сгенерировать текст', icon: 'cpu' }) }
     } finally {
-      window.clearInterval(pi); window.clearInterval(mi); setProgress(100)
+      tl.stop(); window.clearInterval(pi); window.clearInterval(mi); setProgress(100)
       if (outImage || outText) {
         const id = s.addGeneration({ toolId: s.tool, toolName: tool.name, kind: tool.kind, image: outImage ?? undefined, text: outText ?? undefined, meta: { format: s.format, quality: s.resolution, lang } })
         setLastGenId(id)
       }
+      s.endBgGen(!!(outImage || outText))
       setLoading(false); setStep(3); s.setToast({ text: 'Готово!', icon: 'sparkles' })
     }
   }
@@ -315,7 +318,7 @@ export default function Infographics() {
       <motion.div animate={{ scale: [1, 1.2, 1], opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 11, repeat: Infinity, delay: 1 }} className="pointer-events-none absolute bottom-0 right-[5%] w-[480px] h-[480px] rounded-full blur-[110px]" style={{ background: 'radial-gradient(circle, rgba(245,200,0,0.05), transparent 70%)' }} />
 
       <div className="relative max-w-3xl mx-auto px-4 sm:px-6 pt-24 pb-28 md:pb-16">
-        <div className="mb-5"><PageBack /></div>
+        <div className="mb-5 flex items-center justify-between gap-3"><PageBack /><ToolGuide toolId={s.tool} toolName={tool.name} onRestart={() => setStep(1)} /></div>
         <div className="text-center mb-6">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#F5C800]/25 bg-[#F5C800]/[0.06] px-3.5 py-1.5 text-[11px] tracking-wider text-[#F5C800]">
             <tool.icon size={13} /> {tool.name}
@@ -328,7 +331,7 @@ export default function Infographics() {
           {step === 1 && (
             <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>
               {!s.productImage ? (
-                <div onClick={() => productInput.current?.click()} className="rounded-2xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/50 transition-colors py-16 flex flex-col items-center text-center cursor-pointer">
+                <div data-guide="main" onClick={() => productInput.current?.click()} className="rounded-2xl border-2 border-dashed border-white/12 hover:border-[#F5C800]/50 transition-colors py-16 flex flex-col items-center text-center cursor-pointer">
                   <UploadCloud size={56} className="text-[#F5C800] mb-4" />
                   <p className="font-['Unbounded'] font-bold text-xl sm:text-2xl">Загрузите фото товара</p>
                   <p className="text-white/55 text-[15px] mt-2">JPG, PNG, WEBP · до 20 МБ</p>
@@ -504,6 +507,7 @@ export default function Infographics() {
           {/* LOADING — полноэкранный оверлей (как у остальных инструментов): шапка и степпер скрыты */}
           {loading && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-[2000] bg-[#1c1c1c] flex flex-col items-center justify-center text-center px-8" style={GRID_BG}>
+              <button onClick={() => navigate('/app')} className="absolute top-5 left-5 flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] text-white/70 hover:text-white hover:border-white/25 px-3.5 py-2 text-[13px] transition-colors"><ArrowLeft size={16} /> Свернуть в фон</button>
               <div className="mb-6"><GenVisual {...visual} /></div>
               <h3 className="font-['Unbounded'] font-bold text-xl mb-5">Генерируем…</h3>
               <div className="w-full max-w-md">

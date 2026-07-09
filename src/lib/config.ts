@@ -36,6 +36,7 @@ export interface ServerConfig {
   chatMaxChats?: number                     // лимит чатов на пользователя
   chatVisible?: string[]                    // id моделей чата, видимых пользователю
   antifraud?: Partial<import('@/workspace/settings').AntifraudCfg> // лимиты антифрода бесплатных AI-вызовов
+  git?: Partial<import('@/workspace/settings').GitCfg> // помощник-гид «Гит»
   aiEnabled?: boolean   // на сервере задан ключ нейросети (генерация доступна)
 }
 

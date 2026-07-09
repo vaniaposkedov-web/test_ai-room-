@@ -760,11 +760,37 @@ export function fillGenPrompt(prompt: string, d: GenData): string {
     const v = map[key.toLowerCase()]
     if (v === undefined) return m // неизвестный плейсхолдер — не трогаем
     found = true
-    return v || '—'
+    return v ?? '' // пустое поле → пусто, НИКОГДА не прочерк «—» (иначе модель рисует «—» на карточке)
   })
   if (found) return out
-  // плейсхолдеров нет — данные отдельным блоком
-  return `${out}\n\nDATA (control parameters; display fields are the only visible text, all in Russian):\nproduct name (headline): ${d.type || '—'}\ncategory (for AI only, never display): ${d.category || '—'}\nadvantages: ${d.advantages || '—'}\ntagline: ${d.wishes || '—'}\ncharacteristics (for AI only): ${d.specs || '—'}\naspect ratio (image size only, never display): ${d.format}\nresolution: ${d.resolution}\nlanguage of ALL visible text: ${d.lang}`
+
+  /* Модель анализа почти всегда НЕ сохраняет плейсхолдеры и возвращает готовый промт без DATA.
+     Тогда добавляем МИНИМАЛЬНЫЙ блок — ТОЛЬКО реально заполненные поля. Никаких служебных строк
+     (характеристики / разрешение / дубли языка) и никаких прочерков: раньше пустой `tagline: —`,
+     `characteristics (for AI only)` и `resolution: 2K` подхватывались моделью и рисовались на
+     картинке — пользователь видел данные, которых не вводил. Теперь в кадр попадает только то,
+     что реально задано. */
+  const lang = (d.lang || 'Russian').replace(/\s*\([^)]*\)/, '') // «Russian (русский)» → «Russian»
+  const render: string[] = []
+  if (d.type) render.push(`  - headline (product name): ${d.type}`)
+  if (d.advantages) render.push(`  - bullet points: ${d.advantages}`)
+  if (d.wishes) render.push(`  - seller note: ${d.wishes}`)
+  const control = [
+    d.category && `category=${d.category}`,
+    d.format && `aspect ratio=${d.format}`,
+    d.color && `product color=${d.color}`,
+  ].filter(Boolean).join('; ')
+  const hasText = !!(d.type || d.advantages) // инструмент выносит ТЕКСТ на изображение (инфографика/карточка)
+  const parts = ['', 'DATA:']
+  if (render.length) {
+    parts.push(hasText
+      ? `Render on the image ONLY the following text (nothing else), all visible words strictly in ${lang}:`
+      : 'Take the following into account:')
+    parts.push(...render)
+  }
+  if (control) parts.push(`Control-only parameters — NEVER render them as text on the image: ${control}.`)
+  parts.push('Do NOT add or render any other text, numbers, characteristics, sizes, labels, prices, dashes or watermarks that are not explicitly listed above.')
+  return out + parts.join('\n')
 }
 
 export const buildPrompt = (toolId: string, c: GenCtx): string => fill(getTemplate(toolId), c)

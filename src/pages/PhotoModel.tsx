@@ -12,6 +12,7 @@ import { getTool, toolStages, buildPrompt } from '@/workspace/tools'
 import { detectGeneral, generateImage, hasAIKey, analyzeModelSpecs, suggestVariantOptions, type ProductSpec } from '@/lib/ai'
 import GenLoader from '@/workspace/GenLoader'
 import StudioToast from '@/workspace/StudioToast'
+import ToolGuide from '@/workspace/GenGuide'
 import { ZoomableImage } from '@/workspace/ImageZoom'
 import { FormatPicker, QualityPicker, ResetButton, etaProgress } from '@/workspace/wizardKit'
 import FeedbackModal, { type Feedback } from '@/workspace/FeedbackModal'
@@ -190,6 +191,7 @@ export default function PhotoModel() {
 
   const runGeneration = async (rebuild = false, fb?: Feedback) => {
     if (generateCost > 0 && s.balance + s.subLeft < generateCost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
+    if (!s.beginBgGen('tool-3', tool.name)) { s.setToast({ text: 'Уже идёт генерация в фоне — дождитесь её завершения', icon: 'cpu' }); return }
     setLoading(true); setProgress(0); setLoaderMsg(LOADER_MSGS[0]); setRateVal(null)
     const t0 = performance.now(); const pi = window.setInterval(() => setProgress(etaProgress((performance.now() - t0) / 1000, 24)), 150)
     let mi2 = 0; const mi = window.setInterval(() => { mi2 = Math.min(mi2 + 1, LOADER_MSGS.length - 1); setLoaderMsg(LOADER_MSGS[mi2]) }, 1400)
@@ -219,6 +221,7 @@ export default function PhotoModel() {
       window.clearInterval(pi); window.clearInterval(mi); setProgress(100)
       setResult(out)
       if (out) { const id = s.addGeneration({ toolId: 'tool-3', toolName: tool.name, kind: 'image', image: out, meta: { format, quality } }); setGenId(id) }
+      s.endBgGen(!!out)
       setTimeout(() => { setLoading(false); setStep(3); s.setToast({ text: rebuild ? 'Готов новый вариант!' : 'Фотосессия готова!', icon: 'sparkles' }) }, 350)
     }
   }
@@ -248,7 +251,7 @@ export default function PhotoModel() {
       <motion.div animate={{ scale: [1, 1.2, 1], opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 11, repeat: Infinity, delay: 1 }} className="pointer-events-none absolute bottom-0 right-[5%] w-[480px] h-[480px] rounded-full blur-[110px]" style={{ background: 'radial-gradient(circle, rgba(245,200,0,0.05), transparent 70%)' }} />
 
       <div className="relative max-w-3xl mx-auto px-4 sm:px-6 pt-24 pb-28 md:pb-20">
-        <div className="mb-5"><PageBack /></div>
+        <div className="mb-5 flex items-center justify-between gap-3"><PageBack /><ToolGuide toolId="tool-3" toolName={tool.name} onRestart={() => setStep(1)} /></div>
         <div className="text-center mb-7"><Badge icon={tool.icon}>{tool.name}</Badge></div>
         <Steps step={step} />
 
@@ -262,7 +265,7 @@ export default function PhotoModel() {
                   <p className="text-white/50 text-sm mt-2 max-w-md mx-auto">Нейросеть оденет вашу вещь на выбранную модель без съёмки и студии</p>
                 </div>
 
-                <div className="grid sm:grid-cols-2 gap-4 items-start">
+                <div data-guide="main" className="grid sm:grid-cols-2 gap-4 items-start">
                   <UploadZone icon={UserRound} chip="Модель" subtitle="На кого хотите «одеть» товар" value={modelPhoto} onPick={() => modelInput.current?.click()} onReset={() => setModelPhoto(null)} />
                   <UploadZone icon={Package} chip="Товар" subtitle="Одежда, обувь или аксессуар" value={productPhoto} onPick={() => productInput.current?.click()} onReset={() => { setProductPhoto(null); setAnalyzed(false); setCategory(''); setType(''); setParams([]) }} />
                 </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Wand2, Image as ImageIcon, ImageUp, ImagePlus, Sun, Zap, Camera, Sunset, Moon, CloudFog, Sparkles } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -7,6 +8,7 @@ import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, toolTotalCost, fillGenPrompt, formatPhrase } from '@/workspace/tools'
 import { generateImage, analyzeReference, hasAIKey } from '@/lib/ai'
 import StudioToast from '@/workspace/StudioToast'
+import ToolGuide from '@/workspace/GenGuide'
 import { ZoomableImage } from '@/workspace/ImageZoom'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, QualityPicker, SettingsGroup, GenerateButton, ResetButton,
@@ -27,6 +29,7 @@ const EFFECTS: { id: string; label: string; icon: LucideIcon; prompt: string }[]
 
 export default function PhotoEffects() {
   const s = useStudio()
+  const navigate = useNavigate()
   const tool = getTool('tool-8')
   const cost = toolTotalCost('tool-8')
   const [step, setStep] = useState(1)
@@ -46,7 +49,8 @@ export default function PhotoEffects() {
 
   const run = async (fb?: Feedback) => {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
-    loader.start('Применяем эффект…', 16, refImage ? { phase: 'analyze', image: refImage } : { phase: 'render', image: photo })
+    if (!s.beginBgGen('tool-8', tool.name)) { s.setToast({ text: 'Уже идёт генерация в фоне — дождитесь её завершения', icon: 'cpu' }); return }
+    loader.start('Применяем эффект…', 16, refImage ? { phase: 'analyze', image: refImage, renderImage: photo } : { phase: 'render', image: photo })
     // С референсом — два запроса, как у Инфографики: №1 промт «Анализ» + Photo 1 (референс) →
     // готовый промт обработки; №2 этот промт + Photo 1 (фото товара). Без референса — один
     // запрос по шаблону: выбранный эффект и свои слова подставляются в {text}.
@@ -56,18 +60,18 @@ export default function PhotoEffects() {
       try { basePrompt = await analyzeReference(refImage, 'tool-8', undefined, { guard: false }) }
       catch { /* анализ не удался — обработаем по шаблону */ }
     }
-    if (basePrompt) loader.setVisual({ phase: 'prompt', promptText: basePrompt })
+    if (basePrompt) loader.setPrompt(basePrompt)
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     const prompt = basePrompt
       ? fillGenPrompt(basePrompt, { type: '', category: '', specs: '', advantages: '', wishes: effText, format: `${format} (${formatPhrase(format)})`, resolution: quality.toUpperCase(), lang: 'Russian (русский)', color: '' }) + fbc
       : buildPrompt('tool-8', { type: '', category: '', specs: [], text: effText, format, styleMode: 'inspire', hasRef: false }) + fbc
     let out: string | null = null
-    window.setTimeout(() => loader.setVisual({ phase: 'render', image: photo }), basePrompt ? 2200 : 0)
     try { if (!hasAIKey() || !photo) throw new Error('NO'); out = await generateImage(prompt, [photo], { toolId: 'tool-8', stageId: 'generate', cost, toolName: tool.name, kind: 'image' }, { quality }) }
     catch { out = photo }
     finally {
       loader.stop(); setResult(out)
       if (out) setGenId(s.addGeneration({ toolId: 'tool-8', toolName: tool.name, kind: 'image', image: out, meta: { format, quality } }))
+      s.endBgGen(!!out)
       setStep(2); s.setToast({ text: 'Эффект применён!', icon: 'sparkles' })
     }
   }
@@ -78,7 +82,7 @@ export default function PhotoEffects() {
     <div className="min-h-screen text-white font-['Onest'] relative overflow-hidden" style={GRID_BG}>
       <Glow />
       <div className="relative max-w-2xl mx-auto px-4 sm:px-6 pt-24 pb-28 md:pb-20">
-        <div className="mb-5"><PageBack /></div>
+        <div className="mb-5 flex items-center justify-between gap-3"><PageBack /><ToolGuide toolId="tool-8" toolName={tool.name} onRestart={() => setStep(1)} /></div>
         <div className="text-center mb-7"><Badge icon={tool.icon}>{tool.name}</Badge></div>
         <Steps step={step} defs={STEP_DEF} />
 
@@ -87,7 +91,7 @@ export default function PhotoEffects() {
             <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }}>
               <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Световые и кинематографические эффекты</h2><p className="text-white/50 text-sm mt-2 max-w-md mx-auto">Добавьте свет, блики и атмосферу — товар остаётся в центре</p></div>
               {!photo ? (
-                <div onClick={() => input.current?.click()} className="rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] transition-colors py-14 flex flex-col items-center text-center cursor-pointer">
+                <div data-guide="main" onClick={() => input.current?.click()} className="rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] transition-colors py-14 flex flex-col items-center text-center cursor-pointer">
                   <ImageUp size={56} className="text-[#F5C800]/80 mb-4" /><p className="font-['Unbounded'] font-bold text-xl sm:text-2xl">Загрузите фото</p><p className="text-white/50 text-[15px] mt-2">JPG, PNG, WEBP · до 20 МБ</p><span className="mt-6 bg-[#F5C800] text-[#111] font-semibold text-[15px] px-7 py-3 rounded-xl">Выбрать фото</span>
                 </div>
               ) : (
@@ -136,7 +140,7 @@ export default function PhotoEffects() {
               )}
               <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) fileToDataUrl(f, setPhoto); e.target.value = '' }} />
               <input ref={refInput} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) fileToDataUrl(f, setRefImage); e.target.value = '' }} />
-              <div className="flex justify-end mt-9"><GenerateButton onClick={() => run()} disabled={!photo} icon={Sparkles}>Применить эффект · {cost} ★</GenerateButton></div>
+              <div className="flex justify-end mt-9"><GenerateButton dataGuide="cta" onClick={() => run()} disabled={!photo} icon={Sparkles}>Применить эффект · {cost} ★</GenerateButton></div>
             </motion.div>
           )}
 
@@ -153,7 +157,7 @@ export default function PhotoEffects() {
           )}
         </div>
       </div>
-      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} />
+      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} onBack={() => navigate('/app')} />
       <FeedbackModal open={fbFlow.open} onClose={fbFlow.close} onSubmit={fbFlow.submit} />
       <StudioToast />
     </div>

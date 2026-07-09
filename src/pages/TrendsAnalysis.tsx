@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Image as ImageIcon, Layers, Package, CheckCircle2, Check, Sparkles, Loader2,
@@ -9,6 +10,7 @@ import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, toolStages, toolTotalCost, fillGenPrompt, formatPhrase } from '@/workspace/tools'
 import { detectGeneral, analyzeBgSpecs, analyzeReference, suggestVariantOptions, generateImage, hasAIKey, type ProductSpec } from '@/lib/ai'
 import StudioToast from '@/workspace/StudioToast'
+import ToolGuide from '@/workspace/GenGuide'
 import { ZoomableImage } from '@/workspace/ImageZoom'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, QualityPicker, SettingsGroup, GenerateButton, ResetButton,
@@ -50,6 +52,7 @@ function Slot({ chip, icon: Icon, subtitle, value, onPick, onClear }: { chip: st
 
 export default function BackgroundSwap() {
   const s = useStudio()
+  const navigate = useNavigate()
   const tool = getTool('tool-9')
   const cost = toolTotalCost('tool-9')
   const generateCost = toolStages('tool-9').find((x) => x.id === 'generate')?.cost ?? cost
@@ -131,7 +134,8 @@ export default function BackgroundSwap() {
   const run = async (fb?: Feedback) => {
     if (generateCost > 0 && s.balance + s.subLeft < generateCost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
     if (!bg || !product) return
-    loader.start('Помещаем товар на ваш фон…', 30, { phase: 'analyze', image: bg }); window.setTimeout(() => loader.setVisual({ phase: 'render', image: product }), 2600)
+    if (!s.beginBgGen('tool-9', tool.name)) { s.setToast({ text: 'Уже идёт генерация в фоне — дождитесь её завершения', icon: 'cpu' }); return }
+    loader.start('Помещаем товар на ваш фон…', 30, { phase: 'analyze', image: bg, renderImage: product })
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` ВАЖНО, исправь по замечаниям: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     const subj = type || category || 'товар'
     const specsStr = params.filter((p) => p.label && p.value.trim()).map((p) => `${p.label}: ${p.value}`).join(', ')
@@ -142,6 +146,7 @@ export default function BackgroundSwap() {
     let basePrompt = ''
     try { if (hasAIKey()) basePrompt = await analyzeReference(bg, 'tool-9', undefined, { guard: false }) }
     catch { /* анализ не удался — резерв: старая схема с двумя фото */ }
+    if (basePrompt) loader.setPrompt(basePrompt) // фаза «промт» покажет реальный текст
 
     // резерв: одношаговая схема — фон и товар прямыми изображениями
     const fallbackPrompt = buildPrompt('tool-9', { type, category, specs: params, text: '', format, styleMode: 'inspire', hasRef: false })
@@ -161,6 +166,7 @@ export default function BackgroundSwap() {
     finally {
       loader.stop(); setResult(out)
       if (out) setGenId(s.addGeneration({ toolId: 'tool-9', toolName: tool.name, kind: 'image', image: out, meta: { format, quality } }))
+      s.endBgGen(!!out)
       setStep(3); s.setToast({ text: 'Готово!', icon: 'sparkles' })
     }
   }
@@ -176,7 +182,7 @@ export default function BackgroundSwap() {
     <div className="min-h-screen text-white font-['Onest'] relative overflow-hidden" style={GRID_BG}>
       <Glow />
       <div className="relative max-w-3xl mx-auto px-4 sm:px-6 pt-24 pb-28 md:pb-20">
-        <div className="mb-5"><PageBack /></div>
+        <div className="mb-5 flex items-center justify-between gap-3"><PageBack /><ToolGuide toolId="tool-9" toolName={tool.name} onRestart={() => setStep(1)} /></div>
         <div className="text-center mb-7"><Badge icon={tool.icon}>{tool.name}</Badge></div>
         <Steps step={step} defs={STEP_DEF} />
 
@@ -190,7 +196,7 @@ export default function BackgroundSwap() {
                   <p className="text-white/50 text-sm mt-2 max-w-md mx-auto">Нейросеть аккуратно поместит товар на ваш фон с правильным светом, тенями и перспективой</p>
                 </div>
 
-                <div className="grid sm:grid-cols-2 gap-4 items-start">
+                <div data-guide="main" className="grid sm:grid-cols-2 gap-4 items-start">
                   <Slot chip="Ваш фон" icon={Layers} subtitle="Сцена, на которую поставим товар" value={bg} onPick={() => bgInput.current?.click()} onClear={() => setBg(null)} />
                   <Slot chip="Фото товара" icon={Package} subtitle="Товар, который разместим на фоне" value={product} onPick={() => prodInput.current?.click()} onClear={() => { setProduct(null); setAnalyzed(false); setCategory(''); setType(''); setParams([]) }} />
                 </div>
@@ -307,7 +313,7 @@ export default function BackgroundSwap() {
           </AnimatePresence>
         </div>
       </div>
-      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} />
+      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} onBack={() => navigate('/app')} />
       <FeedbackModal open={fbFlow.open} onClose={fbFlow.close} onSubmit={fbFlow.submit} />
       <StudioToast />
     </div>

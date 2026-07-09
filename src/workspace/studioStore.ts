@@ -141,6 +141,14 @@ interface StudioState {
   setResultImage: (v: string | null) => void
   resetEditor: () => void
 
+  // фоновая генерация: пока идёт — блокирует запуск новой; после завершения показывает «готово»
+  bgGen: { toolId: string; toolName: string; startedAt: number } | null
+  bgDone: { toolName: string; ok: boolean } | null
+  beginBgGen: (toolId: string, toolName: string) => boolean // false = уже идёт другая генерация
+  endBgGen: (ok: boolean) => void   // завершение с показом плашки «готово/ошибка»
+  cancelBgGen: () => void           // тихая отмена (ошибка валидации сразу после старта)
+  ackBgDone: () => void
+
   // история и статистика
   history: GenItem[]
   stats: Stats
@@ -148,7 +156,7 @@ interface StudioState {
   toggleLike: (id: string) => void
 }
 
-export const useStudio = create<StudioState>((set) => ({
+export const useStudio = create<StudioState>((set, get) => ({
   balance: 146,
   subLeft: 0,
   setSubLeft: (n) => set({ subLeft: Math.max(0, Math.round(n)) }),
@@ -186,6 +194,17 @@ export const useStudio = create<StudioState>((set) => ({
   setResultImage: (v) => set({ resultImage: v }),
   resetEditor: () =>
     set({ productImage: null, refImage: null, category: '', type: '', wishes: '', specs: [], infographicText: '', resultImage: null }),
+
+  bgGen: null,
+  bgDone: null,
+  beginBgGen: (toolId, toolName) => {
+    if (get().bgGen) return false // уже идёт генерация в фоне — новую не запускаем
+    set({ bgGen: { toolId, toolName, startedAt: Date.now() }, bgDone: null })
+    return true
+  },
+  endBgGen: (ok) => set((s) => (s.bgGen ? { bgGen: null, bgDone: { toolName: s.bgGen.toolName, ok } } : {})),
+  cancelBgGen: () => set({ bgGen: null }),
+  ackBgDone: () => set({ bgDone: null }),
 
   history: loadHistory(),
   stats: loadStats(),

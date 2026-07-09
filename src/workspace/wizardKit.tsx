@@ -5,14 +5,14 @@
 ───────────────────────────────── */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Download, Share2, RefreshCw, ThumbsUp, ThumbsDown, Check, Home, Loader2, ChevronDown, Star, Image as ImageIcon } from 'lucide-react'
+import { Download, Share2, RefreshCw, ThumbsUp, ThumbsDown, Check, Home, Loader2, ChevronDown, ChevronLeft, Star, Image as ImageIcon } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import type { Format } from '@/workspace/studioStore'
 import type { Lang } from '@/lib/ai'
 import { toolStages, toolTotalCost } from '@/workspace/tools'
 import GenLoader from '@/workspace/GenLoader'
-import GenVisual, { type GenVisualState } from '@/workspace/GenVisual'
+import GenVisual, { playPhases, type GenVisualState, type PhaseTimeline } from '@/workspace/GenVisual'
 import FeedbackModal, { type Feedback } from '@/workspace/FeedbackModal'
 import { shouldAskFeedback } from '@/workspace/feedbackGate'
 
@@ -254,9 +254,9 @@ export function SettingsGroup({ label, children }: { label: string; children: Re
 }
 
 /* первичная кнопка генерации */
-export function GenerateButton({ onClick, disabled, icon: Icon, children }: { onClick: () => void; disabled?: boolean; icon: LucideIcon; children: ReactNode }) {
+export function GenerateButton({ onClick, disabled, icon: Icon, children, dataGuide }: { onClick: () => void; disabled?: boolean; icon: LucideIcon; children: ReactNode; dataGuide?: string }) {
   return (
-    <motion.button whileHover={{ scale: disabled ? 1 : 1.03 }} whileTap={{ scale: 0.97 }} disabled={disabled} onClick={onClick}
+    <motion.button data-guide={dataGuide} whileHover={{ scale: disabled ? 1 : 1.03 }} whileTap={{ scale: 0.97 }} disabled={disabled} onClick={onClick}
       className="flex items-center gap-2 bg-[#F5C800] text-[#111] font-['Unbounded'] font-bold text-sm px-7 py-3.5 rounded-xl disabled:opacity-30 disabled:cursor-not-allowed">
       {children} <Icon size={16} />
     </motion.button>
@@ -300,11 +300,16 @@ export function CostBreakdown({ toolId, count = 1 }: { toolId: string; count?: n
    крадёмся к 99% и не «застреваем»; при завершении генерации внешне выставляется 100%. */
 export const etaProgress = (elapsedSec: number, eta: number) => Math.min(99, (1 - Math.exp(-elapsedSec / (Math.max(2, eta) * 0.45))) * 99)
 
-export function GenOverlay({ loading, title, msg, progress, visual }: { loading: boolean; title: string; msg: string; progress: number; visual?: GenVisualState | null }) {
+export function GenOverlay({ loading, title, msg, progress, visual, onBack }: { loading: boolean; title: string; msg: string; progress: number; visual?: GenVisualState | null; onBack?: () => void }) {
   return (
     <AnimatePresence>
       {loading && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[2000] bg-[#1c1c1c] flex flex-col items-center justify-center gap-6 px-8" style={GRID_BG}>
+          {onBack && (
+            <button onClick={onBack} className="absolute top-5 left-5 flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] text-white/70 hover:text-white hover:border-white/25 px-3.5 py-2 text-[13px] transition-colors">
+              <ChevronLeft size={16} /> Свернуть в фон
+            </button>
+          )}
           {visual ? <GenVisual {...visual} /> : <GenLoader />}
           <h3 className="font-['Unbounded'] font-bold text-xl sm:text-2xl text-center">{title}</h3>
           <div className="w-72 max-w-full">
@@ -326,18 +331,25 @@ export function useLoader(msgs: string[]) {
   const [progress, setProgress] = useState(0)
   const [msg, setMsg] = useState(msgs[0])
   const [title, setTitle] = useState('Генерируем…')
-  /* визуализация работы: фаза (анализ/промт/генерация) + изображение + текст промта */
+  /* визуализация работы: фазы идут авто-таймлайном (analyze→palette→prompt→compose→render) */
   const [visual, setVisual] = useState<GenVisualState | null>(null)
-  const refs = useRef<{ p?: number; m?: number }>({})
+  const refs = useRef<{ p?: number; m?: number; tl?: PhaseTimeline | null }>({})
+  /* v.phase === 'render' → простой статичный кадр (напр. «Белый фон»);
+     v.phase === 'analyze' → запускаем полный таймлайн фаз (render можно задать через v.renderImage). */
   const start = (t = 'Генерируем…', eta = 20, v: GenVisualState | null = null) => {
-    setTitle(t); setLoading(true); setProgress(0); setMsg(msgs[0]); setVisual(v)
+    setTitle(t); setLoading(true); setProgress(0); setMsg(msgs[0])
+    refs.current.tl?.stop(); refs.current.tl = null
+    if (v && v.phase === 'analyze') refs.current.tl = playPhases(setVisual, { inspect: v.image, render: v.renderImage, eta })
+    else setVisual(v)
     const t0 = performance.now()
     refs.current.p = window.setInterval(() => setProgress(etaProgress((performance.now() - t0) / 1000, eta)), 150)
     let i = 0; refs.current.m = window.setInterval(() => { i = Math.min(i + 1, msgs.length - 1); setMsg(msgs[i]) }, Math.max(1100, (eta * 1000) / Math.max(msgs.length, 1)))
   }
-  const stop = () => { if (refs.current.p) clearInterval(refs.current.p); if (refs.current.m) clearInterval(refs.current.m); setProgress(100); setTimeout(() => setLoading(false), 350) }
-  useEffect(() => () => { if (refs.current.p) clearInterval(refs.current.p); if (refs.current.m) clearInterval(refs.current.m) }, [])
-  return { loading, progress, msg, title, start, stop, visual, setVisual }
+  /* подставить реальный текст промта, когда он вернулся с анализа (фаза «prompt» подхватит) */
+  const setPrompt = (text: string) => refs.current.tl?.setPrompt(text)
+  const stop = () => { if (refs.current.p) clearInterval(refs.current.p); if (refs.current.m) clearInterval(refs.current.m); refs.current.tl?.stop(); setProgress(100); setTimeout(() => setLoading(false), 350) }
+  useEffect(() => () => { if (refs.current.p) clearInterval(refs.current.p); if (refs.current.m) clearInterval(refs.current.m); refs.current.tl?.stop() }, [])
+  return { loading, progress, msg, title, start, stop, visual, setVisual, setPrompt }
 }
 
 /* хук оценки результата: лайк / опрос «Не нравится» с гейтом + перегенерация */

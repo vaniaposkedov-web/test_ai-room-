@@ -7,6 +7,7 @@ import { getTool, buildPrompt, toolTotalCost } from '@/workspace/tools'
 import { createVideo, videoStatus, videoContentUrl, hasAIKey } from '@/lib/ai'
 import { syncBalance } from '@/lib/auth'
 import StudioToast from '@/workspace/StudioToast'
+import ToolGuide from '@/workspace/GenGuide'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, SettingsGroup, GenerateButton, ResetButton,
   GenOverlay, RateRow, ResultActions, useLoader, useFeedbackFlow, fileToDataUrl, downloadUrl,
@@ -44,6 +45,7 @@ export default function VideoAnimation() {
   const run = async (fb?: Feedback) => {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
     if (!photo || !hasAIKey()) { s.setToast({ text: 'Загрузите фото товара', icon: 'cpu' }); return }
+    if (!s.beginBgGen('tool-5', tool.name)) { s.setToast({ text: 'Уже идёт генерация в фоне — дождитесь её завершения', icon: 'cpu' }); return }
     loader.start('Создаём видео…', duration === 10 ? 200 : 140)
     const modeClause = mode === 'clothing' ? ' Передай ощущение анимации одежды: лёгкое движение ткани, развевающиеся складки, естественная динамика.' : prompt ? ` Сцена движения: ${prompt}.` : ''
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
@@ -60,16 +62,17 @@ export default function VideoAnimation() {
           const url = videoContentUrl(st.url)
           loader.stop(); setResult(url)
           setGenId(s.addGeneration({ toolId: 'tool-5', toolName: tool.name, kind: 'image', video: url, meta: { format, duration } }))
+          s.endBgGen(true)
           setStep(2); s.setToast({ text: 'Видео готово!', icon: 'sparkles' })
           return
         }
-        if (st.status === 'failed') { loader.stop(); s.setToast({ text: st.message || 'Не удалось сгенерировать видео — средства не списаны', icon: 'cpu' }); return }
+        if (st.status === 'failed') { loader.stop(); s.cancelBgGen(); s.setToast({ text: st.message || 'Не удалось сгенерировать видео — средства не списаны', icon: 'cpu' }); return }
         await new Promise((r) => { pollRef.current = window.setTimeout(r, 5000) })
         return poll()
       }
       await poll()
     } catch (e) {
-      loader.stop()
+      loader.stop(); s.cancelBgGen()
       const msg = (e as Error & { code?: string }).code === 'INSUFFICIENT' ? 'Недостаточно звёзд — пополните баланс' : (e as Error).message === 'TIMEOUT' ? 'Генерация затянулась — попробуйте позже' : (e as Error).message || 'Не удалось запустить видео'
       s.setToast({ text: msg, icon: 'cpu' })
     }
@@ -81,7 +84,7 @@ export default function VideoAnimation() {
     <div className="min-h-screen text-white font-['Onest'] relative overflow-hidden" style={GRID_BG}>
       <Glow />
       <div className="relative max-w-2xl mx-auto px-4 sm:px-6 pt-24 pb-28 md:pb-20">
-        <div className="mb-5"><PageBack /></div>
+        <div className="mb-5 flex items-center justify-between gap-3"><PageBack /><ToolGuide toolId="tool-5" toolName={tool.name} onRestart={() => setStep(1)} /></div>
         <div className="text-center mb-7"><Badge icon={tool.icon}>{tool.name}</Badge></div>
         <Steps step={step} defs={STEP_DEF} />
 
@@ -90,7 +93,7 @@ export default function VideoAnimation() {
             <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }}>
               <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Оживите фото товара</h2><p className="text-white/50 text-sm mt-2 max-w-md mx-auto">Настоящее видео из вашего фото — для Stories, Reels и карточки маркетплейса</p></div>
               {!photo ? (
-                <div onClick={() => input.current?.click()} className="rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] transition-colors py-14 flex flex-col items-center text-center cursor-pointer">
+                <div data-guide="main" onClick={() => input.current?.click()} className="rounded-2xl border-2 border-dashed border-[#F5C800]/30 hover:border-[#F5C800]/60 bg-[#F5C800]/[0.03] transition-colors py-14 flex flex-col items-center text-center cursor-pointer">
                   <ImageUp size={56} className="text-[#F5C800]/80 mb-4" /><p className="font-['Unbounded'] font-bold text-xl sm:text-2xl">Загрузите фото товара</p><p className="text-white/50 text-[15px] mt-2">Станет первым кадром видео · JPG, PNG, WEBP · до 20 МБ</p><span className="mt-6 bg-[#F5C800] text-[#111] font-semibold text-[15px] px-7 py-3 rounded-xl">Выбрать фото</span>
                 </div>
               ) : (

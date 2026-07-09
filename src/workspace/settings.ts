@@ -51,7 +51,17 @@ export interface AISettings {
   chatMaxChats: number        // лимит чатов на пользователя
   chatVisible: string[]       // id моделей чата, видимых пользователю (весь каталог — из Zveno)
   antifraud: AntifraudCfg     // лимиты бесплатных AI-вызовов (анализ/AI-идея)
+  git: GitCfg                 // помощник-гид «Гит» (кнопка на инструментах, тур, триал)
 }
+
+/* Гит — гид-помощник инструментов. Показывается новичкам первые trialDays дней. */
+export interface GitCfg {
+  enabled: boolean            // включён ли Гит вообще
+  trialDays: number           // сколько дней после регистрации показывать (0 = всегда)
+  autoOpenFirst: boolean      // авто-открывать тур при первом заходе в инструмент
+  pulseButtons: boolean       // подсвечивать кликабельность кнопок (пульс) в туре
+}
+export const DEFAULT_GIT: GitCfg = { enabled: true, trialDays: 3, autoOpenFirst: true, pulseButtons: true }
 
 const KEY = 'airoom_admin_settings'
 
@@ -75,6 +85,7 @@ const DEFAULTS: AISettings = {
   chatMaxChats: 25,
   chatVisible: DEFAULT_CHAT_VISIBLE,
   antifraud: DEFAULT_ANTIFRAUD,
+  git: DEFAULT_GIT,
 }
 
 export function loadSettings(): AISettings {
@@ -100,6 +111,7 @@ export function loadSettings(): AISettings {
       chatMaxChats: typeof raw.chatMaxChats === 'number' && raw.chatMaxChats >= 1 ? raw.chatMaxChats : 25,
       chatVisible: Array.isArray(raw.chatVisible) ? raw.chatVisible : DEFAULT_CHAT_VISIBLE,
       antifraud: { ...DEFAULT_ANTIFRAUD, ...(raw.antifraud && typeof raw.antifraud === 'object' ? raw.antifraud : {}) },
+      git: { ...DEFAULT_GIT, ...(raw.git && typeof raw.git === 'object' ? raw.git : {}) },
     }
   } catch {
     return DEFAULTS
@@ -119,6 +131,6 @@ export function configPayload(s: AISettings): ServerConfig {
     stages: s.stages, models: s.models, maxTokens: s.maxTokens,
     ym: s.ym, starRate: s.starRate, plans: s.plans,
     chatSystem: s.chatSystem, chatMarkup: s.chatMarkup, chatMinStars: s.chatMinStars, chatMaxChats: s.chatMaxChats, chatVisible: s.chatVisible,
-    antifraud: s.antifraud,
+    antifraud: s.antifraud, git: s.git,
   }
 }

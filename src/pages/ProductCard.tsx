@@ -17,6 +17,7 @@ import {
 } from '@/lib/ai'
 import GenLoader from '@/workspace/GenLoader'
 import StudioToast from '@/workspace/StudioToast'
+import ToolGuide from '@/workspace/GenGuide'
 import ImageZoom from '@/workspace/ImageZoom'
 import FeedbackModal, { type Feedback } from '@/workspace/FeedbackModal'
 import { shouldAskFeedback } from '@/workspace/feedbackGate'
@@ -332,6 +333,7 @@ export default function ProductCard() {
     if (generateUnit > 0 && s.balance + s.subLeft < generateUnit * units) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
     const list = photoList()
     if (!list.length) { s.setToast({ text: 'Сначала загрузите фото товара', icon: 'cpu' }); return }
+    if (!s.beginBgGen('tool-2', tool.name)) { s.setToast({ text: 'Уже идёт генерация в фоне — дождитесь её завершения', icon: 'cpu' }); return }
     const balBefore = useStudio.getState().balance
     setLoaderTitle(rebuild ? 'Переделываем элементы карточки…' : 'Создаём вашу карточку…')
     setLoading(true); setProgress(0); setLoaderMsg(LOADER_MSGS[0]); setPhotoRate(null); setCoverRate(null)
@@ -378,7 +380,7 @@ export default function ProductCard() {
           resolution: coverQuality.toUpperCase(),
           lang: LANG_EN[lang] || LANG_EN.ru,
           color: colorSpec?.value || '',
-        }) + `\n\nLanguage of ALL visible text on the image: strictly ${LANG_EN[lang] || LANG_EN.ru}.` + fbClause
+        }) + fbClause
       : coverFallback
 
     const baseFor = (i: number) => list[Math.min(i, list.length - 1)]?.url
@@ -409,6 +411,7 @@ export default function ProductCard() {
       const pack = [...outPhotos.map((x) => x.url), ...outCovers]
       const id = s.addGeneration({ toolId: 'tool-2', toolName: tool.name, kind: 'image', image: pack[0], images: pack.length > 1 ? pack : undefined, photos: outPhotos.map((x) => x.url), covers: outCovers, seo: (seo.title || seo.short || seo.full) ? seo : undefined, meta: { format: photoFormat, quality: photoQuality, count: photoCount + coverCount, lang } })
       setGenId(id)
+      s.endBgGen(outPhotos.length > 0 || outCovers.length > 0)
       setTimeout(() => { setLoading(false); setStep(6); s.setToast({ text: rebuild ? 'Карточка обновлена!' : 'Карточка готова!', icon: 'sparkles' }) }, 350)
     }
   }
@@ -459,7 +462,7 @@ export default function ProductCard() {
       <motion.div animate={{ scale: [1, 1.2, 1], opacity: [0.4, 0.7, 0.4] }} transition={{ duration: 11, repeat: Infinity, delay: 1 }} className="pointer-events-none absolute bottom-0 right-[5%] w-[480px] h-[480px] rounded-full blur-[110px]" style={{ background: 'radial-gradient(circle, rgba(245,200,0,0.05), transparent 70%)' }} />
 
       <div className="relative max-w-3xl mx-auto px-4 sm:px-6 pt-24 pb-28 md:pb-20">
-        <div className="mb-5"><PageBack /></div>
+        <div className="mb-5 flex items-center justify-between gap-3"><PageBack /><ToolGuide toolId="tool-2" toolName={tool.name} onRestart={() => setStep(1)} /></div>
         <div className="text-center mb-7"><Badge icon={tool.icon}>{tool.name}</Badge></div>
         <Steps step={step} />
 
@@ -474,7 +477,7 @@ export default function ProductCard() {
                 </div>
 
                 {/* обязательные кадры — в жёлтом поле */}
-                <div className="rounded-2xl border border-[#F5C800]/30 bg-[#F5C800]/[0.05] p-4 sm:p-5">
+                <div data-guide="main" className="rounded-2xl border border-[#F5C800]/30 bg-[#F5C800]/[0.05] p-4 sm:p-5">
                   <div className="flex items-center gap-2 text-[12px] uppercase tracking-wider text-[#F5C800] font-medium mb-3.5">
                     <AlertTriangle size={13} /> Обязательные кадры
                   </div>

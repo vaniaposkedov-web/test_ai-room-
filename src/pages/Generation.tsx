@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Sparkles, Image as ImageIcon, Wand2, X, Plus, Camera, Building2, Leaf, Moon, Gift, Maximize2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -7,6 +8,7 @@ import { useStudio, type Format } from '@/workspace/studioStore'
 import { getTool, buildPrompt, toolTotalCost, fillGenPrompt, formatPhrase } from '@/workspace/tools'
 import { generateImage, analyzeReference, hasAIKey, maxVariantsForTool } from '@/lib/ai'
 import StudioToast from '@/workspace/StudioToast'
+import ToolGuide from '@/workspace/GenGuide'
 import ImageZoom from '@/workspace/ImageZoom'
 import {
   GRID_BG, Glow, Badge, Steps, FormatPicker, QualityPicker, SettingsGroup, GenerateButton, ResetButton,
@@ -26,6 +28,7 @@ const PRESETS: { label: string; icon: LucideIcon; text: string }[] = [
 
 export default function Generation() {
   const s = useStudio()
+  const navigate = useNavigate()
   const tool = getTool('tool-7')
   const [step, setStep] = useState(1)
   const [prompt, setPrompt] = useState('')
@@ -50,21 +53,21 @@ export default function Generation() {
   const run = async (fb?: Feedback) => {
     if (cost > 0 && s.balance + s.subLeft < cost) { s.setToast({ text: 'Недостаточно звёзд — пополните баланс', icon: 'cpu' }); return }
     if (!refs.length) { s.setToast({ text: 'Добавьте хотя бы один референс', icon: 'cpu' }); return }
-    loader.start(`Создаём ${count > 1 ? count + ' варианта' : 'изображение'}…`, 14 * count, { phase: 'analyze', image: refs[0] })
+    if (!s.beginBgGen('tool-7', tool.name)) { s.setToast({ text: 'Уже идёт генерация в фоне — дождитесь её завершения', icon: 'cpu' }); return }
+    loader.start(`Создаём ${count > 1 ? count + ' варианта' : 'изображение'}…`, 14 * count, { phase: 'analyze', image: refs[0], renderImage: refs[0] })
     const fbc = fb && (fb.aspects.length || fb.comment) ? ` Исправь: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     // Два запроса, как у Инфографики: №1 — промт «Анализ» + референсы → готовый промт генерации;
     // №2 — этот промт (с подставленными данными) БЕЗ изображений — фото создаётся с нуля.
     let basePrompt = ''
     try { basePrompt = await analyzeReference(refs, 'tool-7', undefined, { guard: false }) }
     catch { /* анализ не удался — резервный шаблон с прямыми референсами */ }
-    loader.setVisual(basePrompt ? { phase: 'prompt', promptText: basePrompt } : { phase: 'render', image: refs[0] })
+    if (basePrompt) loader.setPrompt(basePrompt) // фаза «промт» покажет реальный текст
     const scene = prompt.trim() || 'красивая премиальная сцена'
     const base = basePrompt
       ? fillGenPrompt(basePrompt, { type: '', category: '', specs: '', advantages: '', wishes: scene, format: `${format} (${formatPhrase(format)})`, resolution: quality.toUpperCase(), lang: 'Russian (русский)', color: '' }) + fbc
       : buildPrompt('tool-7', { type: '', category: '', specs: [], text: scene, format, styleMode: 'inspire', hasRef: refs.length > 0 }) + fbc
     const genImages = basePrompt ? [] : refs // при готовом промте фото не прикладываются
     const out: string[] = []
-    window.setTimeout(() => loader.setVisual({ phase: 'render', image: refs[0] }), 2200) // даём фазе «промт» побыть на экране
     for (let i = 0; i < count; i++) {
       try { if (!hasAIKey()) throw new Error('NO'); out.push(await generateImage(base + (count > 1 ? ` Вариант ${i + 1}, отличается ракурсом и деталями.` : ''), genImages, { toolId: 'tool-7', stageId: 'generate', cost: toolTotalCost('tool-7'), toolName: tool.name, kind: 'image' }, { quality })) }
       catch { if (refs[0]) out.push(refs[0]) }
@@ -72,6 +75,7 @@ export default function Generation() {
     loader.stop()
     setResults(out)
     if (out.length) setGenId(s.addGeneration({ toolId: 'tool-7', toolName: tool.name, kind: 'image', image: out[0], images: out, meta: { format, quality, count } }))
+    s.endBgGen(out.length > 0)
     setStep(2); s.setToast({ text: 'Готово!', icon: 'sparkles' })
   }
   const fbFlow = useFeedbackFlow((fb) => { s.setToast({ text: 'Генерируем заново…', icon: 'refresh-cw' }); setTimeout(() => run(fb), 300) }, () => { if (genId) s.toggleLike(genId); s.setToast({ text: 'Спасибо за оценку!', icon: 'thumbs-up' }) })
@@ -81,7 +85,7 @@ export default function Generation() {
     <div className="min-h-screen text-white font-['Onest'] relative overflow-hidden" style={GRID_BG}>
       <Glow />
       <div className="relative max-w-2xl mx-auto px-4 sm:px-6 pt-24 pb-28 md:pb-20">
-        <div className="mb-5"><PageBack /></div>
+        <div className="mb-5 flex items-center justify-between gap-3"><PageBack /><ToolGuide toolId="tool-7" toolName={tool.name} onRestart={() => setStep(1)} /></div>
         <div className="text-center mb-7"><Badge icon={tool.icon}>{tool.name}</Badge></div>
         <Steps step={step} defs={STEP_DEF} />
 
@@ -89,7 +93,7 @@ export default function Generation() {
           {step === 1 && (
             <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }}>
               <div className="text-center mb-7"><h2 className="font-['Unbounded'] font-bold text-2xl sm:text-3xl">Создайте фото с нуля</h2><p className="text-white/50 text-sm mt-2 max-w-md mx-auto">Опишите сцену, добавьте референсы — нейросеть сгенерирует фото товара</p></div>
-              <div className="rounded-2xl border border-white/[0.08] bg-[#242424] p-4">
+              <div data-guide="main" className="rounded-2xl border border-white/[0.08] bg-[#242424] p-4">
                 <textarea value={prompt} onChange={(e) => setPrompt(e.target.value.slice(0, 1000))} rows={4} maxLength={1000} placeholder="Например: премиальные часы на мраморной поверхности, мягкий студийный свет, золотые блики…" className="w-full bg-transparent resize-none outline-none text-[15px] placeholder:text-white/30" />
                 <div className={`text-right text-[11px] ${prompt.length >= 1000 ? 'text-[#F5C800]' : 'text-white/30'}`}>{prompt.length} / 1000</div>
               </div>
@@ -117,7 +121,7 @@ export default function Generation() {
               <SettingsGroup label="Количество вариантов">
                 <CountPicker value={count} onChange={setCount} counts={COUNTS} />
               </SettingsGroup>
-              <div className="flex justify-end mt-9"><GenerateButton onClick={() => run()} disabled={refs.length === 0} icon={Sparkles}>Сгенерировать · {cost} ★</GenerateButton></div>
+              <div className="flex justify-end mt-9"><GenerateButton dataGuide="cta" onClick={() => run()} disabled={refs.length === 0} icon={Sparkles}>Сгенерировать · {cost} ★</GenerateButton></div>
             </motion.div>
           )}
 
@@ -141,7 +145,7 @@ export default function Generation() {
 
       <ImageZoom src={zoom} onClose={() => setZoom(null)} alt="Сгенерированное изображение" />
 
-      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} />
+      <GenOverlay loading={loader.loading} title={loader.title} msg={loader.msg} progress={loader.progress} visual={loader.visual} onBack={() => navigate('/app')} />
       <FeedbackModal open={fbFlow.open} onClose={fbFlow.close} onSubmit={fbFlow.submit} />
       <StudioToast />
     </div>
