@@ -174,15 +174,16 @@ export async function analyzeReference(
   let systemPrompt = refAnalysisPrompt(toolId);
 
   // --- Подставляем данные пользователя в {плейсхолдеры} ДО отправки промпта на анализ ---
+  // Пустое поле → ПУСТАЯ строка (не 'null' и не прочерк): литеральный «null» в тексте промта —
+  // мусорный сигнал для LLM, может воспринять как пожелание или отрендерить слово на карточке.
   if (opts.payload) {
     for (const [key, value] of Object.entries(opts.payload)) {
       const regex = new RegExp(`\\{${key}\\}`, 'gi')
-      const replacement = value && value.trim() !== '' ? value : 'null' // пустое поле → null
-      systemPrompt = systemPrompt.replace(regex, replacement)
+      systemPrompt = systemPrompt.replace(regex, value && value.trim() !== '' ? value : '')
     }
-    // Страховка: любой ОСТАВШИЙСЯ {плейсхолдер} (нет в payload) → null, чтобы модель
+    // Страховка: любой ОСТАВШИЙСЯ {плейсхолдер} (нет в payload) убираем, чтобы модель
     // не увидела сырые скобки и не «утащила» их в готовый промт генерации.
-    systemPrompt = systemPrompt.replace(/\{[a-z_]+\}/gi, 'null')
+    systemPrompt = systemPrompt.replace(/\{[a-z_]+\}/gi, '')
   }
   // ------------------------------------------------------------------
 

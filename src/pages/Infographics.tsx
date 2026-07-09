@@ -267,7 +267,7 @@ export default function Infographics() {
       advantages: advList.join('; '),
       wishes: s.wishes.trim(),
       tagline: s.wishes.trim(), // в дефолтном промте плейсхолдер {tagline} = поле «Дополнить/уточнить»
-      format: `${s.format} (${formatPhrase(s.format)})`,
+      format: formatPhrase(s.format), // фраза уже начинается с «3:4 — …», без дубля соотношения
       resolution: s.resolution.toUpperCase(),
       lang: LANG_EN[lang] || LANG_EN.ru,
       color: colorSpec?.value || '',
