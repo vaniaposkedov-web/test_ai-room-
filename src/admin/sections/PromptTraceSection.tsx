@@ -24,7 +24,11 @@ const STAGE_RU: Record<string, string> = {
 }
 const stageRu = (s: string) => STAGE_RU[s] || s
 
-interface Session { key: string; toolId: string; user: string; rows: PromptTraceRow[]; from: number; to: number; ptok: number; ctok: number; hasImage: boolean }
+interface Session { key: string; toolId: string; user: string; rows: PromptTraceRow[]; from: number; to: number; ptok: number; ctok: number; hasImage: boolean; hasOutput: boolean }
+
+/* «выходной» вызов — финальная генерация (картинка/видео), а не подготовка (detect/detail/analysis) */
+const OUTPUT_STAGES = new Set(['generate', 'video'])
+const isOutputCall = (r: PromptTraceRow) => OUTPUT_STAGES.has(r.stage_id) || r.kind === 'image' || !!r.resp_image
 
 /* группировка плоского списка (desc) в сессии */
 function toSessions(rows: PromptTraceRow[]): Session[] {
@@ -32,12 +36,18 @@ function toSessions(rows: PromptTraceRow[]): Session[] {
   const out: Session[] = []
   for (const r of asc) {
     const last = out[out.length - 1]
-    const same = last && last.toolId === r.tool_id && last.rows[0].user_id === r.user_id && r.created_at - last.to <= SESSION_GAP
-    if (same) {
+    const sameTarget = last && last.toolId === r.tool_id && last.rows[0].user_id === r.user_id && r.created_at - last.to <= SESSION_GAP
+    // новая генерация начинается, когда подготовительный вызов (detect/detail/analysis) приходит
+    // ПОСЛЕ того, как в текущей сессии уже был output (generate/video). Так две генерации подряд
+    // не слипаются в «8 этапов», а несколько output-вызовов (варианты/обложки) остаются вместе.
+    const restart = sameTarget && last.hasOutput && !isOutputCall(r)
+    if (sameTarget && !restart) {
       last.rows.push(r); last.to = r.created_at
-      last.ptok += r.ptok || 0; last.ctok += r.ctok || 0; last.hasImage = last.hasImage || !!r.resp_image
+      last.ptok += r.ptok || 0; last.ctok += r.ctok || 0
+      last.hasImage = last.hasImage || !!r.resp_image
+      last.hasOutput = last.hasOutput || isOutputCall(r)
     } else {
-      out.push({ key: `${r.user_id}-${r.tool_id}-${r.id}`, toolId: r.tool_id, user: userLabel(r), rows: [r], from: r.created_at, to: r.created_at, ptok: r.ptok || 0, ctok: r.ctok || 0, hasImage: !!r.resp_image })
+      out.push({ key: `${r.user_id}-${r.tool_id}-${r.id}`, toolId: r.tool_id, user: userLabel(r), rows: [r], from: r.created_at, to: r.created_at, ptok: r.ptok || 0, ctok: r.ctok || 0, hasImage: !!r.resp_image, hasOutput: isOutputCall(r) })
     }
   }
   return out.reverse() // свежие сессии сверху
