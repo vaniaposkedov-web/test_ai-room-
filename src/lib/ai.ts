@@ -173,14 +173,16 @@ export async function analyzeReference(
   
   let systemPrompt = refAnalysisPrompt(toolId);
 
-  // --- МАГИЯ ЗДЕСЬ: Подставляем данные ДО отправки промпта в ИИ ---
+  // --- Подставляем данные пользователя в {плейсхолдеры} ДО отправки промпта на анализ ---
   if (opts.payload) {
     for (const [key, value] of Object.entries(opts.payload)) {
-      const regex = new RegExp(`\\{${key}\\}`, 'gi');
-      // Если пользователь ничего не ввел, вставляем 'null' как ты и просил
-      const replacement = value && value.trim() !== '' ? value : 'null';
-      systemPrompt = systemPrompt.replace(regex, replacement);
+      const regex = new RegExp(`\\{${key}\\}`, 'gi')
+      const replacement = value && value.trim() !== '' ? value : 'null' // пустое поле → null
+      systemPrompt = systemPrompt.replace(regex, replacement)
     }
+    // Страховка: любой ОСТАВШИЙСЯ {плейсхолдер} (нет в payload) → null, чтобы модель
+    // не увидела сырые скобки и не «утащила» их в готовый промт генерации.
+    systemPrompt = systemPrompt.replace(/\{[a-z_]+\}/gi, 'null')
   }
   // ------------------------------------------------------------------
 

@@ -264,6 +264,7 @@ export default function Infographics() {
       specs: s.specs.filter((x) => x.label && x.value).map((x) => `${x.label}: ${x.value}`).join(', '),
       advantages: advList.join('; '),
       wishes: s.wishes.trim(),
+      tagline: s.wishes.trim(), // в дефолтном промте плейсхолдер {tagline} = поле «Дополнить/уточнить»
       format: `${s.format} (${formatPhrase(s.format)})`,
       resolution: s.resolution.toUpperCase(),
       lang: LANG_EN[lang] || LANG_EN.ru,
