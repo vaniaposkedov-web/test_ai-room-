@@ -159,18 +159,36 @@ export async function generateImage(prompt: string, inputImages: string[] = [], 
    уходит с ним и фото товара); у остальных инструментов — описание стиля, подмешиваемое
    в шаблон. Бесплатный этап (cost 0, антифрод серверный). guard:false — пропустить клиентский
    лимит бесплатных вызовов, когда анализ является обязательной частью платной генерации. */
-export async function analyzeReference(refImage: string | string[] | null, toolId: string, bill?: AIBill, opts: { guard?: boolean } = {}): Promise<string> {
+export async function analyzeReference(
+  refImage: string | string[] | null, 
+  toolId: string, 
+  bill?: AIBill, 
+  // ДОБАВИЛИ payload СЮДА, чтобы не сломать другие места, где вызывается эта функция
+  opts: { guard?: boolean; payload?: Record<string, string> } = {}
+): Promise<string> {
   if (opts.guard !== false) guardFree('refanalysis', bill)
   const refs = (Array.isArray(refImage) ? refImage : [refImage]).filter(Boolean).slice(0, 5) as string[]
   const parts: Part[] = [{ type: 'text', text: refs.length ? `Референс${refs.length > 1 ? 'ы' : ''} приложен${refs.length > 1 ? 'ы' : ''} изображени${refs.length > 1 ? 'ями' : 'ем'}. Выполни инструкцию системного промта.` : 'Референс не загружен. Выполни инструкцию системного промта без референса.' }]
   refs.forEach((u) => parts.push({ type: 'image_url', image_url: { url: u } }))
+  
+  let systemPrompt = refAnalysisPrompt(toolId);
+
+  // --- МАГИЯ ЗДЕСЬ: Подставляем данные ДО отправки промпта в ИИ ---
+  if (opts.payload) {
+    for (const [key, value] of Object.entries(opts.payload)) {
+      const regex = new RegExp(`\\{${key}\\}`, 'gi');
+      // Если пользователь ничего не ввел, вставляем 'null' как ты и просил
+      const replacement = value && value.trim() !== '' ? value : 'null';
+      systemPrompt = systemPrompt.replace(regex, replacement);
+    }
+  }
+  // ------------------------------------------------------------------
+
   const out = await chat(
     [
-      { role: 'system', content: refAnalysisPrompt(toolId) },
+      { role: 'system', content: systemPrompt },
       { role: 'user', content: parts },
     ],
-    /* у tool-1/2 ответ = ГОТОВЫЙ промт генерации (бывает 5–8 тыс. символов) + reasoning-модели
-       тратят токены из того же лимита — 6000, чтобы промт не обрезался (серверный потолок 8000) */
     { kind: 'vision', stageId: 'refanalysis', maxTokens: 24000, bill: bill ?? { toolId, stageId: 'refanalysis', cost: 0, toolName: 'Анализ референса', kind: 'text' } },
   )
   return plainText(out)

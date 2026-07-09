@@ -251,17 +251,14 @@ export default function Infographics() {
     // фото товара → итоговое изображение. Референс в генерацию изображением не уходит.
     const hasRef = !!s.refImage
     const ctx = { type: s.type, category: s.category, specs: s.specs, text: s.infographicText, format: s.format, styleMode: s.styleMode, hasRef }
-    let basePrompt = ''
-    try { basePrompt = await analyzeReference(s.refImage, s.tool, undefined, { guard: false }) }
-    catch { /* анализ не удался — соберём промт по резервному шаблону */ }
-    if (!basePrompt) basePrompt = buildPrompt(s.tool, ctx)
-    // данные этапов подставляются в плейсхолдеры итогового промта ({type}, {category}, {advantages}…);
-    // если плейсхолдеров нет — добавляются DATA-блоком в конец
+      // ---------------------------------------------------------
+    // 🚀 НОВЫЙ БЛОК: СОБИРАЕМ ДАННЫЕ ДО ОТПРАВКИ В НЕЙРОСЕТЬ
+    // ---------------------------------------------------------
     const advList = s.infographicText.split('\n').map((l) => l.replace(/^[✦•\-\s]+/, '').trim()).filter(Boolean)
     const LANG_EN: Record<string, string> = { ru: 'Russian (русский)', en: 'English', zh: 'Chinese (中文)', fr: 'French (français)' }
     const colorSpec = s.specs.find((x) => /цвет|color/i.test(x.label) && x.value)
-    if (basePrompt) tl.setPrompt(basePrompt) // фаза «промт» покажет реальный текст
-    const finalPrompt = fillGenPrompt(basePrompt, {
+    
+    const payload = {
       type: s.type || s.category,
       category: s.category,
       specs: s.specs.filter((x) => x.label && x.value).map((x) => `${x.label}: ${x.value}`).join(', '),
@@ -271,7 +268,28 @@ export default function Infographics() {
       resolution: s.resolution.toUpperCase(),
       lang: LANG_EN[lang] || LANG_EN.ru,
       color: colorSpec?.value || '',
-    })
+    }
+
+    let basePrompt = ''
+    let isFromAi = false // Флаг: успешно ли отработала нейросеть анализа
+    
+    try { 
+      // ПЕРЕДАЕМ payload В ФУНКЦИЮ АНАЛИЗА
+      basePrompt = await analyzeReference(s.refImage, s.tool, undefined, { guard: false, payload }) 
+      if (basePrompt) isFromAi = true
+    } catch { 
+      /* анализ не удался — соберём промт по резервному шаблону */ 
+    }
+    
+    if (!basePrompt) basePrompt = buildPrompt(s.tool, ctx)
+    if (basePrompt) tl.setPrompt(basePrompt) // фаза «промт» покажет реальный текст
+    
+    // ЕСЛИ АНАЛИЗ ПРОШЕЛ УСПЕШНО -> берем его чистый ответ (без системного костыля с DATA-хвостом)
+    // ЕСЛИ УПАЛ -> используем старый костыль (fillGenPrompt) для дефолтного шаблона
+    const finalPrompt = isFromAi ? basePrompt : fillGenPrompt(basePrompt, payload)
+    // ---------------------------------------------------------
+    // КОНЕЦ НОВОГО БЛОКА
+    // ---------------------------------------------------------
     const fbClause = fb && (fb.aspects.length || fb.comment) ? ` ВАЖНО, исправь по замечаниям пользователя: ${[...fb.aspects, fb.comment].filter(Boolean).join('; ')}.` : ''
     let outImage: string | null = null
     let outText: string | null = null
